@@ -1,6 +1,7 @@
 """Figures for the viewer. Each function takes typed tables and returns a plotly figure."""
 
 import math
+from datetime import date
 from typing import Literal
 
 import numpy as np
@@ -420,6 +421,31 @@ def _hour_axis(fig: go.Figure, title: str) -> None:
     fig.update_xaxes(title_text=title, tickvals=ticks, ticktext=[f"{h % 24:02d}" for h in ticks], range=[3.5, 28.5])
 
 
+VALUE_TICKS = [m * 10.0**e for e in range(-1, 4) for m in (1, 2, 3, 5, 7)]  # for log scales, where plotly labels 20 as "2"
+
+
+Shown = tuple[float, float]
+"""Lowest and highest value on the axis, the same in every chart of a stretch."""
+
+
+def shown_range(times: pl.DataFrame, measure: Measure, trim_percent: float) -> Shown:
+    """The range of the values without the given percentage at each end."""
+    values = times.select(v=_measured(measure)).filter(pl.col("v") > 0)["v"].to_numpy()
+    if not len(values):
+        return (1.0, 2.0)
+    low, high = np.quantile(values, [trim_percent / 100, 1 - trim_percent / 100])
+    return float(low) * 0.97, float(high) * 1.03
+
+
+def _value_axis(fig: go.Figure, log: bool, shown: Shown | None, axis: Literal["x", "y"] = "y") -> None:
+    """Without a range, the axis fits what is drawn."""
+    update = fig.update_yaxes if axis == "y" else fig.update_xaxes
+    if log:
+        update(type="log", tickvals=VALUE_TICKS, ticktext=[f"{t:g}" for t in VALUE_TICKS], range=[math.log10(v) for v in shown] if shown else None)
+    else:
+        update(range=list(shown) if shown else None)
+
+
 def _hourly_median(rows: pl.DataFrame, name: str, color: str) -> go.Scatter:
     hourly = (
         rows.group_by(h=pl.col("hour").floor().cast(pl.Int64)).agg(median=pl.col("value").median(), n=pl.len())
@@ -434,54 +460,55 @@ def _hourly_median(rows: pl.DataFrame, name: str, color: str) -> go.Scatter:
     )  # fmt: skip
 
 
+def _with_lines(times: pl.DataFrame, rides: pl.DataFrame, measure: Measure) -> pl.DataFrame:
+    return times.join(
+        rides.select("ride_id", "line_key", "short_name", "operator_ref"), on="ride_id", maintain_order="left"
+    ).with_columns(local=_local, value=_measured(measure), hour=HOUR_OF_DAY)
+
+
+def _ride_points(some: pl.DataFrame, x: str, name: str, marker: dict[str, object]) -> go.Scatter:
+    """One point per ride. Its customdata starts with the ride's id, which is how a click finds the ride."""
+    return go.Scatter(
+        x=some[x], y=some["value"], mode="markers", name=name, marker=marker,
+        customdata=[
+            (ride, str(day), at, gap, s / 60, v, f"{line or '–'} · {operator_name(op)}")
+            for ride, day, at, gap, s, v, line, op in some.select(
+                "ride_id", "service_day", pl.col("local").dt.strftime("%H:%M"),
+                "max_stop_report_gap_s", "travel_s", "speed_kmh", "short_name", "operator_ref",
+            ).rows()
+        ],
+        hovertemplate="line %{customdata[6]}<br>%{customdata[4]:.1f} min, %{customdata[5]:.0f} km/h<br>%{customdata[1]} at %{customdata[2]}"
+        "<br>%{customdata[3]:.0f} s between the reports at its ends<br>ride %{customdata[0]}<extra></extra>",
+    )  # fmt: skip
+
+
 @pa.check_types
-def stretch_scatter(times: DataFrame[StretchTime], rides: DataFrame[Ride], line_key: str, measure: Measure, log: bool) -> go.Figure:
+def stretch_scatter(times: DataFrame[StretchTime], rides: DataFrame[Ride], line_key: str, measure: Measure, shown: Shown, log: bool) -> go.Figure:
     """Every ride over the stretch by time of day, and the median of each hour.
 
     One line alone is darker where it was measured over a longer gap. Next to other lines, the chosen one stands out.
     The customdata of a ride starts with its id; that of a median has two values only.
     """
-    rows = (
-        times.join(rides.select("ride_id", "line_key", "short_name", "operator_ref"), on="ride_id", maintain_order="left")
-        .with_columns(local=_local, value=_measured(measure), hour=HOUR_OF_DAY)
-    )
+    rows = _with_lines(times, rides, measure)
     mine = rows.filter(pl.col("line_key") == line_key)
     others = rows.filter(pl.col("line_key") != line_key)
     fig = go.Figure()
-
-    def add(some: pl.DataFrame, name: str, marker: dict[str, object]) -> None:
-        fig.add_scatter(
-            x=some["hour"], y=some["value"], mode="markers", name=name, marker=marker,
-            customdata=[
-                (ride, str(day), at, gap, s / 60, v, f"{line or '–'} · {operator_name(op)}")
-                for ride, day, at, gap, s, v, line, op in some.select(
-                    "ride_id", "service_day", pl.col("local").dt.strftime("%H:%M"),
-                    "max_stop_report_gap_s", "travel_s", "speed_kmh", "short_name", "operator_ref",
-                ).rows()
-            ],
-            hovertemplate="line %{customdata[6]}<br>%{customdata[4]:.1f} min, %{customdata[5]:.0f} km/h<br>%{customdata[1]} at %{customdata[2]}"
-            "<br>%{customdata[3]:.0f} s between the reports at its ends<br>ride %{customdata[0]}<extra></extra>",
-        )  # fmt: skip
-
     edge = {"color": "#ffffff", "width": 1}
     if others.is_empty():
         shade = {
             "size": 9, "color": mine["max_stop_report_gap_s"], "cmin": 0, "cmax": 300, "colorscale": BLUES[1:], "line": edge,
             "colorbar": {"title": "s between<br>reports", "thickness": 12},
         }  # fmt: skip
-        add(mine, "one ride", shade)
+        fig.add_trace(_ride_points(mine, "hour", "one ride", shade))
         fig.add_trace(_hourly_median(mine, "median of the hour", ORANGE))
     else:
-        add(others, "other lines", {"size": 7, "color": NEUTRAL, "opacity": 0.45})
-        add(mine, "this line", {"size": 9, "color": BLUE, "line": edge})
+        fig.add_trace(_ride_points(others, "hour", "other lines", {"size": 7, "color": NEUTRAL, "opacity": 0.45}))
+        fig.add_trace(_ride_points(mine, "hour", "this line", {"size": 9, "color": BLUE, "line": edge}))
         fig.add_trace(_hourly_median(rows, "median of the hour, all lines", ORANGE))
         fig.add_trace(_hourly_median(mine, "median of the hour, this line", BLUE))
     _style(fig, "", MEASURE_TITLE[measure])
     _hour_axis(fig, "local hour at the start of the stretch")
-    if log:
-        fig.update_yaxes(type="log")
-    else:
-        fig.update_yaxes(rangemode="tozero")
+    _value_axis(fig, log, shown)
     return fig
 
 
@@ -539,6 +566,114 @@ def stop_pair_heatmap(
 
 
 ENOUGH_FOR_A_SPREAD = 8
+ENOUGH_FOR_A_BOX = 5
+
+
+def _resolution_edges(shown: Shown, resolution: float) -> np.ndarray:
+    """Whole multiples of the resolution that cover the axis, in the unit of the axis."""
+    edges = np.arange(math.floor(shown[0] / resolution), math.ceil(shown[1] / resolution) + 1) * resolution
+    return np.maximum(edges, shown[0] / 2)  # zero has no place on a log scale
+
+
+def _clock(hour: float) -> str:
+    minutes = round(hour * 60)
+    return f"{minutes // 60 % 24:02d}:{minutes % 60:02d}"
+
+
+def _swarm_offsets(step: np.ndarray, level: np.ndarray, width: float) -> np.ndarray:
+    """Spreads points of the same time step and height sideways from the middle: 0, +1, -1, +2, ... so a wide row is a common value."""
+    offsets = np.zeros(len(step))
+    for s in np.unique(step):
+        inside = np.flatnonzero(step == s)
+        rank = np.zeros(len(inside))
+        for h in np.unique(level[inside]):
+            row = level[inside] == h
+            rank[row] = np.arange(row.sum())
+        sides = np.where(rank % 2 == 1, 1, -1) * np.ceil(rank / 2)
+        offsets[inside] = sides * min(SWARM_PITCH_H, 0.45 * width / max(1, np.abs(sides).max()))
+    return offsets
+
+
+SWARM_PITCH_H = 0.13
+"""Sideways distance between neighbouring points, in hours: about the size of a point at the usual chart width."""
+
+
+@pa.check_types
+def stretch_swarm(
+    times: DataFrame[StretchTime], rides: DataFrame[Ride], line_key: str, measure: Measure, step_min: int, shown: Shown, log: bool
+) -> go.Figure:
+    """Every ride, gathered into time steps and spread sideways where many took the same time, under a box plot of each step.
+
+    Boxes hold the middle half of all rides in the step, whiskers reach the last ride within 1.5 box heights.
+    """
+    rows = _with_lines(times, rides, measure).filter(pl.col("value") > 0)
+    fig = go.Figure()
+    if rows.height:
+        width = step_min / 60
+        values, step = rows["value"].to_numpy(), np.floor((rows["hour"].to_numpy() - 4) / width + 1e-9).astype(int)
+        middle = 4 + (step + 0.5) * width
+        level = np.digitize(values, np.geomspace(*shown, 71) if log else np.linspace(*shown, 71))  # rows about one point high
+        rows = rows.with_columns(x=pl.Series(middle + _swarm_offsets(step, level, width)))
+        alone = rows["line_key"].n_unique() == 1
+        if not alone:
+            fig.add_trace(_ride_points(rows.filter(pl.col("line_key") != line_key), "x", "other lines", {"size": 5, "color": NEUTRAL, "opacity": 0.5}))
+        fig.add_trace(_ride_points(rows.filter(pl.col("line_key") == line_key), "x", "one ride" if alone else "this line", {"size": 5, "color": BLUE, "opacity": 0.8}))
+        boxes = []
+        for s in np.unique(step):
+            v = np.sort(values[step == s])
+            if len(v) >= ENOUGH_FOR_A_BOX:
+                q1, q2, q3 = np.quantile(v, [0.25, 0.5, 0.75])
+                reach = 1.5 * (q3 - q1)
+                boxes.append((4 + (s + 0.5) * width, q1, q2, q3, v[v >= q1 - reach][0], v[v <= q3 + reach][-1], len(v)))
+        if boxes:
+            x, q1, q2, q3, low, high, n = (list(c) for c in zip(*boxes))
+            fig.add_box(
+                x=x, q1=q1, median=q2, q3=q3, lowerfence=low, upperfence=high, width=0.8 * width, name="all rides in the step" if not alone else "box plot",
+                line={"color": INK_2, "width": 1.3}, fillcolor="rgba(255,255,255,0.35)", hoverinfo="skip",
+            )  # fmt: skip
+            fig.add_scatter(
+                x=x, y=q2, mode="lines", name="median", line={"color": ORANGE, "width": 2},
+                customdata=[(_clock(c - width / 2), _clock(c + width / 2), k, a, b) for c, k, a, b in zip(x, n, q1, q3)],
+                hovertemplate="%{customdata[0]}–%{customdata[1]}, %{customdata[2]} rides<br>median %{y:.1f}"
+                "<br>middle half %{customdata[3]:.1f}–%{customdata[4]:.1f}<extra></extra>",
+            )  # fmt: skip
+    _style(fig, "", MEASURE_TITLE[measure], height=500)
+    _hour_axis(fig, "local hour at the start of the stretch")
+    _value_axis(fig, log, shown)
+    return fig
+
+
+@pa.check_types
+def stretch_height_map(times: DataFrame[StretchTime], measure: Measure, step_min: int, resolution: float, shown: Shown, log: bool) -> go.Figure:
+    """A histogram in every column: the share of the rides of that time step that took each time. Steps with few rides stay empty."""
+    rows = times.select(hour=HOUR_OF_DAY, value=_measured(measure)).filter(pl.col("value") > 0)
+    fig = go.Figure()
+    if rows.height:
+        hours, values = rows["hour"].to_numpy(), rows["value"].to_numpy()
+        across = 4 + np.arange(24 * 60 // step_min + 1) * step_min / 60
+        up = _resolution_edges(shown, resolution)
+        n, _, _ = np.histogram2d(values, hours + 1e-9, bins=[up, across])
+        total = n.sum(0)
+        share = np.where((n > 0) & (total >= ENOUGH_FOR_A_BOX), n / np.maximum(total, 1), np.nan)
+        if np.isfinite(share).any():
+            fig.add_heatmap(
+                x=across, y=up, z=share, colorscale=BLUES[1:], zmin=0, zmax=np.nanquantile(share, 0.98),
+                colorbar={  # above the chart, so that its columns line up with the box plots
+                    "title": {"text": "share of the step's rides ", "side": "top"}, "orientation": "h", "thickness": 10, "len": 0.3, "x": 0, "xanchor": "left",
+                    "y": 1.02, "yanchor": "bottom", "tickformat": ".0%",
+                },
+                customdata=[
+                    [(_clock(a), _clock(b), low, high, int(k), int(t)) for a, b, k, t in zip(across, across[1:], row, total)]
+                    for low, high, row in zip(up, up[1:], n)
+                ],
+                hovertemplate="%{customdata[0]}–%{customdata[1]}<br>%{customdata[2]:.1f}–%{customdata[3]:.1f}: %{customdata[4]} of %{customdata[5]} rides (%{z:.0%})<extra></extra>",
+                hoverongaps=False,
+            )  # fmt: skip
+    _style(fig, "", MEASURE_TITLE[measure])
+    _hour_axis(fig, "local hour at the start of the stretch")
+    fig.update_xaxes(showgrid=False)
+    _value_axis(fig, log, shown)
+    return fig
 
 
 @pa.check_types
@@ -561,38 +696,78 @@ def stretch_bands(times: DataFrame[StretchTime], measure: Measure, window_min: i
             )  # fmt: skip
     fig.add_scatter(
         x=centres, y=marks[:, 2], mode="lines", name="median", line={"color": BLUE, "width": 2},
-        customdata=[(f"{int(round(c * 60)) // 60 % 24:02d}:{int(round(c * 60)) % 60:02d}", len(v), m[0], m[4]) for c, v, m in zip(centres, near, marks)],
+        customdata=[(_clock(c), len(v), m[0], m[4]) for c, v, m in zip(centres, near, marks)],
         hovertemplate="around %{customdata[0]}, %{customdata[1]} rides<br>median %{y:.1f}<br>8 of 10 rides: %{customdata[2]:.1f}–%{customdata[3]:.1f}<extra></extra>",
     )  # fmt: skip
     _style(fig, "", MEASURE_TITLE[measure])
     _hour_axis(fig, "local hour at the start of the stretch")
-    if log:
-        fig.update_yaxes(type="log")
-    else:
-        fig.update_yaxes(rangemode="tozero")
+    _value_axis(fig, log, None)
+    return fig
+
+
+def _day_line(highlighted: bool) -> dict[str, object]:
+    """Any number of days can overlap, and no set of colours stays readable then: one day stands out, the others are context."""
+    return {"line": {"color": ORANGE if highlighted else NEUTRAL, "width": 3 if highlighted else 1.3}, "opacity": 1 if highlighted else 0.65}
+
+
+def _in_drawing_order(rows: pl.DataFrame, highlight: date) -> list[date]:
+    return [d for d in rows["service_day"].unique().sort() if d != highlight] + [highlight]
+
+
+@pa.check_types
+def stretch_medians_by_day(
+    times: DataFrame[StretchTime], measure: Measure, step_min: int, highlight: date, log: bool
+) -> go.Figure:
+    """The median of each time step, one line per day."""
+    width = step_min / 60
+    rows = times.with_columns(value=_measured(measure), step=((HOUR_OF_DAY - 4) / width + 1e-9).floor().cast(pl.Int64))
+    every = pl.DataFrame({"step": range(24 * 60 // step_min)})
+    fig = go.Figure()
+    for day in _in_drawing_order(rows, highlight):
+        steps = (
+            rows.filter(pl.col("service_day") == day).group_by("step").agg(median=pl.col("value").median(), n=pl.len())
+            .filter(pl.col("n") >= ENOUGH_FOR_A_MEDIAN)
+        )  # fmt: skip
+        steps = every.join(steps, on="step", how="left", maintain_order="left")  # gaps stay gaps
+        start = 4 + steps["step"].to_numpy() * width
+        fig.add_scatter(
+            x=start + width / 2, y=steps["median"], mode="lines+markers", marker={"size": 7 if day == highlight else 4}, name=f"{day:%a %d %b}",
+            showlegend=day == highlight, customdata=[(_clock(h), _clock(h + width), n) for h, n in zip(start, steps["n"])],
+            hovertemplate=f"<b>{day:%a %d %b}</b><br>" + "%{customdata[0]}–%{customdata[1]}, %{customdata[2]} rides<br>median %{y:.1f}<extra></extra>",
+            **_day_line(day == highlight),
+        )  # fmt: skip
+    _style(fig, "", MEASURE_TITLE[measure])
+    _hour_axis(fig, "local hour at the start of the stretch")
+    _value_axis(fig, log, None)
     return fig
 
 
 @pa.check_types
-def stretch_histogram(times: DataFrame[StretchTime], measure: Measure, start: float, end: float, log: bool) -> go.Figure:
-    """Distribution of the rides that start between two hours. The axis covers the whole day, so periods can be compared."""
-    rows = times.select(hour=HOUR_OF_DAY, value=_measured(measure)).filter(pl.col("value") > 0)
-    values = rows["value"].to_numpy()
-    part = rows.filter(pl.col("hour").is_between(start, end, closed="left"))["value"].to_numpy()
+def stretch_histograms_by_day(
+    times: DataFrame[StretchTime], measure: Measure, start: float, end: float, highlight: date, resolution: float, shown: Shown, log: bool
+) -> go.Figure:
+    """Distribution of the rides that start between two hours, one outline per day. The axis covers the whole day, so periods can be compared."""
+    rows = times.with_columns(value=_measured(measure), hour=HOUR_OF_DAY).filter(pl.col("value") > 0)
     fig = go.Figure()
-    if len(values):
-        low, high = values.min(), values.max() * 1.001
-        edges = np.geomspace(low, high, 31) if log else np.linspace(0, high, 31)
-        n, _ = np.histogram(part, edges)
-        fig.add_bar(
-            x=np.sqrt(edges[1:] * edges[:-1]) if log else (edges[1:] + edges[:-1]) / 2,
-            y=n, width=np.diff(edges) * 0.9, marker_color=BLUE, showlegend=False, customdata=list(zip(edges[:-1], edges[1:])),
-            hovertemplate="%{customdata[0]:.1f}–%{customdata[1]:.1f}<br>%{y} rides<extra></extra>",
-        )  # fmt: skip
-        fig.update_xaxes(range=[np.log10(low), np.log10(high)] if log else [0, high])
-    _style(fig, MEASURE_TITLE[measure], "rides", height=320)
-    if log:
-        fig.update_xaxes(type="log")
+    if rows.height:
+        edges = _resolution_edges(shown, resolution)
+        for day in _in_drawing_order(rows, highlight):
+            values = rows.filter(pl.col("service_day") == day, pl.col("hour").is_between(start, end, closed="left"))["value"].to_numpy()
+            if not len(values):
+                continue
+            n, _ = np.histogram(values, edges)
+            fig.add_scatter(
+                # The outline starts and ends at zero. Each value is drawn from its lower edge to the next.
+                x=np.r_[edges[0], edges, edges[-1]], y=np.r_[0, n, n[-1], 0] / len(values), mode="lines", line_shape="hv", name=f"{day:%a %d %b}",
+                showlegend=day == highlight, fill="tozeroy" if day == highlight else None, fillcolor="rgba(244,114,48,0.12)",
+                customdata=[(a, b, k) for a, b, k in zip(np.r_[edges[0], edges[:-1], edges[-2:]], np.r_[edges[1], edges[1:], edges[-1], edges[-1]], np.r_[0, n, n[-1], 0])],
+                hovertemplate=f"<b>{day:%a %d %b}</b>, {len(values)} rides, median {np.median(values):.1f}<br>"
+                + "%{customdata[0]:.1f}–%{customdata[1]:.1f}: %{customdata[2]} rides (%{y:.0%})<extra></extra>",
+                **_day_line(day == highlight),
+            )  # fmt: skip
+    _style(fig, MEASURE_TITLE[measure], "share of the day's rides in the period", height=380)
+    _share_axis(fig)
+    _value_axis(fig, log, shown, "x")
     return fig
 
 

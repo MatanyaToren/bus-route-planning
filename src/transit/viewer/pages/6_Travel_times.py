@@ -2,9 +2,10 @@ from datetime import date
 
 import polars as pl
 import streamlit as st
+from streamlit.elements.plotly_chart import PlotlyState
 
 from transit.config import isolated, operator_name
-from transit.plots import Measure, stop_pair_heatmap, stretch_bands, stretch_histogram, stretch_scatter
+from transit.plots import Measure, shown_range, stop_pair_heatmap, stretch_bands, stretch_height_map, stretch_histograms_by_day, stretch_medians_by_day, stretch_scatter, stretch_swarm
 from transit.quality import lines_on_stretch, pair_speeds, same_pairs, same_stretch, stretch_times
 from transit.schemas import PairSpeed, Passage, Pattern, Ride, RideQuality, StopPairTime
 from transit.store import available_days, read_days, read_patterns, read_rows
@@ -57,6 +58,7 @@ with st.sidebar:
     measure = MEASURES[st.radio("Show", list(MEASURES), horizontal=True)]
     together = st.toggle("Include other lines", value=True, help="Every line that drives the same stops in the same order, over the same road. A line that skips one of the stops, or starts at the first of them, is left out.")
     log = st.toggle("Log scale")
+    trim = st.slider("Trim outliers, % at each end", 0.0, 10.0, 2.0, step=0.5, help="Rides left off the axis. They still count in the medians, boxes and shares.")
 
 patterns = read_patterns()
 rides = every if together else of_line
@@ -68,29 +70,65 @@ times = stretch_times(read_rows(Passage, days, pl.col("ride_id").is_in(here["rid
 st.subheader(f"{names[start]} → {names[end]}")
 along = dict(stops.select("stop_sequence", "along_road_m").rows())
 n_lines = here["line_key"].n_unique()
+shown = shown_range(times, measure, trim)
+outside = times.filter(~(pl.col("travel_s") / 60 if measure == "travel_time" else pl.col("speed_kmh")).is_between(*shown)).height
 st.caption(
     f"{(along[end] - along[start]) / 1000:.1f} km. {n_lines} {'lines drive' if n_lines > 1 else 'line drives'} it. "
     f"{times.height} of {here.height} rides could be timed here. Click a point to open its ride."
+    + (f" {outside} {'lies' if outside == 1 else 'lie'} outside the axis: set Trim outliers to 0 to see {'it' if outside == 1 else 'them'}." if outside else "")
     + ("" if n_lines > 1 else " Darker points are less certain.")
 )
 event = st.plotly_chart(
-    stretch_scatter(times, here, line, measure, log), width="stretch", on_select="rerun", selection_mode="points", key=f"t_{line}_{start}_{end}_{measure}_{together}"
+    stretch_scatter(times, here, line, measure, shown, log), width="stretch", on_select="rerun", selection_mode="points", key=f"t_{line}_{start}_{end}_{measure}_{together}"
 )
-points = [p for p in event["selection"]["points"] if len(p["customdata"]) > 2]
-if points:
-    ride_id = int(points[0]["customdata"][0])
-    open_ride(times.filter(pl.col("ride_id") == ride_id)["service_day"][0], ride_id)
-st.subheader("How the distribution changes through the day")
-st.caption(
-    "Around each moment, the rides that start within the window. A wide window mixes different conditions: if narrowing it makes the band thinner, "
-    "part of the spread was the change over time." + (" Several days are mixed here. Choose one day to see its own spread." if len(days) > 1 else "")
-)
-window = st.radio("Window", [20, 30, 60, 120, 240], index=1, horizontal=True, format_func=lambda m: f"{m} min" if m < 60 else f"{m // 60} h")
-show(stretch_bands(times, measure, window, log), "bands")
 
-clock = [4 + i / 6 for i in range(24 * 6 + 1)]
-first, last = st.select_slider("Rides that start between", clock, value=(clock[66], clock[90]), format_func=lambda h: f"{int(h + 1e-6) % 24:02d}:{round(h * 60) % 60:02d}")
-show(stretch_histogram(times, measure, first - 1e-6, last - 1e-6, log), "histogram")
+
+def open_clicked(event: PlotlyState) -> None:
+    points = [p for p in event["selection"]["points"] if len(p["customdata"]) > 5]  # medians carry fewer values than rides
+    if points:
+        ride_id = int(points[0]["customdata"][0])
+        open_ride(times.filter(pl.col("ride_id") == ride_id)["service_day"][0], ride_id)
+
+
+open_clicked(event)
+st.subheader("How the distribution changes through the day")
+pick_step, pick_resolution = st.columns([2, 1])
+step = pick_step.radio("Time step", [10, 15, 20, 30, 60, 120, 240], index=3, horizontal=True, format_func=lambda m: f"{m} min" if m < 60 else f"{m // 60} h")
+# About 30 steps over the axis to begin with, whatever the length of the stretch.
+choices = [5, 10, 15, 20, 30, 60, 120, 300] if measure == "travel_time" else [0.5, 1, 2, 5, 10]
+per_unit = 60 if measure == "travel_time" else 1  # seconds to the minutes of the axis
+usual = min(choices, key=lambda r: abs(r - (shown[1] - shown[0]) * per_unit / 30))
+resolution = pick_resolution.select_slider(
+    "Travel time resolution" if measure == "travel_time" else "Speed resolution", choices, value=usual,
+    format_func=lambda r: f"{r:g} km/h" if measure == "speed" else f"{r} s" if r < 60 else f"{r // 60} min",
+    help="For the height map and the histograms of single days.",
+) / per_unit  # fmt: skip
+several = " Several days are mixed here. Choose one day to see its own spread." if len(days) > 1 else ""
+st.caption("Each ride is a point, spread sideways where many took about the same time. The box holds the middle half of the rides. Click a point to open its ride." + several)
+open_clicked(
+    st.plotly_chart(
+        stretch_swarm(times, here, line, measure, step, shown, log), width="stretch", on_select="rerun", selection_mode="points", key=f"s_{line}_{start}_{end}_{measure}_{together}_{step}"
+    )
+)
+st.caption("The same rides as a height map. Each column is a histogram of one time step, and darker means more of its rides took that long.")
+show(stretch_height_map(times, measure, step, resolution, shown, log), "height_map")
+st.caption(
+    "The median and spread around each moment, from the rides within one time step of it. A wide step mixes different conditions: if a narrower one makes the band thinner, "
+    "part of the spread was the change over time."
+)
+show(stretch_bands(times, measure, step, log), "bands")
+
+if times.height:
+    st.subheader("How alike the days are")
+    seen = times["service_day"].unique().sort().to_list()
+    clock = [4 + i / 6 for i in range(24 * 6 + 1)]
+    left, right = st.columns([1, 3])
+    first, last = right.select_slider("Rides that start between", clock, value=(clock[66], clock[90]), format_func=lambda h: f"{int(h + 1e-6) % 24:02d}:{round(h * 60) % 60:02d}")
+    highlight = left.selectbox("Highlight", seen, index=len(seen) - 1, format_func=lambda d: f"{d:%a %d %b}", key="highlighted_day") or seen[-1]
+    st.caption("The median of each time step, one line per day. Hover over a line to see which day it is.")
+    show(stretch_medians_by_day(times, measure, step, highlight, log), "medians_by_day")
+    st.caption("The distribution of each day's rides within the period chosen above.")
+    show(stretch_histograms_by_day(times, measure, first - 1e-6, last - 1e-6, highlight, resolution, shown, log), "histograms_by_day")
 
 if n_lines > 1 and times.height:
     with st.expander(f"The {n_lines} lines side by side", expanded=True):

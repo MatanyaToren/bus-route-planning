@@ -9,7 +9,6 @@ import pandera.polars as pa
 import plotly.graph_objects as go
 import polars as pl
 from pandera.typing.polars import DataFrame
-from plotly.subplots import make_subplots
 
 from transit.config import MODES, ON_ROUTE_M, isolated, operator_name
 from transit.days import local_wall_clock
@@ -265,28 +264,25 @@ def missing_rides_heatmap(coverage: DataFrame[PlannedCoverage]) -> go.Figure:
 
 @pa.check_types
 def report_gap_histogram(
-    positions: DataFrame[Position], actions: DataFrame[CleaningAction], rides: DataFrame[Ride]
+    positions: DataFrame[Position], actions: DataFrame[CleaningAction], rides: DataFrame[Ride], mode: str
 ) -> go.Figure:
-    """Time between consecutive reports of a ride, on or off its route, one panel per mode."""
+    """Time between consecutive reports of a ride of one mode, on or off its route."""
     away = actions.filter(pl.col("action") == "off_route").select("ride_id", "t")
     gaps = (
-        pl.concat([positions.select("ride_id", "t"), away]).join(rides.select("ride_id", "mode"), on="ride_id")
+        pl.concat([positions.select("ride_id", "t"), away]).join(rides.filter(pl.col("mode") == mode).select("ride_id"), on="ride_id")
         .sort("ride_id", "t")
-        .select("mode", gap=pl.col("t").diff().over("ride_id").dt.total_seconds())
+        .select(gap=pl.col("t").diff().over("ride_id").dt.total_seconds())
         .drop_nulls()
         .with_columns(bin=pl.col("gap").clip(0, 309) // 10 * 10)
     )
-    modes = [m for m in MODES if m in gaps["mode"].unique()]
-    fig = make_subplots(cols=max(1, len(modes)), rows=1, shared_yaxes=True, subplot_titles=[MODE_LABEL[m] for m in modes])
-    for i, mode in enumerate(modes, 1):
-        one = gaps.filter(pl.col("mode") == mode)
-        bars = one.group_by("bin").agg(n=pl.len()).with_columns(share=pl.col("n") / one.height).sort("bin")
-        label = [f"{b}–{b + 10} s" if b < 300 else "over 300 s" for b in bars["bin"]]
-        fig.add_bar(
-            x=bars["bin"] + 5, y=bars["share"], width=8, marker_color=MODE_COLOR[mode], row=1, col=i, showlegend=False,
-            customdata=list(zip(label, bars["n"])),
+    bars = gaps.group_by("bin").agg(n=pl.len()).with_columns(share=pl.col("n") / max(1, gaps.height)).sort("bin")
+    label = [f"{b}–{b + 10} s" if b < 300 else "over 300 s" for b in bars["bin"]]
+    fig = go.Figure(
+        go.Bar(
+            x=bars["bin"] + 5, y=bars["share"], width=8, marker_color=MODE_COLOR[mode], customdata=list(zip(label, bars["n"])),
             hovertemplate="%{customdata[0]}<br>%{y:.1%} (%{customdata[1]:,} pairs of reports)<extra></extra>",
-        )  # fmt: skip
+        )
+    )  # fmt: skip
     _style(fig, "seconds between reports (last bar: over 300)", "", height=340)
     _share_axis(fig)
     return fig
@@ -451,7 +447,6 @@ def _hourly_median(rows: pl.DataFrame, name: str, color: str) -> go.Scatter:
         rows.group_by(h=pl.col("hour").floor().cast(pl.Int64)).agg(median=pl.col("value").median(), n=pl.len())
         .filter(pl.col("n") >= ENOUGH_FOR_A_MEDIAN).sort("h")
     )  # fmt: skip
-    hourly = pl.DataFrame({"h": range(4, 28)}).join(hourly, on="h", how="left", maintain_order="left")  # gaps stay gaps
     return go.Scatter(
         x=hourly["h"] + 0.5, y=hourly["median"], mode="lines+markers", name=name,
         line={"color": color, "width": 2}, marker={"size": 8, "line": {"color": "#ffffff", "width": 1}},
@@ -695,7 +690,7 @@ def stretch_bands(times: DataFrame[StretchTime], measure: Measure, window_min: i
                 fill="toself", fillcolor=fill, line={"width": 0}, mode="lines", hoverinfo="skip", name=name, legendgroup=name, showlegend=i == 0,
             )  # fmt: skip
     fig.add_scatter(
-        x=centres, y=marks[:, 2], mode="lines", name="median", line={"color": BLUE, "width": 2},
+        x=centres, y=marks[:, 2], mode="lines", connectgaps=True, name="median", line={"color": BLUE, "width": 2},
         customdata=[(_clock(c), len(v), m[0], m[4]) for c, v, m in zip(centres, near, marks)],
         hovertemplate="around %{customdata[0]}, %{customdata[1]} rides<br>median %{y:.1f}<br>8 of 10 rides: %{customdata[2]:.1f}–%{customdata[3]:.1f}<extra></extra>",
     )  # fmt: skip
@@ -710,58 +705,57 @@ DAY_DASHES = ["solid", "dash", "dot"]
 """Ten colours, then the same ones dashed. A day keeps its look whichever other days are shown."""
 
 
-@pa.check_types
-def stretch_by_day(
-    times: DataFrame[StretchTime], measure: Measure, step_min: int, start: float, end: float, resolution: float, all_days: list[date], shown: Shown, log: bool
-) -> go.Figure:
-    """Each day in its own colour: its median through the day, and the histogram of its rides that start between two hours.
+def _day_look(day: date, all_days: list[date]) -> dict[str, object]:
+    look = all_days.index(day)
+    return {"color": DAY_COLORS[look % len(DAY_COLORS)], "dash": DAY_DASHES[look // len(DAY_COLORS) % len(DAY_DASHES)], "width": 2}
 
-    Both belong to one legend entry, so hiding a day hides it in both.
-    """
+
+def _day_legend(fig: go.Figure) -> None:
+    fig.update_layout(legend={"orientation": "v", "x": 1.01, "xanchor": "left", "y": 1, "yanchor": "top", "font": {"size": 13}})
+
+
+@pa.check_types
+def stretch_medians_by_day(times: DataFrame[StretchTime], measure: Measure, step_min: int, all_days: list[date], log: bool) -> go.Figure:
+    """The median of each time step, one line per day. Steps without rides are bridged by the line."""
     width = step_min / 60
-    rows = times.with_columns(value=_measured(measure), hour=HOUR_OF_DAY).filter(pl.col("value") > 0)
-    rows = rows.with_columns(step=((pl.col("hour") - 4) / width + 1e-9).floor().cast(pl.Int64))
-    every = pl.DataFrame({"step": range(24 * 60 // step_min)})
-    edges = _resolution_edges(shown, resolution)
-    period = f"{_clock(start)}–{_clock(end)}"
-    fig = make_subplots(rows=2, cols=1, vertical_spacing=0.14, subplot_titles=["Median of each time step", f"Rides that start {period}"])
+    rows = times.select("service_day", value=_measured(measure), step=((HOUR_OF_DAY - 4) / width + 1e-9).floor().cast(pl.Int64))
+    fig = go.Figure()
     for day in rows["service_day"].unique().sort():
-        of_day, name, look = rows.filter(pl.col("service_day") == day), f"{day:%a %d %b}", all_days.index(day)
-        line = {"color": DAY_COLORS[look % len(DAY_COLORS)], "dash": DAY_DASHES[look // len(DAY_COLORS) % len(DAY_DASHES)], "width": 2}
-        steps = of_day.group_by("step").agg(median=pl.col("value").median(), n=pl.len()).filter(pl.col("n") >= ENOUGH_FOR_A_MEDIAN)
-        steps = every.join(steps, on="step", how="left", maintain_order="left")  # gaps stay gaps
+        steps = rows.filter(pl.col("service_day") == day).group_by("step").agg(median=pl.col("value").median(), n=pl.len()).sort("step")
         begins = 4 + steps["step"].to_numpy() * width
         fig.add_scatter(
-            x=begins + width / 2, y=steps["median"], mode="lines+markers", marker={"size": 5}, line=line, name=name, legendgroup=name,
+            x=begins + width / 2, y=steps["median"], mode="lines", line=_day_look(day, all_days), name=f"{day:%a %d %b}", showlegend=True,
             customdata=[(_clock(h), _clock(h + width), n) for h, n in zip(begins, steps["n"])],
-            hovertemplate=f"<b>{name}</b><br>" + "%{customdata[0]}–%{customdata[1]}, %{customdata[2]} rides<br>median %{y:.1f}<extra></extra>",
-            row=1, col=1,
+            hovertemplate=f"<b>{day:%a %d %b}</b><br>" + "%{customdata[0]}–%{customdata[1]}, rides: %{customdata[2]}<br>median %{y:.1f}<extra></extra>",
         )  # fmt: skip
-        values = of_day.filter(pl.col("hour").is_between(start - 1e-6, end - 1e-6, closed="left"))["value"].to_numpy()
-        if not len(values):
-            continue
-        n, _ = np.histogram(values, edges)
-        bins = [(a, b, k) for a, b, k in zip(edges, edges[1:], n)]
-        fig.add_scatter(
-            # An outline that starts and ends at zero. Each value is drawn from the lower edge of its bin to the next.
-            x=np.r_[edges[0], edges, edges[-1]], y=np.r_[0, n, n[-1], 0] / len(values), mode="lines", line={**line, "shape": "hv"},
-            name=name, legendgroup=name, showlegend=False, customdata=[bins[0], *bins, bins[-1], bins[-1]],
-            hovertemplate=f"<b>{name}</b>, {len(values)} rides, median {np.median(values):.1f}<br>"
-            + "%{customdata[0]:.1f}–%{customdata[1]:.1f}: %{customdata[2]} rides<extra></extra>",
-            row=2, col=1,
-        )  # fmt: skip
-    _style(fig, "", "", height=900)
-    _value_axis(fig, log, None)
+    _style(fig, "", MEASURE_TITLE[measure], height=500)
+    _day_legend(fig)
     _hour_axis(fig, "local hour at the start of the stretch")
-    fig.update_yaxes(title_text=MEASURE_TITLE[measure], row=1, col=1)
-    fig.update_xaxes(title_text=MEASURE_TITLE[measure], tickvals=None, ticktext=None, row=2, col=1)
-    if log:
-        ticks = [f"{t:g}" for t in VALUE_TICKS]
-        fig.update_xaxes(type="log", tickvals=VALUE_TICKS, ticktext=ticks, range=[math.log10(v) for v in shown], row=2, col=1)
-    else:
-        fig.update_xaxes(range=list(shown), row=2, col=1)
-    fig.update_yaxes(type="linear", tickvals=None, ticktext=None, tickformat=".0%", rangemode="tozero", title_text="share of the day's rides", row=2, col=1)
-    fig.update_layout(legend={"orientation": "v", "x": 1.01, "xanchor": "left", "y": 1, "yanchor": "top", "groupclick": "togglegroup", "font": {"size": 13}})
+    _value_axis(fig, log, None)
+    return fig
+
+
+@pa.check_types
+def stretch_histograms_by_day(
+    times: DataFrame[StretchTime], measure: Measure, resolution: float, all_days: list[date], shown: Shown, log: bool
+) -> go.Figure:
+    """The distribution of the given rides, one line per day, with a point at the middle of each bin."""
+    rows = times.select("service_day", value=_measured(measure)).filter(pl.col("value") > 0)
+    edges = _resolution_edges(shown, resolution)
+    fig = go.Figure()
+    for day in rows["service_day"].unique().sort():
+        values = rows.filter(pl.col("service_day") == day)["value"].to_numpy()
+        n, _ = np.histogram(values, edges)
+        fig.add_scatter(
+            x=(edges[1:] + edges[:-1]) / 2, y=n / len(values), mode="lines+markers", marker={"size": 5}, line=_day_look(day, all_days),
+            name=f"{day:%a %d %b}", showlegend=True, customdata=list(zip(edges, edges[1:], n)),
+            hovertemplate=f"<b>{day:%a %d %b}</b>, {len(values)} rides, median {np.median(values):.1f}<br>"
+            + "%{customdata[0]:.1f}–%{customdata[1]:.1f}: %{customdata[2]} rides<extra></extra>",
+        )  # fmt: skip
+    _style(fig, MEASURE_TITLE[measure], "share of the day's rides", height=500)
+    _day_legend(fig)
+    _share_axis(fig)
+    _value_axis(fig, log, shown, "x")
     return fig
 
 
@@ -823,48 +817,39 @@ def error_by_operator(hidden: DataFrame[HiddenReport], rides: DataFrame[Ride]) -
 
 
 @pa.check_types
-def speed_by_hour(speeds: DataFrame[PairSpeed]) -> go.Figure:
-    """Median speed between stops by hour, with the middle 80% shaded."""
-    by_hour = speeds.with_columns(hour=(pl.col("local_hour").cast(pl.Int64) - 4) % 24 + 4)
-    modes = [m for m in MODES if m in speeds["mode"].unique()]
-    fig = make_subplots(cols=max(1, len(modes)), rows=1, subplot_titles=[MODE_LABEL[m] for m in modes])
+def speed_by_hour(speeds: DataFrame[PairSpeed], mode: str) -> go.Figure:
+    """Median speed of one mode between stops by hour, with the middle 80% shaded."""
+    q = (
+        speeds.filter(pl.col("mode") == mode).group_by(hour=(pl.col("local_hour").cast(pl.Int64) - 4) % 24 + 4)
+        .agg(p10=pl.col("speed_kmh").quantile(0.1), p50=pl.col("speed_kmh").median(), p90=pl.col("speed_kmh").quantile(0.9), n=pl.len())
+        .filter(pl.col("n") >= 20).sort("hour")
+    )  # fmt: skip
     fills = {"bus": "rgba(37,125,224,0.15)", "light_rail": "rgba(244,114,48,0.15)", "train": "rgba(0,184,148,0.15)"}
-    for i, mode in enumerate(modes, 1):
-        q = (
-            by_hour.filter(pl.col("mode") == mode).group_by("hour")
-            .agg(p10=pl.col("speed_kmh").quantile(0.1), p50=pl.col("speed_kmh").median(), p90=pl.col("speed_kmh").quantile(0.9), n=pl.len())
-            .filter(pl.col("n") >= 20).sort("hour")
-        )  # fmt: skip
-        fig.add_scatter(x=q["hour"], y=q["p90"], mode="lines", line={"width": 0}, hoverinfo="skip", showlegend=False, row=1, col=i)
-        fig.add_scatter(
-            x=q["hour"], y=q["p10"], mode="lines", line={"width": 0}, fill="tonexty", fillcolor=fills[mode],
-            hoverinfo="skip", showlegend=False, row=1, col=i,
-        )  # fmt: skip
-        fig.add_scatter(
-            x=q["hour"], y=q["p50"], mode="lines", line={"width": 2, "color": MODE_COLOR[mode]}, showlegend=False, row=1, col=i,
-            customdata=q.select("p10", "p90", "n", pl.col("hour") % 24).rows(),
-            hovertemplate="%{customdata[3]}:00<br>median %{y:.0f} km/h<br>10–90%: %{customdata[0]:.0f}–%{customdata[1]:.0f}<br>n = %{customdata[2]:,}<extra></extra>",
-        )  # fmt: skip
-    _style(fig, "local hour", "", height=360)
-    fig.update_yaxes(title_text="km/h", col=1)
+    fig = go.Figure()
+    fig.add_scatter(x=q["hour"], y=q["p90"], mode="lines", line={"width": 0}, hoverinfo="skip", showlegend=False)
+    fig.add_scatter(x=q["hour"], y=q["p10"], mode="lines", line={"width": 0}, fill="tonexty", fillcolor=fills[mode], hoverinfo="skip", showlegend=False)
+    fig.add_scatter(
+        x=q["hour"], y=q["p50"], mode="lines", line={"width": 2, "color": MODE_COLOR[mode]}, showlegend=False,
+        customdata=q.select("p10", "p90", "n", pl.col("hour") % 24).rows(),
+        hovertemplate="%{customdata[3]}:00<br>median %{y:.0f} km/h<br>10–90%: %{customdata[0]:.0f}–%{customdata[1]:.0f}<br>n = %{customdata[2]:,}<extra></extra>",
+    )  # fmt: skip
+    _style(fig, "local hour", "km/h", height=360)
     fig.update_yaxes(rangemode="tozero")
-    fig.update_xaxes(tickvals=list(range(4, 29, 4)), ticktext=[f"{h % 24:02d}" for h in range(4, 29, 4)])
+    fig.update_xaxes(tickvals=list(range(4, 29, 2)), ticktext=[f"{h % 24:02d}" for h in range(4, 29, 2)])
     return fig
 
 
 @pa.check_types
-def speed_histogram(speeds: DataFrame[PairSpeed]) -> go.Figure:
-    binned = speeds.with_columns(bin=(pl.col("speed_kmh").clip(0, 199) // 5 * 5).cast(pl.Int64))
-    modes = [m for m in MODES if m in speeds["mode"].unique()]
-    fig = make_subplots(cols=max(1, len(modes)), rows=1, subplot_titles=[MODE_LABEL[m] for m in modes])
-    for i, mode in enumerate(modes, 1):
-        one = binned.filter(pl.col("mode") == mode)
-        bars = one.group_by("bin").agg(n=pl.len()).sort("bin")
-        fig.add_bar(
-            x=bars["bin"] + 2.5, y=bars["n"] / one.height, width=4, marker_color=MODE_COLOR[mode], showlegend=False, row=1, col=i,
+def speed_histogram(speeds: DataFrame[PairSpeed], mode: str) -> go.Figure:
+    one = speeds.filter(pl.col("mode") == mode)
+    bars = one.group_by(bin=(pl.col("speed_kmh").clip(0, 199) // 5 * 5).cast(pl.Int64)).agg(n=pl.len()).sort("bin")
+    fig = go.Figure(
+        go.Bar(
+            x=bars["bin"] + 2.5, y=bars["n"] / max(1, one.height), width=4, marker_color=MODE_COLOR[mode],
             customdata=bars.select("bin", (pl.col("bin") + 5).alias("to"), "n").rows(),
             hovertemplate="%{customdata[0]}–%{customdata[1]} km/h<br>%{y:.1%} (%{customdata[2]:,})<extra></extra>",
-        )  # fmt: skip
+        )
+    )  # fmt: skip
     _style(fig, "km/h between stops (last bar: 195 and over)", "", height=340)
     _share_axis(fig)
     return fig

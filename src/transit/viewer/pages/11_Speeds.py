@@ -2,10 +2,10 @@ import polars as pl
 import streamlit as st
 
 from transit.config import operator_name
-from transit.plots import speed_by_hour, speed_histogram
+from transit.plots import MODE_LABEL, speed_by_hour, speed_histogram
 from transit.quality import pair_speeds
 from transit.schemas import PairSpeed, Ride, StopPairTime
-from transit.viewer.common import load, page, pick_day, pick_modes, ride_table, show
+from transit.viewer.common import figure, load, page, pick_day, pick_modes, ride_table, show
 
 IMPOSSIBLE_KMH = {"bus": 120, "light_rail": 180, "train": 180}
 
@@ -20,11 +20,13 @@ with st.sidebar:
 rides = load(Ride, day)
 speeds = PairSpeed.validate(pair_speeds(load(StopPairTime, day), rides).filter(pl.col("mode").is_in(modes)))
 
-st.subheader("By hour")
-st.caption("Line: median. Band: the middle 80%.")
-show(speed_by_hour(speeds), "hour")
-st.subheader("Distribution")
-show(speed_histogram(speeds), "histogram")
+present = [m for m in modes if m in speeds["mode"].unique()]
+for mode in present:
+    with figure(f"{MODE_LABEL[mode]}: speed by hour", "Line: median. Band: the middle 80%."):
+        show(speed_by_hour(speeds, mode), f"hour_{mode}")
+for mode in present:
+    with figure(f"{MODE_LABEL[mode]}: distribution over the whole day"):
+        show(speed_histogram(speeds, mode), f"histogram_{mode}")
 
 limit = pl.col("mode").replace_strict(IMPOSSIBLE_KMH, return_dtype=pl.Float64)
 too_fast = speeds.filter(pl.col("speed_kmh") > limit)

@@ -11,7 +11,7 @@ from transit.plots import ACTION_LABEL, STATUS_LABEL, ride_diagram, ride_map
 from transit.schemas import Location, Passage, Pattern, Ride, RideQuality, RoutePoint
 from transit.store import available_days, read_patterns, read_road, read_rows
 from transit.viewer.columns import headings
-from transit.viewer.common import load, page, pick_day, pick_line, pick_modes, show
+from transit.viewer.common import figure, load, page, pick_day, pick_line, pick_modes, show
 
 page(
     "One ride",
@@ -83,10 +83,9 @@ figures = {
 for column, (name, value) in zip(st.columns(len(figures)), figures.items()):
     column.metric(name, value, help=EXPLAIN[name])
 
-left, right = st.columns([3, 2])
-with left:
+with figure("Distance along the route over time"):
     show(ride_diagram(classified, passages, stops), "diagram")
-with right:
+with figure("Map"):
     show(ride_map(classified, passages, stops, road), "map")
 
 st.subheader("Stops")

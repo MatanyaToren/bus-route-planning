@@ -4,7 +4,7 @@ import streamlit as st
 from transit.config import operator_name
 from transit.plots import error_by_report_gap, error_by_operator
 from transit.schemas import HiddenReport, Ride
-from transit.viewer.common import load, page, pick_day, pick_modes, ride_table, show
+from transit.viewer.common import figure, load, page, pick_day, pick_modes, ride_table, show
 
 page(
     "Stop time accuracy",
@@ -18,10 +18,10 @@ with st.sidebar:
 rides = Ride.validate(load(Ride, day).filter(pl.col("mode").is_in(modes)))
 hidden = HiddenReport.validate(load(HiddenReport, day).filter(pl.col("ride_id").is_in(rides["ride_id"].implode())))
 
-st.subheader("By time between the reports before and after")
-show(error_by_report_gap(hidden), "report_gap")
-st.subheader("By operator")
-show(error_by_operator(hidden, rides), "operator")
+with figure("By time between the reports before and after"):
+    show(error_by_report_gap(hidden), "report_gap")
+with figure("By operator"):
+    show(error_by_operator(hidden, rides), "operator")
 st.subheader("Largest errors where those reports are at most 3 minutes apart")
 worst = hidden.filter(pl.col("report_gap_s") <= 180).sort(pl.col("error_s").abs(), "ride_id", "t", descending=[True, False, False]).head(200)
 worst = worst.join(rides.select("ride_id", "operator_ref", "short_name"), on="ride_id", maintain_order="left")

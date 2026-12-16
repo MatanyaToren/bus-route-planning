@@ -3,7 +3,7 @@ import streamlit as st
 
 from transit.plots import off_route_by_operator, off_route_map
 from transit.schemas import CleaningAction, Position, Ride
-from transit.viewer.common import load, page, pick_day, pick_modes, show
+from transit.viewer.common import figure, load, page, pick_day, pick_modes, show
 
 page(
     "Off the route",
@@ -18,8 +18,7 @@ rides = Ride.validate(load(Ride, day).filter(pl.col("mode").is_in(modes)))
 of_rides = pl.col("ride_id").is_in(rides["ride_id"].implode())
 actions = CleaningAction.validate(load(CleaningAction, day).filter(of_rides))
 
-st.subheader("Distance from the road, by operator")
-show(off_route_by_operator(Position.validate(load(Position, day).filter(of_rides)), actions, rides), "operator")
-st.subheader("Where vehicles leave their route")
-st.caption("The 400 squares of about 100 m with the most rides off their route.")
-show(off_route_map(actions, rides), "map")
+with figure("Distance from the road, by operator"):
+    show(off_route_by_operator(Position.validate(load(Position, day).filter(of_rides)), actions, rides), "operator")
+with figure("Where vehicles leave their route", "The 400 squares of about 100 m with the most rides off their route."):
+    show(off_route_map(actions, rides), "map")

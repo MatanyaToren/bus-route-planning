@@ -1,5 +1,7 @@
 """Pieces shared by the viewer pages."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 
@@ -22,6 +24,9 @@ RIDE_PAGE = str(Path(__file__).parent / "pages" / "1_Ride.py")
 def page(title: str, shows: str, trouble: str) -> None:
     """Page header: what is shown, and what a problem would look like."""
     st.set_page_config(page_title=title, layout="wide")
+    for key in st.session_state:  # Streamlit forgets a widget's value on pages without it, unless it is set again
+        if str(key).startswith("shared_"):
+            st.session_state[key] = st.session_state[key]
     st.title(title)
     st.markdown(f"{shows}\n\n**A problem would look like:** {trouble}")
     if not available_days(RideQuality):
@@ -37,6 +42,16 @@ def _load[S: pa.DataFrameModel](schema: type[S], day: date, written_at: int) -> 
 def load[S: pa.DataFrameModel](schema: type[S], day: date) -> DataFrame[S]:
     """Kept in memory until the pipeline writes the table again."""
     return _load(schema, day, day_path(schema, day).stat().st_mtime_ns)
+
+
+@contextmanager
+def figure(title: str, caption: str = "") -> Iterator[None]:
+    """A frame around one figure and the controls that belong to it alone."""
+    with st.container(border=True):
+        st.subheader(title)
+        if caption:
+            st.caption(caption)
+        yield
 
 
 def show(fig: go.Figure, key: str) -> None:

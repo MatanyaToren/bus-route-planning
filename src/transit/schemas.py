@@ -11,12 +11,12 @@ import polars as pl
 from pandera.api.polars.model_config import BaseConfig
 from pandera.api.polars.types import PolarsData
 
-from transit.config import DAY_PARTS, MAX_GPS_TO_STOP_M, MODES
+from transit.config import DAY_PARTS, MODES
 
 UTC = Annotated[pl.Datetime, "us", "UTC"]
 
-PASSAGE_STATUSES = ["ok", "long_gap", "not_bracketed", "no_distance"]
-CLEANING_ACTIONS = ["duplicate", "bad_clock", "no_distance", "bad_coordinates", "clamped", "new_run"]
+PASSAGE_STATUSES = ["ok", "long_gap", "off_route", "not_bracketed"]
+CLEANING_ACTIONS = ["duplicate", "bad_clock", "bad_coordinates", "no_route", "off_route"]
 CALENDAR_KINDS = ["holiday", "school_vacation", "disruption"]
 
 
@@ -41,7 +41,7 @@ class Location(Table):
     recorded_at: UTC = pa.Field(description="when the vehicle says it was measured")
     lat: float = pa.Field(nullable=True)
     lon: float = pa.Field(nullable=True)
-    distance_m: float = pa.Field(nullable=True, description="distance from journey start")
+    distance_m: float = pa.Field(nullable=True, description="the vehicle's own counter. Not used: it freezes, jumps, and on light rail only counts stops")
     velocity: float = pa.Field(nullable=True)
 
     class Config(Table.Config):
@@ -80,7 +80,7 @@ class Ride(Table):
     vehicle_ref: str
     scheduled_start: UTC
     mode: str = pa.Field(isin=MODES)
-    line_key: str = pa.Field(nullable=True, description="operator|mkt|direction|alternative, stable between days")
+    line_key: str = pa.Field(nullable=True, description="operator|line-direction-alternative, stable between days")
     short_name: str = pa.Field(nullable=True)
     long_name: str = pa.Field(nullable=True)
 
@@ -91,16 +91,29 @@ class Ride(Table):
 class Pattern(Table):
     """One stop of one distinct stop sequence."""
 
-    pattern_id: int = pa.Field(description="hash of the ordered stop codes and their distances")
+    pattern_id: int = pa.Field(description="hash of the ordered stop codes and their distances along the road")
     stop_sequence: int
     stop_code: int
     stop_name: str = pa.Field(nullable=True)
     stop_lat: float
     stop_lon: float
-    distance_m: float = pa.Field(nullable=True, ge=0)
+    distance_m: float = pa.Field(ge=0, description="along the road")
 
     class Config(Table.Config):
         unique = ["pattern_id", "stop_sequence"]
+
+
+class RoutePoint(Table):
+    """One corner of the road a stop pattern follows."""
+
+    pattern_id: int
+    point: int = pa.Field(ge=0)
+    lat: float
+    lon: float
+    has_road: bool = pa.Field(description="false for trains, which get straight lines between stations")
+
+    class Config(Table.Config):
+        unique = ["pattern_id", "point"]
 
 
 class Line(Table):
@@ -119,36 +132,37 @@ class Line(Table):
 class PlannedRide(Table):
     """One ride in the timetable, on a line that was observed that day."""
 
-    gtfs_ride_id: int
+    trip_id: str
     operator_ref: int
     line_ref: int
     mode: str = pa.Field(isin=MODES)
     start_time: UTC
 
     class Config(Table.Config):
-        unique = ["gtfs_ride_id"]
+        unique = ["trip_id", "start_time"]
 
 
 # --- computed: values are checked too ------------------------------------------------------
 
 
 class Position(Table):
-    """One cleaned vehicle report. Distance never decreases within a run."""
+    """One usable vehicle report, placed on its line's road. Distance never decreases within a ride."""
 
     ride_id: int
     t: UTC
     lat: float = pa.Field(ge=29, le=34)
     lon: float = pa.Field(ge=34, le=36)
-    distance_m: float = pa.Field(ge=0)
+    distance_m: float = pa.Field(ge=0, description="along the road")
+    off_route_m: float = pa.Field(ge=0, description="distance from the road")
     velocity: float = pa.Field(nullable=True)
-    run_id: pl.Int32 = pa.Field(ge=0)
+    after_detour: bool = pa.Field(description="the vehicle was off its route between the previous report and this one")
 
     class Config(Table.Config):
         unique = ["ride_id", "t"]
 
     @pa.dataframe_check
-    def distance_never_decreases_within_run(cls, data: PolarsData) -> pl.LazyFrame:
-        step = pl.col("distance_m").diff().over("ride_id", "run_id", order_by="t")
+    def distance_never_decreases(cls, data: PolarsData) -> pl.LazyFrame:
+        step = pl.col("distance_m").diff().over("ride_id", order_by="t")
         return _check(data, step.fill_null(0) >= 0)
 
 
@@ -161,9 +175,9 @@ class ClassifiedLocation(Table):
     lat: float = pa.Field(nullable=True)
     lon: float = pa.Field(nullable=True)
     velocity: float = pa.Field(nullable=True)
-    raw_distance_m: float = pa.Field(nullable=True)
-    clean_distance_m: float = pa.Field(nullable=True)
-    run_id: pl.Int32 = pa.Field(nullable=True)
+    counter_m: float = pa.Field(nullable=True, description="the vehicle's own counter")
+    distance_m: float = pa.Field(nullable=True, description="along the road")
+    off_route_m: float = pa.Field(nullable=True)
     action: str = pa.Field(isin=["kept", *CLEANING_ACTIONS])
 
     class Config(Table.Config):
@@ -171,14 +185,15 @@ class ClassifiedLocation(Table):
 
 
 class CleaningAction(Table):
-    """One raw row that cleaning removed or changed, or that started a new run."""
+    """One raw row that cleaning did not use, and why."""
 
     location_id: int
     ride_id: int
     t: UTC
+    lat: float = pa.Field(nullable=True)
+    lon: float = pa.Field(nullable=True)
     action: str = pa.Field(isin=CLEANING_ACTIONS)
-    raw_distance_m: float = pa.Field(nullable=True)
-    clean_distance_m: float = pa.Field(nullable=True)
+    off_route_m: float = pa.Field(nullable=True)
 
     class Config(Table.Config):
         unique = ["location_id"]
@@ -195,7 +210,6 @@ class Passage(Table):
     day_part: str = pa.Field(isin=DAY_PARTS, nullable=True, description="null when no time was found")
     cell_y: pl.Int32
     cell_x: pl.Int32
-    run_id: pl.Int32 = pa.Field(nullable=True)
     t_arr: UTC = pa.Field(nullable=True)
     t_dep: UTC = pa.Field(nullable=True)
     arr_gap_s: float = pa.Field(nullable=True, ge=0)
@@ -215,30 +229,17 @@ class Passage(Table):
         return _check(data, (pl.col("status") != "ok") | has_time)
 
 
-class DistanceOffset(Table):
-    """Vehicle's own distance minus the stop's distance, at the report nearest the stop."""
+class HiddenReport(Table):
+    """One real report, hidden and then estimated from the reports before and after it."""
 
     ride_id: int
-    stop_sequence: int
-    stop_code: int
-    gps_to_stop_m: float = pa.Field(ge=0, le=MAX_GPS_TO_STOP_M)
-    offset_m: float
+    t: UTC
+    gap_s: float = pa.Field(gt=0, description="between the reports before and after")
+    miss_m: float = pa.Field(description="estimated minus true distance at that moment")
+    miss_s: float = pa.Field(description="estimated minus true time of reaching that place")
 
     class Config(Table.Config):
-        unique = ["ride_id", "stop_sequence"]
-
-
-class PassageCheck(Table):
-    """How far GPS puts the vehicle from the stop at the estimated passage time."""
-
-    ride_id: int
-    stop_sequence: int
-    stop_code: int
-    miss_m: float = pa.Field(ge=0)
-    gap_s: float = pa.Field(ge=0)
-
-    class Config(Table.Config):
-        unique = ["ride_id", "stop_sequence"]
+        unique = ["ride_id", "t"]
 
 
 class RideQuality(Table):
@@ -255,21 +256,19 @@ class RideQuality(Table):
     raw_rows: int = pa.Field(ge=0)
     duplicate_rows: int = pa.Field(ge=0)
     dropped_rows: int = pa.Field(ge=0)
-    clamped_rows: int = pa.Field(ge=0)
+    off_route_rows: int = pa.Field(ge=0)
     reports: int = pa.Field(ge=0)
-    backward_jumps: int = pa.Field(ge=0)
     median_gap_s: float = pa.Field(nullable=True, ge=0)
     max_gap_s: float = pa.Field(nullable=True, ge=0)
     stops_planned: int = pa.Field(ge=0)
     stops_ok: int = pa.Field(ge=0)
-    median_abs_offset_m: float = pa.Field(nullable=True, ge=0)
 
     class Config(Table.Config):
         unique = ["ride_id"]
 
     @pa.dataframe_check
     def every_raw_row_is_accounted_for(cls, data: PolarsData) -> pl.LazyFrame:
-        return _check(data, pl.col("raw_rows") == pl.col("duplicate_rows") + pl.col("dropped_rows") + pl.col("reports"))
+        return _check(data, pl.col("raw_rows") == pl.sum_horizontal("duplicate_rows", "dropped_rows", "off_route_rows", "reports"))
 
     @pa.dataframe_check
     def ok_stops_are_planned(cls, data: PolarsData) -> pl.LazyFrame:
@@ -295,7 +294,7 @@ class PlannedCoverage(Table):
 
 
 class StopPairTime(Table):
-    """Travel time from departing one stop to arriving at the next, within one run."""
+    """Travel time from departing one stop to arriving at the next."""
 
     ride_id: int
     pattern_id: int

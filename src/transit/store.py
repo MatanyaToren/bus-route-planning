@@ -12,6 +12,7 @@ from transit import schemas as s
 from transit.config import DERIVED_DIR
 
 PATTERNS_PATH = DERIVED_DIR / "patterns.parquet"
+ROADS_PATH = DERIVED_DIR / "roads.parquet"
 BY_PLACE_DIR = DERIVED_DIR / "passages" / "by_place"
 
 # One file per day in each folder.
@@ -22,8 +23,7 @@ _FOLDERS: dict[type[pa.DataFrameModel], str] = {
     s.Position: "positions",
     s.CleaningAction: "cleaning",
     s.Passage: "passages/by_line",
-    s.DistanceOffset: "offsets",
-    s.PassageCheck: "passage_check",
+    s.HiddenReport: "hidden_reports",
     s.RideQuality: "ride_quality",
     s.PlannedCoverage: "planned_coverage",
     s.StopPairTime: "pair_times",
@@ -76,3 +76,15 @@ def read_patterns() -> DataFrame[s.Pattern]:
 def add_patterns(new: DataFrame[s.Pattern]) -> None:
     both = pl.concat([read_patterns(), new]).unique(["pattern_id", "stop_sequence"], keep="first")
     write_table(s.Pattern, PATTERNS_PATH, s.Pattern.validate(both.sort("pattern_id", "stop_sequence")))
+
+
+def read_road(pattern_id: int) -> DataFrame[s.RoutePoint]:
+    found = pl.scan_parquet(ROADS_PATH).filter(pl.col("pattern_id") == pattern_id)
+    return s.RoutePoint.validate(found.collect().sort("point"))
+
+
+@pa.check_types
+def add_roads(new: DataFrame[s.RoutePoint]) -> None:
+    old = read_table(s.RoutePoint, ROADS_PATH) if ROADS_PATH.exists() else s.RoutePoint.empty()
+    unseen = new.filter(~pl.col("pattern_id").is_in(old["pattern_id"].unique().implode()))
+    write_table(s.RoutePoint, ROADS_PATH, s.RoutePoint.validate(pl.concat([old, unseen]).sort("pattern_id", "point")))

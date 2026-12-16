@@ -2,34 +2,48 @@ from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
 import polars as pl
 import pytest
-from transit.passage import clean_positions, passage_times
-from transit.schemas import Location, Pattern, Ride
+from transit.config import KM_PER_DEGREE_LAT, KM_PER_DEGREE_LON
+from transit.passage import classify_locations, passage_times, positions_from
+from transit.schemas import Location, Pattern, Ride, RoutePoint
 
 T0 = datetime(2026, 12, 10, 6, tzinfo=timezone.utc)
+def lat(north): return 32 + north / (KM_PER_DEGREE_LAT * 1000)
+def lon(east): return 34.8 + east / (KM_PER_DEGREE_LON * 1000)
 
-def passages(reports: Sequence[tuple[int, float]], stop_distances: Sequence[float]):
-    """One ride through cleaning and interpolation; returns (arrival s, departure s, status) per stop."""
-    n, m = len(reports), len(stop_distances)
+def passages(road, reports: Sequence[tuple[int, float, float]], stops: Sequence[tuple[float, float, float]]):
+    """One ride on a road of (east, north) corners, reports (s, east, north), stops (east, north, distance along)."""
+    n, m, k = len(reports), len(stops), len(road)
     def table(schema, data): return schema.validate(pl.DataFrame(data, schema=schema.empty().schema))
-    loc = table(Location, {"id": range(n), "ride_id": [1] * n, "snapshot_at": [T0 + timedelta(seconds=s) for s, _ in reports],
-        "recorded_at": [T0 + timedelta(seconds=s) for s, _ in reports], "lat": [32.0] * n, "lon": [34.8] * n,
-        "distance_m": [float(d) for _, d in reports], "velocity": [None] * n})
+    at = [T0 + timedelta(seconds=s) for s, _, _ in reports]
+    loc = table(Location, {"id": range(n), "ride_id": [1] * n, "snapshot_at": at, "recorded_at": at,
+        "lat": [lat(y) for _, _, y in reports], "lon": [lon(x) for _, x, _ in reports], "distance_m": [None] * n, "velocity": [None] * n})
     ride = table(Ride, {"ride_id": [1], "service_day": [T0.date()], "pattern_id": [9], "operator_ref": [5], "line_ref": [7],
-        "journey_ref": ["j"], "vehicle_ref": ["v"], "scheduled_start": [T0], "mode": ["bus"], "line_key": ["5|1|1|0"],
+        "journey_ref": ["j"], "vehicle_ref": ["v"], "scheduled_start": [T0], "mode": ["bus"], "line_key": ["5|1"],
         "short_name": ["1"], "long_name": ["x"]})
-    stops = table(Pattern, {"pattern_id": [9] * m, "stop_sequence": range(1, m + 1), "stop_code": range(100, 100 + m),
-        "stop_name": ["s"] * m, "stop_lat": [32.0] * m, "stop_lon": [34.8] * m, "distance_m": stop_distances})
-    out = passage_times(clean_positions(loc), ride, stops).sort("stop_sequence")
+    pattern = table(Pattern, {"pattern_id": [9] * m, "stop_sequence": range(1, m + 1), "stop_code": range(100, 100 + m),
+        "stop_name": ["s"] * m, "stop_lat": [lat(y) for _, y, _ in stops], "stop_lon": [lon(x) for x, _, _ in stops],
+        "distance_m": [float(d) for _, _, d in stops]})
+    points = table(RoutePoint, {"pattern_id": [9] * k, "point": range(k), "lat": [lat(y) for _, y in road],
+        "lon": [lon(x) for x, _ in road], "has_road": [True] * k})
+    out = passage_times(positions_from(classify_locations(loc, ride, points)), ride, pattern).sort("stop_sequence")
     sec = lambda t: None if t is None else (t - T0).total_seconds()
     return [(sec(r["t_arr"]), sec(r["t_dep"]), r["status"]) for r in out.iter_rows(named=True)]
 
-def test_moving_past_one_stop_and_standing_at_another():
-    reports = [(0, 0), (60, 600), (120, 900), (120, 900), (180, 900), (240, 1500)]   # one duplicate report
-    _, moving, standing, _ = passages(reports, [0.0, 300.0, 900.0, 1500.0])
-    assert moving == (pytest.approx(30), pytest.approx(30), "ok")
-    assert standing == (pytest.approx(120), pytest.approx(180), "ok")
+CORNER = [(0, 0), (0, 1000), (1000, 1000)]      # north, then a right turn east
 
-def test_backward_jump_is_never_interpolated_across():
-    reports = [(0, 0), (60, 500), (120, 100), (180, 700), (240, 1000)]
-    _, stop, _ = passages(reports, [0.0, 400.0, 1000.0])
-    assert stop == (pytest.approx(150), pytest.approx(150), "ok")    # only from the run after the jump
+def test_interpolates_along_the_road_and_sees_standing_at_a_stop():
+    reports = [(0, 0, 0), (60, 0, 600), (120, 400, 1000), (180, 900, 1003), (240, 906, 1000), (300, 1000, 1000)]
+    _, bend, standing, _ = passages(CORNER, reports, [(0, 0, 0), (0, 1000, 1000), (900, 1000, 1900), (1000, 1000, 2000)])
+    assert bend == (pytest.approx(90), pytest.approx(90), "ok")             # 400 of 800 m by road, not the straight line
+    assert standing == (pytest.approx(180), pytest.approx(240), "ok")       # a few metres of GPS noise is not leaving
+
+def test_stops_skipped_on_a_detour_are_not_timed():
+    reports = [(0, 0, 0), (60, 0, 500), (120, 300, 600), (180, 500, 800), (240, 700, 1000), (300, 1000, 1000)]
+    first, skipped, _ = passages(CORNER, reports, [(0, 0, 0), (0, 1000, 1000), (1000, 1000, 2000)])
+    assert first[2] == "ok" and skipped == (None, None, "off_route")
+
+def test_street_used_twice_is_matched_to_the_right_pass():
+    there_and_back = [(0, 0), (0, 1000), (0, 0)]
+    reports = [(60 * i, 0, y) for i, y in enumerate([0, 400, 800, 900, 500, 100, 0])]
+    _, out, back, _ = passages(there_and_back, reports, [(0, 0, 0), (0, 600, 600), (0, 300, 1700), (0, 0, 2000)])
+    assert out[0] == pytest.approx(90) and back[0] == pytest.approx(270)

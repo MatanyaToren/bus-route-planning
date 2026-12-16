@@ -9,10 +9,9 @@ from transit.viewer.common import load, page, pick_day, pick_modes, ride_table, 
 EXPLAIN = {
     "duplicate": "The archive stores a vehicle's last report again every minute until a new one arrives. Only the first copy is kept. Nothing is lost.",
     "bad_clock": "The vehicle says it measured the report over a minute after we received it, so its clock is wrong. Some are minutes ahead, some show dates years away.",
-    "no_distance": "The report has no distance from the start, or a negative one, so it cannot be placed along the route.",
     "bad_coordinates": "The coordinates are missing or outside Israel.",
-    "clamped": "The distance fell by at most 50 m from the furthest point so far. We treat it as GPS noise and hold it at that point.",
-    "new_run": "The distance fell by more than 50 m. We start a new run and never interpolate across the fall.",
+    "no_route": "The ride's line is not in that day's timetable, so there is no road to place the report on.",
+    "off_route": "The report is more than 50 m from the road its line follows: a detour, or a wrong position. Stops between the reports around it are not timed.",
 }
 page(
     "Cleaning",
@@ -40,5 +39,5 @@ if touched.is_empty():
 else:
     some = touched.sample(min(20, touched.height), seed=st.session_state.get("cleaning_seed", 0))
     some = some.with_columns(operator=pl.col("operator_ref").map_elements(operator_name, return_dtype=pl.String))
-    columns = ["ride_id", "operator", "short_name", "t", "raw_distance_m", "clean_distance_m", "location_id"]
+    columns = ["ride_id", "operator", "short_name", "t", "off_route_m", "location_id"]
     ride_table(some.select(columns), day, key=f"examples_{action}")

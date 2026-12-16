@@ -1,10 +1,11 @@
 """From raw vehicle positions to the time each ride passed each stop.
 
-Cleaning removes repeated and unusable reports and splits a ride into runs, within which the
-distance travelled never decreases. Passage times are interpolated along distance inside one run.
+Each report is placed on the road its line follows, and passage times are interpolated along that road.
 """
 
 from collections.abc import Iterator
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 
 import numpy as np
 import pandera.polars as pa
@@ -13,25 +14,31 @@ from numpy.typing import NDArray
 from pandera.typing.polars import DataFrame
 
 from transit.config import (
+    AT_STOP_M,
     CELL_KM,
     KM_PER_DEGREE_LAT,
     KM_PER_DEGREE_LON,
     LONG_GAP_S,
-    MAX_BACKWARD_NOISE_M,
     MAX_CLOCK_AHEAD_S,
+    ON_ROUTE_M,
 )
 from transit.days import day_part
-from transit.schemas import ClassifiedLocation, CleaningAction, Location, Passage, Pattern, Position, Ride
+from transit.route import Path, place_on_road, to_metres
+from transit.schemas import ClassifiedLocation, CleaningAction, Location, Passage, Pattern, Position, Ride, RoutePoint
 
 type Floats = NDArray[np.float64]
 type Ints = NDArray[np.int64]
+type Job = tuple[Floats, list[Floats]]
 
 US_PER_S = 1_000_000
+FEW_RIDES = 50
 
 
 @pa.check_types
-def classify_locations(locations: DataFrame[Location]) -> DataFrame[ClassifiedLocation]:
-    """Decide for every raw row whether it is kept, dropped, held back, or starts a new run."""
+def classify_locations(
+    locations: DataFrame[Location], rides: DataFrame[Ride], roads: DataFrame[RoutePoint]
+) -> DataFrame[ClassifiedLocation]:
+    """Decide for every raw row whether it is used, and place the usable ones on the road."""
     good_place = pl.col("lat").is_between(29, 34) & pl.col("lon").is_between(34, 36)
     clock_ahead = (pl.col("recorded_at") - pl.col("snapshot_at")).dt.total_seconds()
     unusable = (
@@ -39,11 +46,12 @@ def classify_locations(locations: DataFrame[Location]) -> DataFrame[ClassifiedLo
         .then(pl.lit("bad_clock"))
         .when(~good_place.fill_null(False))
         .then(pl.lit("bad_coordinates"))
-        .when((pl.col("distance_m") >= 0).fill_null(False).not_())
-        .then(pl.lit("no_distance"))
+        .when(pl.col("pattern_id").is_null())
+        .then(pl.lit("no_route"))
     )
     rows = (
-        locations.sort("ride_id", "recorded_at", "id")
+        locations.join(rides.select("ride_id", "pattern_id"), on="ride_id", how="left")
+        .sort("ride_id", "recorded_at", "id")
         .with_columns(action=unusable)
         .with_columns(usable=pl.col("action").is_null())
         .with_columns(first=pl.int_range(pl.len()).over("ride_id", "recorded_at", "usable") == 0)
@@ -51,90 +59,103 @@ def classify_locations(locations: DataFrame[Location]) -> DataFrame[ClassifiedLo
             action=pl.when(pl.col("usable") & ~pl.col("first")).then(pl.lit("duplicate")).otherwise(pl.col("action"))
         )
     )
-    reports = rows.filter(pl.col("action").is_null())
-    distance, run, action = _split_into_runs(reports["ride_id"].to_numpy(), reports["distance_m"].to_numpy())
-    decided = pl.DataFrame(
-        {"id": reports["id"], "clean_distance_m": distance, "run_id": run, "decision": action},
-        schema_overrides={"run_id": pl.Int32, "decision": pl.String},
-    )
+    placed = _place(rows.filter(pl.col("action").is_null()), roads)
+    real_road = pl.col("pattern_id").is_in(roads.filter("has_road")["pattern_id"].unique().implode())
+    away = real_road & (pl.col("off_route_m") > ON_ROUTE_M)
     return ClassifiedLocation.validate(
-        rows.join(decided, on="id", how="left", maintain_order="left").select(
+        rows.join(placed, on="id", how="left", maintain_order="left").select(
             pl.col("id").alias("location_id"),
             "ride_id",
             pl.col("recorded_at").alias("t"),
             "lat",
             "lon",
             "velocity",
-            pl.col("distance_m").alias("raw_distance_m"),
-            "clean_distance_m",
-            "run_id",
-            pl.coalesce("action", "decision"),
+            pl.col("distance_m").alias("counter_m"),
+            pl.col("along_m").alias("distance_m"),
+            "off_route_m",
+            pl.coalesce("action", pl.when(away).then(pl.lit("off_route")).otherwise(pl.lit("kept"))),
         )
     )
 
 
-def _split_into_runs(ride: Ints, distance: Floats) -> tuple[list[float], list[int], list[str]]:
-    """Reports are ordered by ride and time. The maximum restarts with every run, so this is a loop."""
-    clean: list[float] = []
-    runs: list[int] = []
-    actions: list[str] = []
-    current_ride, run, furthest = None, 0, 0.0
-    for r, d in zip(ride.tolist(), distance.tolist()):
-        action = "kept"
-        if r != current_ride:
-            current_ride, run, furthest = r, 0, d
-        elif d >= furthest:
-            furthest = d
-        elif d >= furthest - MAX_BACKWARD_NOISE_M:
-            action = "clamped"
-        else:
-            action, run, furthest = "new_run", run + 1, d
-        clean.append(furthest)
-        runs.append(run)
-        actions.append(action)
-    return clean, runs, actions
+def _place(reports: pl.DataFrame, roads: pl.DataFrame) -> pl.DataFrame:
+    """Where each report is along its road, and how far from it. Reports are ordered by ride and time."""
+    corners = {
+        p: to_metres(g["lat"].to_numpy(), g["lon"].to_numpy())
+        for (p,), g in roads.sort("pattern_id", "point").group_by("pattern_id")
+    }
+    ids: list[pl.Series] = []
+    jobs: list[Job] = []
+    for (pattern,), same_road in reports.group_by("pattern_id", maintain_order=True):
+        ids.append(same_road["id"])
+        where = to_metres(same_road["lat"].to_numpy(), same_road["lon"].to_numpy())
+        jobs.append((corners[pattern], [where[part] for _, part in _slices(same_road["ride_id"].to_numpy())]))
+    if reports["ride_id"].n_unique() <= FEW_RIDES:
+        found = [_place_rides(job) for job in jobs]
+    else:
+        with ProcessPoolExecutor(mp_context=get_context("spawn")) as pool:  # polars can hang after a fork
+            found = list(pool.map(_place_rides, jobs, chunksize=8))
+    if not found:
+        return pl.DataFrame(schema={"id": pl.Int64, "along_m": pl.Float64, "off_route_m": pl.Float64})
+    along, off = (np.concatenate(v) for v in zip(*found))
+    return pl.DataFrame({"id": pl.concat(ids), "along_m": along, "off_route_m": off})
+
+
+def _place_rides(job: Job) -> tuple[Floats, Floats]:
+    corners, rides = job
+    road = Path(corners)
+    along, off = zip(*(place_on_road(ride, road) for ride in rides))
+    return np.concatenate(along), np.concatenate(off)
 
 
 @pa.check_types
 def positions_from(classified: DataFrame[ClassifiedLocation]) -> DataFrame[Position]:
-    kept = classified.filter(pl.col("run_id").is_not_null())
+    on_the_road = classified.filter(pl.col("action").is_in(["kept", "off_route"])).sort("ride_id", "t")
+    seen_away = (pl.col("action") == "off_route").cast(pl.Int32).cum_sum().over("ride_id")
     return Position.validate(
-        kept.select("ride_id", "t", "lat", "lon", pl.col("clean_distance_m").alias("distance_m"), "velocity", "run_id")
+        on_the_road.with_columns(away=seen_away)
+        .filter(pl.col("action") == "kept")
+        .with_columns(after_detour=(pl.col("away").diff().over("ride_id") > 0).fill_null(False))
+        .select(Position.empty().columns)
     )
-
-
-@pa.check_types
-def clean_positions(locations: DataFrame[Location]) -> DataFrame[Position]:
-    return positions_from(classify_locations(locations))
 
 
 @pa.check_types
 def cleaning_actions(classified: DataFrame[ClassifiedLocation]) -> DataFrame[CleaningAction]:
-    """The rows cleaning removed or changed, or that started a new run."""
+    """The rows cleaning did not use."""
     return CleaningAction.validate(
-        classified.filter(pl.col("action") != "kept").select(
-            "location_id", "ride_id", "t", "action", "raw_distance_m", "clean_distance_m"
-        )
+        classified.filter(pl.col("action") != "kept").select(CleaningAction.empty().columns)
     )
 
 
-def _crossing(distance: Floats, t: Ints, stops: Floats, side: str) -> tuple[Floats, Floats]:
-    """Time each stop distance is crossed, and the gap it was interpolated over. NaN if not bracketed.
+def _crossing(distance: Floats, t: Ints, detour: NDArray[np.bool_], stops: Floats, side: str) -> tuple[Floats, Floats, Floats]:
+    """Time each stop is crossed, the gap it was interpolated over, and 1 if a detour lies in that gap.
 
+    NaN where no report lies on one side of the stop.
     "left" gives arrival: between the last report before the stop and the first at or past it.
     "right" gives departure: between the last report at or before the stop and the first past it.
     """
+    if len(distance) < 2:
+        nothing = np.full(len(stops), np.nan)
+        return nothing, nothing, nothing
     after = np.searchsorted(distance, stops, side=side)  # pyright: ignore[reportArgumentType, reportCallIssue]
     bracketed = (after > 0) & (after < len(distance))
     b = np.where(bracketed, after, 1)
     a = b - 1
-    if len(distance) < 2:
-        nothing = np.full(len(stops), np.nan)
-        return nothing, nothing
     gap = (t[b] - t[a]).astype(float)
     step = np.where(bracketed, distance[b] - distance[a], 1.0)
     time = t[a] + (stops - distance[a]) / step * gap
-    return np.where(bracketed, time, np.nan), np.where(bracketed, gap, np.nan)
+    return tuple(np.where(bracketed, v, np.nan) for v in (time, gap, detour[b].astype(float)))  # pyright: ignore[reportReturnType]
+
+
+def _at_stops(distance: Floats, stops: Floats) -> Floats:
+    """Reports close to a stop are put exactly at it, so that GPS noise does not look like departing."""
+    order = np.sort(stops)
+    right = np.clip(np.searchsorted(order, distance), 1, max(len(order) - 1, 1))
+    if len(order) < 2:
+        return distance
+    nearest = np.where(distance - order[right - 1] <= order[right] - distance, order[right - 1], order[right])
+    return np.where(np.abs(nearest - distance) <= AT_STOP_M, nearest, distance)
 
 
 def _slices(keys: Ints) -> Iterator[tuple[int, slice]]:
@@ -150,7 +171,10 @@ def _slices(keys: Ints) -> Iterator[tuple[int, slice]]:
 def passage_times(
     positions: DataFrame[Position], rides: DataFrame[Ride], patterns: DataFrame[Pattern]
 ) -> DataFrame[Passage]:
-    """One row per ride and stop of its pattern. Rides without a pattern give no rows."""
+    """One row per ride and stop of its pattern. Rides without a pattern give no rows.
+
+    A stop the vehicle may have skipped on a detour is marked, not timed as if it had been passed.
+    """
     stop_rows = (
         rides.select("ride_id", "pattern_id", day="service_day")
         .join(patterns, on="pattern_id")
@@ -160,41 +184,33 @@ def passage_times(
             is_last=pl.col("stop_sequence") == pl.col("stop_sequence").max().over("ride_id"),
         )
     )
-    reports = positions.sort("ride_id", "run_id", "t")
+    reports = positions.sort("ride_id", "t")
     report_t = reports["t"].dt.epoch("us").to_numpy()
     report_d = reports["distance_m"].to_numpy()
-    report_run = reports["run_id"].cast(pl.Int64).to_numpy()
+    report_detour = reports["after_detour"].to_numpy()
     reports_of = dict(_slices(reports["ride_id"].to_numpy()))
 
     n = stop_rows.height
-    at = stop_rows["distance_m"].fill_null(float("nan")).to_numpy()
+    at = stop_rows["distance_m"].to_numpy()
     needs_arrival = ~stop_rows["is_first"].to_numpy()
     needs_departure = ~stop_rows["is_last"].to_numpy()
-    arr, dep, arr_gap, dep_gap = (np.full(n, np.nan) for _ in range(4))
-    run_of = np.full(n, -1, dtype=np.int64)
-    rank = np.zeros(n, dtype=np.int64)  # 0 nothing found, 1 one of two times missing, 2 complete
-
+    arr, dep, arr_gap, dep_gap, arr_away, dep_away = (np.full(n, np.nan) for _ in range(6))
     for ride, here in _slices(stop_rows["ride_id"].to_numpy()):
-        reports_here = reports_of.get(ride)
-        if reports_here is None:
+        rows = reports_of.get(ride)
+        if rows is None:
             continue
-        for run, part in _slices(report_run[reports_here]):
-            rows = slice(reports_here.start + part.start, reports_here.start + part.stop)
-            a, a_gap = _crossing(report_d[rows], report_t[rows], at[here], "left")
-            d, d_gap = _crossing(report_d[rows], report_t[rows], at[here], "right")
-            has_a, has_d = ~np.isnan(a), ~np.isnan(d)
-            complete = (has_a | ~needs_arrival[here]) & (has_d | ~needs_departure[here])
-            run_rank = np.where(complete, 2, np.where(has_a | has_d, 1, 0))
-            better = (run_rank > 0) & (run_rank >= rank[here])  # a later run wins a tie
-            for whole, new in ((arr, a), (dep, d), (arr_gap, a_gap), (dep_gap, d_gap)):
-                whole[here] = np.where(better, new, whole[here])
-            run_of[here] = np.where(better, run, run_of[here])
-            rank[here] = np.where(better, run_rank, rank[here])
+        distance = _at_stops(report_d[rows], at[here])
+        arr[here], arr_gap[here], arr_away[here] = _crossing(distance, report_t[rows], report_detour[rows], at[here], "left")
+        dep[here], dep_gap[here], dep_away[here] = _crossing(distance, report_t[rows], report_detour[rows], at[here], "right")
 
-    longest_gap = np.fmax(np.where(needs_arrival, arr_gap, np.nan), np.where(needs_departure, dep_gap, np.nan))
+    def worse(of_arrival: Floats, of_departure: Floats) -> Floats:
+        return np.fmax(np.where(needs_arrival, of_arrival, np.nan), np.where(needs_departure, of_departure, np.nan))
+
+    arr[arr_away == 1], dep[dep_away == 1] = np.nan, np.nan
+    missing = (needs_arrival & np.isnan(arr)) | (needs_departure & np.isnan(dep))
     status = np.select(
-        [np.isnan(at), rank < 2, longest_gap > LONG_GAP_S * US_PER_S],
-        ["no_distance", "not_bracketed", "long_gap"],
+        [worse(arr_away, dep_away) == 1, missing, worse(arr_gap, dep_gap) > LONG_GAP_S * US_PER_S],
+        ["off_route", "not_bracketed", "long_gap"],
         default="ok",
     )
 
@@ -206,7 +222,6 @@ def passage_times(
         return pl.Series(values / US_PER_S).fill_nan(None)
 
     timed = stop_rows.with_columns(
-            run_id=pl.Series(np.where(rank > 0, run_of, -1)).replace(-1, None).cast(pl.Int32),
             t_arr=moment(arr),
             t_dep=moment(dep),
             arr_gap_s=seconds(arr_gap),

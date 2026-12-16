@@ -8,41 +8,38 @@ import time
 from datetime import date
 
 from transit import schemas as s
-from transit.config import STRIDE_DIR
 from transit.days import days_from_command_line
+from transit.gtfs import read_timetable
 from transit.index import build_by_place
 from transit.passage import classify_locations, cleaning_actions, passage_times, positions_from
-from transit.quality import distance_offsets, passage_check, planned_coverage, ride_quality, stop_pair_times
+from transit.quality import hidden_reports, planned_coverage, ride_quality, stop_pair_times
 from transit.rides import locations_of, observed_rides, with_lines
 from transit.snapshots import read_day_of_snapshots
-from transit.store import add_patterns, available_days, write_day
-from transit.stride import StrideClient
-from transit.timetable import read_timetable
+from transit.store import add_patterns, add_roads, available_days, write_day
 
 
-def process_day(client: StrideClient, day: date) -> None:
+def process_day(day: date) -> None:
     began = time.monotonic()
     reports = read_day_of_snapshots(day)
     seen = observed_rides(reports, day)
-    lines, patterns, planned = read_timetable(client, day, seen["line_ref"].unique().sort().to_list())
+    lines, patterns, roads, planned = read_timetable(day, seen["line_ref"].unique().sort().to_list())
     rides = with_lines(seen, lines)
     locations = locations_of(reports, rides)
 
-    classified = classify_locations(locations)
+    classified = classify_locations(locations, rides, roads)
     positions = positions_from(classified)
     passages = passage_times(positions, rides, patterns)
-    offsets = distance_offsets(positions, rides, patterns)
 
     add_patterns(patterns)
+    add_roads(roads)
     write_day(s.Location, day, locations)
     write_day(s.Ride, day, rides)
     write_day(s.PlannedRide, day, planned)
     write_day(s.Position, day, positions)
     write_day(s.CleaningAction, day, cleaning_actions(classified))
     write_day(s.Passage, day, passages)
-    write_day(s.DistanceOffset, day, offsets)
-    write_day(s.PassageCheck, day, passage_check(positions, passages, patterns))
-    write_day(s.RideQuality, day, ride_quality(classified, rides, passages, offsets, patterns))
+    write_day(s.HiddenReport, day, hidden_reports(positions))
+    write_day(s.RideQuality, day, ride_quality(classified, rides, passages, patterns))
     write_day(s.PlannedCoverage, day, planned_coverage(planned, rides))
     write_day(s.StopPairTime, day, stop_pair_times(passages, patterns))
     timed = (passages["status"] == "ok").mean()
@@ -54,9 +51,8 @@ def process_day(client: StrideClient, day: date) -> None:
 
 
 def main() -> None:
-    client = StrideClient(STRIDE_DIR)
     for day in days_from_command_line("Build derived tables"):
-        process_day(client, day)
+        process_day(day)
     rows = build_by_place(available_days(s.Passage))
     print(f"by-place copy rebuilt: {rows:,} passages")
 

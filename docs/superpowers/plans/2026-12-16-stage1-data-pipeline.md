@@ -37,6 +37,15 @@ This section overrides anything below that contradicts it. The reasons and measu
 - Stretches, traversals and neighbours remain in stage 2 and use the layout in spec 6.10.
 - Pages 7 to 9 of the viewer (cleaning, passage check, speeds) stay as approved.
 
+## Revision of 2026-12-16 (evening): the real road
+
+This overrides everything in this document that contradicts it. Reasons and measurements are in spec section 6.10.
+
+- Reports are placed on the road from the official timetable file (`transit.gtfs`, `transit.route`). The vehicle's distance counter, runs, and the `clamped`, `new_run` and `no_distance` cleaning rules are gone; `off_route` and `no_route` are new.
+- `data/raw/gtfs/<day>.zip` replaces the Stride API. `transit.stride` and its tests are removed.
+- The passage check hides real reports and estimates them, instead of comparing with straight lines between GPS points. The Distance page became the Route page.
+- Unit tests: service days, interpolation along the road, detours, and a street used twice.
+
 ## How quality is checked
 
 1. **By eye, in the viewer.** This is the main check. Every processing task ends with something to look at, on real data. The full download waits until the user has inspected the pilot days (Task 5).

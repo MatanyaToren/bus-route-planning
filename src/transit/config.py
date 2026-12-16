@@ -8,13 +8,11 @@ DATA_DIR = PROJECT_DIR / "data"
 RAW_DIR = DATA_DIR / "raw"
 """Original downloads only. Never edited or deleted; everything else can be rebuilt from them."""
 SNAPSHOT_DIR = RAW_DIR / "snapshots"
-STRIDE_DIR = RAW_DIR / "stride"
+GTFS_DIR = RAW_DIR / "gtfs"
 DERIVED_DIR = DATA_DIR / "derived"
 CALENDAR_PATH = DATA_DIR / "reference" / "calendar.csv"
 
-STRIDE_URL = "https://open-bus-stride-api.hasadna.org.il"
-STRIDE_MAX_ROWS = 15_000
-STRIDE_MIN_INTERVAL_S = 2.0
+GTFS_URL = "https://openbus-stride-public.s3.eu-west-1.amazonaws.com/gtfs_archive/{day:%Y/%m/%d}/israel-public-transportation.zip"
 
 SNAPSHOT_HOST = "open-bus-siri-requester.hasadna.org.il"
 SNAPSHOT_PAUSE_S = 0.1  # small static files, fetched one at a time
@@ -27,12 +25,14 @@ AREA = {"lat_min": 31.93, "lat_max": 32.20, "lon_min": 34.72, "lon_max": 34.97}
 RAIL_MODES = {2: "train", 22: "light_rail"}
 MODES = ["bus", "light_rail", "train"]
 
-MAX_BACKWARD_NOISE_M = 50.0
-"""A fall in distance up to this much is GPS noise; more starts a new run."""
+ON_ROUTE_M = 50.0
+"""A report further than this from its line's road is not on the route. 97% of bus reports are nearer, 88% within 10 m;
+beyond it lies a long flat tail of detours and wrong positions."""
+AT_STOP_M = 25.0
+"""A report this near a stop, measured along the road, is at the stop: standing vehicles cluster within about this distance."""
 MAX_CLOCK_AHEAD_S = 60.0
 """A report cannot be newer than the snapshot it arrived in; beyond this the vehicle's clock is wrong."""
 LONG_GAP_S = 600.0
-MAX_GPS_TO_STOP_M = 60.0
 SLOW_FACTOR = 1.5
 
 DAY = timedelta(days=1)

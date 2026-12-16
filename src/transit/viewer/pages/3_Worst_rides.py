@@ -12,10 +12,9 @@ page(
 )
 ORDER = {
     "Longest gap between reports": pl.col("max_gap_s"),
-    "Most jumps back": pl.col("backward_jumps"),
-    "Largest distance offset": pl.col("median_abs_offset_m"),
+    "Most reports off the route": pl.col("off_route_rows"),
     "Fewest stops timed": 1 - pl.col("stops_ok") / pl.col("stops_planned"),
-    "Most rows removed or held": (pl.col("dropped_rows") + pl.col("clamped_rows")) / pl.col("raw_rows"),
+    "Most rows removed": pl.col("dropped_rows") / pl.col("raw_rows"),
     "No timetable match": (~pl.col("has_timetable")).cast(pl.Int8),
 }
 with st.sidebar:
@@ -33,10 +32,9 @@ rows = (
 )
 SHOWN = {
     "Longest gap between reports": ["max_gap_s"],
-    "Most jumps back": ["backward_jumps"],
-    "Largest distance offset": ["median_abs_offset_m"],
+    "Most reports off the route": ["off_route_rows", "reports"],
     "Fewest stops timed": ["stops_ok", "stops_planned"],
-    "Most rows removed or held": ["dropped_rows", "clamped_rows", "raw_rows"],
+    "Most rows removed": ["dropped_rows", "raw_rows"],
     "No timetable match": ["has_timetable"],
 }
 first = ["ride_id", "operator", "short_name", "start_hour", *SHOWN[measure]]

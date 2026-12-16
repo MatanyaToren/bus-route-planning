@@ -25,8 +25,7 @@ for day in reversed(available_days(RideQuality)):
         stops_timed=pl.col("stops_ok").sum() / pl.col("stops_planned").sum(),
         repeated_rows=pl.col("duplicate_rows").sum() / pl.col("raw_rows").sum(),
         median_gap_s=pl.col("median_gap_s").median(),
-        rides_jumping_back=(pl.col("backward_jumps") > 0).mean(),
-        median_offset_m=pl.col("median_abs_offset_m").median(),
+        off_route=pl.col("off_route_rows").sum() / (pl.col("off_route_rows") + pl.col("reports")).sum(),
     )
     shown = summary.sort("rides", descending=True).with_columns(
         pl.col("mode").replace(MODE_LABEL),
@@ -39,7 +38,7 @@ for day in reversed(available_days(RideQuality)):
         width="stretch",
         height="content",
         column_config={
-            c: percent for c in ("with_timetable", "stops_timed", "repeated_rows", "rides_jumping_back")
+            c: percent for c in ("with_timetable", "stops_timed", "repeated_rows", "off_route")
         }
-        | {c: st.column_config.NumberColumn(format="%.0f") for c in ("median_gap_s", "median_offset_m")},
+        | {c: st.column_config.NumberColumn(format="%.0f") for c in ("median_gap_s",)},
     )

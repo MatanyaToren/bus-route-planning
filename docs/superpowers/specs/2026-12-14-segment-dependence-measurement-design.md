@@ -244,6 +244,15 @@ From spot checks of the archive:
 
 *(Added 2026-12-16 at the user's request. Base table, its keys and the second copy for query speed decided by the user.)*
 
+**Stop times are interpolated along the real road.** *(Decided by the user, 2026-12-16.)* The official timetable file gives the road each line follows. Every GPS report is placed on that road, under one rule: a vehicle only moves forward along its route. Stop times are then interpolated between reports along the road. The vehicle's own distance counter is not used. It freezes on detours and then jumps, is kilometres off for some operators, and on light rail only counts stops.
+
+- A report more than 50 m from the road is not used, and stops between the reports around it are marked `off_route` instead of timed. 97% of bus reports are within 50 m and 88% within 10 m; beyond that the share is small and flat.
+- A report within 25 m of a stop, along the road, counts as at the stop, so GPS noise does not look like departing.
+- Measured on 2026-12-15 against the counter: impossible speeds (over 120 km/h) between bus stops fell from 0.83% to 0.14% of traversals, and light rail has none.
+- Interpolation error is measured directly: hide a real report, estimate it from its neighbours, compare. At a gap of about two minutes the median error is 15 s and the 90th percentile 46 s. Real stop times use about half that gap.
+- When a vehicle is seen standing at a stop, its arrival is the first report there and its departure the last. The true arrival is earlier and the true departure later, each by up to one gap. So dwell is underestimated and the travel time around it overestimated. Stage 2 must account for this in the measurement error (6.7).
+- Trains have no road in the file, only station positions, and the feed often places a train at its last station while it is on its way. Their stop times are not usable yet.
+
 **Base table: `passages`.** One row per ride and stop, computed from the raw vehicle reports. Everything the statistics use is derived from it.
 
 | Column | Meaning |
@@ -284,7 +293,8 @@ From spot checks of the archive:
 
 | Table | One row per | Key |
 |---|---|---|
-| `patterns` | stop in a distinct stop sequence, with distance and position | `pattern_id` is a hash of the ordered stop codes and their distances rounded to the metre, so it is stable between days |
+| `patterns` | stop in a distinct stop sequence, with distance and position | `pattern_id` is a hash of the ordered stop codes and their distances along the road rounded to the metre, so it is stable between days |
+| `roads` | corner of the road a pattern follows | pattern and point number |
 | `rides` | ride: pattern, day, vehicle, operator, mode, scheduled start | defined from operator, line, journey number, vehicle and scheduled start |
 | `stretches` | distinct run of stops, with its map cell | hash of its stop codes, so lines serving the same stops share it |
 | `traversals` | ride over a stretch: start, end, log travel time, gaps | map cell, part of day, then stretch and start time |
@@ -293,13 +303,13 @@ From spot checks of the archive:
 
 Pairs of traversals are joined when needed and not stored.
 
-**Raw data is never changed.** *(Decided by the user.)* `data/raw/` holds only original downloads, exactly as received: the snapshot files for the whole country with every field, and the timetable responses. The pipeline never changes these files, and recorded checksums show if one has changed. They are not locked, and there is no backup copy *(both decided by the user)*. Every table can be rebuilt from them, so a mistake in cleaning, a new area or a different stretch rule never needs a new download. Nothing the pipeline computes is written there.
+**Raw data is never changed.** *(Decided by the user.)* `data/raw/` holds only original downloads, exactly as received: the snapshot files for the whole country with every field, and the daily timetable files. The pipeline never changes these files, and recorded checksums show if one has changed. They are not locked, and there is no backup copy *(both decided by the user)*. Every table can be rebuilt from them, so a mistake in cleaning, a new area or a different stretch rule never needs a new download. Nothing the pipeline computes is written there.
 
 **Sources.**
 
 - **Positions** come from the per-minute snapshot files Open Bus publishes (about 230 MB a day), kept unchanged as the permanent source. They stay online for about 7 days. They hold the same reports as the API.
 - **Rides** are not taken from the Open Bus database. It merges separate rides when an operator sends no journey number. Most reports without a number are not rides at all: between rides a vehicle sends one or two with a made-up start time and sometimes another line. They are told apart by one fact: their distance along the route never advances. On 2026-12-10 and 12-15 this removed 6,118 and 7,567 false rides and kept 350 and 504 real rides that lack a number. No false ride had a single timed stop.
-- **Timetable:** 18,400 rides checked used 922 stop sequences, one per line reference, so each sequence is fetched and stored once.
+- **Timetable:** the Ministry's full daily file (about 150 MB), from the archive Open Bus keeps of every day. It holds lines, stops, roads and planned departures, including those after midnight, so the Stride API is no longer used. Each line has one stop sequence and one road per day.
 
 ## 7. Approaches considered
 

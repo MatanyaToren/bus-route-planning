@@ -53,8 +53,8 @@ def pick_day() -> date:
 
 
 def pick_modes() -> list[str]:
-    # Rail is off by default: its distance field cannot be used yet.
-    return st.multiselect("Mode", MODES, default=["bus"], format_func=lambda m: MODE_LABEL[m])
+    # Trains are off by default: their stop times are not usable yet.
+    return st.multiselect("Mode", MODES, default=["bus", "light_rail"], format_func=lambda m: MODE_LABEL[m])
 
 
 def pick_line(rides: DataFrame[Ride], key: str) -> str | None:

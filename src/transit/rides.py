@@ -17,7 +17,7 @@ from pandera.typing.polars import DataFrame
 from transit.config import AREA, RAIL_MODES
 from transit.days import service_day_bounds
 from transit.schemas import Line, Location, Ride, SnapshotReport
-from transit.timetable import mode_of, stable_id
+from transit.gtfs import mode_of, stable_id
 
 NO_JOURNEY = "-0"
 KEY = ["operator_ref", "line_ref", "journey_ref", "vehicle_ref", "scheduled_start"]

@@ -8,15 +8,15 @@ from transit.config import LOCAL_TZ, operator_name
 from transit.days import local_wall_clock
 from transit.passage import classify_locations
 from transit.plots import ride_diagram, ride_map
-from transit.schemas import Location, Passage, PassageCheck, Pattern, Ride, RideQuality
-from transit.store import available_days, read_patterns, read_rows
+from transit.schemas import Location, Passage, Pattern, Ride, RideQuality, RoutePoint
+from transit.store import available_days, read_patterns, read_road, read_rows
 from transit.viewer.common import load, page, pick_day, pick_line, pick_modes, show
 
 page(
     "One ride",
     "Every raw report of one ride, what cleaning did to it, and when we estimate it passed each stop. "
     "The grey line through a passage spans the two reports it was interpolated between.",
-    "a passage far from the blue reports, a path that is not smooth, or a kept report that is clearly off the route on the map.",
+    "a passage far from the blue reports, a path that is not smooth, or a blue report away from the grey route on the map.",
 )
 
 # A ride can be opened from another page, or by a link such as /Ride?day=2026-12-10&ride=156434065
@@ -55,7 +55,8 @@ with st.sidebar:
 
 this = pl.col("ride_id") == ride_id
 ride = rides.filter(this).row(0, named=True)
-classified = classify_locations(read_rows(Location, [day], this))
+road = read_road(ride["pattern_id"]) if ride["pattern_id"] else RoutePoint.empty()
+classified = classify_locations(read_rows(Location, [day], this), Ride.validate(rides.filter(this)), road)
 passages = read_rows(Passage, [day], this)
 stops = Pattern.validate(read_patterns().filter(pl.col("pattern_id") == (ride["pattern_id"] or -1)))
 quality = load(RideQuality, day).filter(this).row(0, named=True)
@@ -68,7 +69,7 @@ figures = {
     "Median gap": f"{quality['median_gap_s'] or 0:.0f} s",
     "Longest gap": f"{quality['max_gap_s'] or 0:.0f} s",
     "Stops timed": f"{quality['stops_ok']} of {quality['stops_planned']}",
-    "Jumps back": f"{quality['backward_jumps']}",
+    "Off the route": f"{quality['off_route_rows']}",
 }
 for column, (name, value) in zip(st.columns(len(figures)), figures.items()):
     column.metric(name, value)
@@ -77,15 +78,14 @@ left, right = st.columns([3, 2])
 with left:
     show(ride_diagram(classified, passages, stops), "diagram")
 with right:
-    show(ride_map(classified, passages, stops), "map")
+    show(ride_map(classified, passages, stops, road), "map")
 
 st.subheader("Stops")
-miss = read_rows(PassageCheck, [day], this).select("stop_sequence", "miss_m")
-table = passages.join(stops.select("stop_sequence", "stop_name", "distance_m"), on="stop_sequence").join(miss, on="stop_sequence", how="left")
+table = passages.join(stops.select("stop_sequence", "stop_name", "distance_m"), on="stop_sequence")
 clock = [local_wall_clock(pl.col(c)).dt.strftime("%H:%M:%S").alias(n) for c, n in (("t_arr", "arrival"), ("t_dep", "departure"))]
 st.dataframe(
     table.sort("stop_sequence").select(
-        "stop_sequence", "stop_code", "stop_name", pl.col("distance_m").round(), *clock, pl.col("arr_gap_s", "dep_gap_s").round(), pl.col("miss_m").round(), "status"
+        "stop_sequence", "stop_code", "stop_name", pl.col("distance_m").round(), *clock, pl.col("arr_gap_s", "dep_gap_s").round(), "status"
     ),
     hide_index=True,
     width="stretch",

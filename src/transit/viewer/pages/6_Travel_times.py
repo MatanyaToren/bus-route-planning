@@ -5,7 +5,7 @@ import streamlit as st
 from streamlit.elements.plotly_chart import PlotlyState
 
 from transit.config import isolated, operator_name
-from transit.plots import Measure, shown_range, stop_pair_heatmap, stretch_bands, stretch_height_map, stretch_histograms_by_day, stretch_medians_by_day, stretch_scatter, stretch_swarm
+from transit.plots import Measure, shown_range, stop_pair_heatmap, stretch_bands, stretch_by_day, stretch_height_map, stretch_scatter, stretch_swarm
 from transit.quality import lines_on_stretch, pair_speeds, same_pairs, same_stretch, stretch_times
 from transit.schemas import PairSpeed, Passage, Pattern, Ride, RideQuality, StopPairTime
 from transit.store import available_days, read_days, read_patterns, read_rows
@@ -120,15 +120,12 @@ show(stretch_bands(times, measure, step, log), "bands")
 
 if times.height:
     st.subheader("How alike the days are")
-    seen = times["service_day"].unique().sort().to_list()
+    st.caption("Click a day in the legend to hide it, or double-click to see it alone. Both charts follow. Changing any other control brings hidden days back; to leave a day out for good, remove it under Days in the sidebar.")
     clock = [4 + i / 6 for i in range(24 * 6 + 1)]
-    left, right = st.columns([1, 3])
-    first, last = right.select_slider("Rides that start between", clock, value=(clock[66], clock[90]), format_func=lambda h: f"{int(h + 1e-6) % 24:02d}:{round(h * 60) % 60:02d}")
-    highlight = left.selectbox("Highlight", seen, index=len(seen) - 1, format_func=lambda d: f"{d:%a %d %b}", key="highlighted_day") or seen[-1]
-    st.caption("The median of each time step, one line per day. Hover over a line to see which day it is.")
-    show(stretch_medians_by_day(times, measure, step, highlight, log), "medians_by_day")
-    st.caption("The distribution of each day's rides within the period chosen above.")
-    show(stretch_histograms_by_day(times, measure, first - 1e-6, last - 1e-6, highlight, resolution, shown, log), "histograms_by_day")
+    first, last = st.select_slider(
+        "Histogram of the rides that start between", clock, value=(clock[66], clock[90]), format_func=lambda h: f"{int(h + 1e-6) % 24:02d}:{round(h * 60) % 60:02d}"
+    )
+    show(stretch_by_day(times, measure, step, first, last, resolution, all_days, shown, log), "by_day")
 
 if n_lines > 1 and times.height:
     with st.expander(f"The {n_lines} lines side by side", expanded=True):

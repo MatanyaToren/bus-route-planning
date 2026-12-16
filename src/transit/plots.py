@@ -705,69 +705,63 @@ def stretch_bands(times: DataFrame[StretchTime], measure: Measure, window_min: i
     return fig
 
 
-def _day_line(highlighted: bool) -> dict[str, object]:
-    """Any number of days can overlap, and no set of colours stays readable then: one day stands out, the others are context."""
-    return {"line": {"color": ORANGE if highlighted else NEUTRAL, "width": 3 if highlighted else 1.3}, "opacity": 1 if highlighted else 0.65}
-
-
-def _in_drawing_order(rows: pl.DataFrame, highlight: date) -> list[date]:
-    return [d for d in rows["service_day"].unique().sort() if d != highlight] + [highlight]
+DAY_COLORS = ["#257de0", "#f47230", "#00a383", "#dc3c3d", "#6a4ce2", "#8c5a2b", "#e055a8", "#5f6b76", "#9aa800", "#00b5d8"]
+DAY_DASHES = ["solid", "dash", "dot"]
+"""Ten colours, then the same ones dashed. A day keeps its look whichever other days are shown."""
 
 
 @pa.check_types
-def stretch_medians_by_day(
-    times: DataFrame[StretchTime], measure: Measure, step_min: int, highlight: date, log: bool
+def stretch_by_day(
+    times: DataFrame[StretchTime], measure: Measure, step_min: int, start: float, end: float, resolution: float, all_days: list[date], shown: Shown, log: bool
 ) -> go.Figure:
-    """The median of each time step, one line per day."""
+    """Each day in its own colour: its median through the day, and the histogram of its rides that start between two hours.
+
+    Both belong to one legend entry, so hiding a day hides it in both.
+    """
     width = step_min / 60
-    rows = times.with_columns(value=_measured(measure), step=((HOUR_OF_DAY - 4) / width + 1e-9).floor().cast(pl.Int64))
-    every = pl.DataFrame({"step": range(24 * 60 // step_min)})
-    fig = go.Figure()
-    for day in _in_drawing_order(rows, highlight):
-        steps = (
-            rows.filter(pl.col("service_day") == day).group_by("step").agg(median=pl.col("value").median(), n=pl.len())
-            .filter(pl.col("n") >= ENOUGH_FOR_A_MEDIAN)
-        )  # fmt: skip
-        steps = every.join(steps, on="step", how="left", maintain_order="left")  # gaps stay gaps
-        start = 4 + steps["step"].to_numpy() * width
-        fig.add_scatter(
-            x=start + width / 2, y=steps["median"], mode="lines+markers", marker={"size": 7 if day == highlight else 4}, name=f"{day:%a %d %b}",
-            showlegend=day == highlight, customdata=[(_clock(h), _clock(h + width), n) for h, n in zip(start, steps["n"])],
-            hovertemplate=f"<b>{day:%a %d %b}</b><br>" + "%{customdata[0]}–%{customdata[1]}, %{customdata[2]} rides<br>median %{y:.1f}<extra></extra>",
-            **_day_line(day == highlight),
-        )  # fmt: skip
-    _style(fig, "", MEASURE_TITLE[measure])
-    _hour_axis(fig, "local hour at the start of the stretch")
-    _value_axis(fig, log, None)
-    return fig
-
-
-@pa.check_types
-def stretch_histograms_by_day(
-    times: DataFrame[StretchTime], measure: Measure, start: float, end: float, highlight: date, resolution: float, shown: Shown, log: bool
-) -> go.Figure:
-    """Distribution of the rides that start between two hours, one outline per day. The axis covers the whole day, so periods can be compared."""
     rows = times.with_columns(value=_measured(measure), hour=HOUR_OF_DAY).filter(pl.col("value") > 0)
-    fig = go.Figure()
-    if rows.height:
-        edges = _resolution_edges(shown, resolution)
-        for day in _in_drawing_order(rows, highlight):
-            values = rows.filter(pl.col("service_day") == day, pl.col("hour").is_between(start, end, closed="left"))["value"].to_numpy()
-            if not len(values):
-                continue
-            n, _ = np.histogram(values, edges)
-            fig.add_scatter(
-                # The outline starts and ends at zero. Each value is drawn from its lower edge to the next.
-                x=np.r_[edges[0], edges, edges[-1]], y=np.r_[0, n, n[-1], 0] / len(values), mode="lines", line_shape="hv", name=f"{day:%a %d %b}",
-                showlegend=day == highlight, fill="tozeroy" if day == highlight else None, fillcolor="rgba(244,114,48,0.12)",
-                customdata=[(a, b, k) for a, b, k in zip(np.r_[edges[0], edges[:-1], edges[-2:]], np.r_[edges[1], edges[1:], edges[-1], edges[-1]], np.r_[0, n, n[-1], 0])],
-                hovertemplate=f"<b>{day:%a %d %b}</b>, {len(values)} rides, median {np.median(values):.1f}<br>"
-                + "%{customdata[0]:.1f}–%{customdata[1]:.1f}: %{customdata[2]} rides (%{y:.0%})<extra></extra>",
-                **_day_line(day == highlight),
-            )  # fmt: skip
-    _style(fig, MEASURE_TITLE[measure], "share of the day's rides in the period", height=380)
-    _share_axis(fig)
-    _value_axis(fig, log, shown, "x")
+    rows = rows.with_columns(step=((pl.col("hour") - 4) / width + 1e-9).floor().cast(pl.Int64))
+    every = pl.DataFrame({"step": range(24 * 60 // step_min)})
+    edges = _resolution_edges(shown, resolution)
+    period = f"{_clock(start)}–{_clock(end)}"
+    fig = make_subplots(rows=2, cols=1, vertical_spacing=0.14, subplot_titles=["Median of each time step", f"Rides that start {period}"])
+    for day in rows["service_day"].unique().sort():
+        of_day, name, look = rows.filter(pl.col("service_day") == day), f"{day:%a %d %b}", all_days.index(day)
+        line = {"color": DAY_COLORS[look % len(DAY_COLORS)], "dash": DAY_DASHES[look // len(DAY_COLORS) % len(DAY_DASHES)], "width": 2}
+        steps = of_day.group_by("step").agg(median=pl.col("value").median(), n=pl.len()).filter(pl.col("n") >= ENOUGH_FOR_A_MEDIAN)
+        steps = every.join(steps, on="step", how="left", maintain_order="left")  # gaps stay gaps
+        begins = 4 + steps["step"].to_numpy() * width
+        fig.add_scatter(
+            x=begins + width / 2, y=steps["median"], mode="lines+markers", marker={"size": 5}, line=line, name=name, legendgroup=name,
+            customdata=[(_clock(h), _clock(h + width), n) for h, n in zip(begins, steps["n"])],
+            hovertemplate=f"<b>{name}</b><br>" + "%{customdata[0]}–%{customdata[1]}, %{customdata[2]} rides<br>median %{y:.1f}<extra></extra>",
+            row=1, col=1,
+        )  # fmt: skip
+        values = of_day.filter(pl.col("hour").is_between(start - 1e-6, end - 1e-6, closed="left"))["value"].to_numpy()
+        if not len(values):
+            continue
+        n, _ = np.histogram(values, edges)
+        bins = [(a, b, k) for a, b, k in zip(edges, edges[1:], n)]
+        fig.add_scatter(
+            # An outline that starts and ends at zero. Each value is drawn from the lower edge of its bin to the next.
+            x=np.r_[edges[0], edges, edges[-1]], y=np.r_[0, n, n[-1], 0] / len(values), mode="lines", line={**line, "shape": "hv"},
+            name=name, legendgroup=name, showlegend=False, customdata=[bins[0], *bins, bins[-1], bins[-1]],
+            hovertemplate=f"<b>{name}</b>, {len(values)} rides, median {np.median(values):.1f}<br>"
+            + "%{customdata[0]:.1f}–%{customdata[1]:.1f}: %{customdata[2]} rides<extra></extra>",
+            row=2, col=1,
+        )  # fmt: skip
+    _style(fig, "", "", height=900)
+    _value_axis(fig, log, None)
+    _hour_axis(fig, "local hour at the start of the stretch")
+    fig.update_yaxes(title_text=MEASURE_TITLE[measure], row=1, col=1)
+    fig.update_xaxes(title_text=MEASURE_TITLE[measure], tickvals=None, ticktext=None, row=2, col=1)
+    if log:
+        ticks = [f"{t:g}" for t in VALUE_TICKS]
+        fig.update_xaxes(type="log", tickvals=VALUE_TICKS, ticktext=ticks, range=[math.log10(v) for v in shown], row=2, col=1)
+    else:
+        fig.update_xaxes(range=list(shown), row=2, col=1)
+    fig.update_yaxes(type="linear", tickvals=None, ticktext=None, tickformat=".0%", rangemode="tozero", title_text="share of the day's rides", row=2, col=1)
+    fig.update_layout(legend={"orientation": "v", "x": 1.01, "xanchor": "left", "y": 1, "yanchor": "top", "groupclick": "togglegroup", "font": {"size": 13}})
     return fig
 
 

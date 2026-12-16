@@ -411,6 +411,10 @@ def _measured(measure: Measure) -> pl.Expr:
     return pl.col("travel_s") / 60 if measure == "travel_time" else pl.col("speed_kmh")
 
 
+_local = local_wall_clock(pl.col("started_at"))
+HOUR_OF_DAY = (_local.dt.hour().cast(pl.Float64) - 4) % 24 + 4 + _local.dt.minute() / 60  # 4 to 28, like the service day
+
+
 def _hour_axis(fig: go.Figure, title: str) -> None:
     ticks = list(range(4, 29, 2))
     fig.update_xaxes(title_text=title, tickvals=ticks, ticktext=[f"{h % 24:02d}" for h in ticks], range=[3.5, 28.5])
@@ -439,8 +443,7 @@ def stretch_scatter(times: DataFrame[StretchTime], rides: DataFrame[Ride], line_
     """
     rows = (
         times.join(rides.select("ride_id", "line_key", "short_name", "operator_ref"), on="ride_id", maintain_order="left")
-        .with_columns(local=local_wall_clock(pl.col("started_at")), value=_measured(measure))
-        .with_columns(hour=(pl.col("local").dt.hour().cast(pl.Float64) - 4) % 24 + 4 + pl.col("local").dt.minute() / 60)
+        .with_columns(local=_local, value=_measured(measure), hour=HOUR_OF_DAY)
     )
     mine = rows.filter(pl.col("line_key") == line_key)
     others = rows.filter(pl.col("line_key") != line_key)
@@ -535,34 +538,61 @@ def stop_pair_heatmap(
     return fig
 
 
-SHOWN_PARTS = {"06–09": (6, 9), "09–15": (9, 15), "15–19": (15, 19), "19–24": (19, 24)}
+ENOUGH_FOR_A_SPREAD = 8
 
 
 @pa.check_types
-def stretch_histograms(times: DataFrame[StretchTime], measure: Measure, log: bool) -> go.Figure:
-    """Distribution of the same travel times or speeds in four parts of the day, on a shared axis."""
-    shown = times.with_columns(m=_measured(measure)).filter(pl.col("m") > 0)
-    fig = make_subplots(rows=len(SHOWN_PARTS), cols=1, shared_xaxes=True, vertical_spacing=0.06)
-    values = shown["m"].to_numpy()
-    if len(values):
-        low, high = np.quantile(values, [0.0, 0.995])
-        edges = np.geomspace(low, high, 31) if log else np.linspace(0, high, 31)
-        for i, (name, (start, end)) in enumerate(SHOWN_PARTS.items(), 1):
-            part = shown.filter(pl.col("local_hour").is_between(start, end, closed="left"))["m"].to_numpy()
-            n, _ = np.histogram(part, edges)
-            middle = np.sqrt(edges[1:] * edges[:-1]) if log else (edges[1:] + edges[:-1]) / 2
-            fig.add_bar(
-                x=middle, y=n / max(1, len(part)), width=np.diff(edges) * 0.9, marker_color=BLUE, row=i, col=1, showlegend=False,
-                customdata=[(a, b, c) for a, b, c in zip(edges[:-1], edges[1:], n)],
-                hovertemplate="%{customdata[0]:.1f}–%{customdata[1]:.1f}<br>%{customdata[2]} rides (%{y:.0%})<extra></extra>",
+def stretch_bands(times: DataFrame[StretchTime], measure: Measure, window_min: int, log: bool) -> go.Figure:
+    """Median and spread of the rides within a window that slides through the day, every ten minutes."""
+    rows = times.select(hour=HOUR_OF_DAY, value=_measured(measure))
+    hours, values = rows["hour"].to_numpy(), rows["value"].to_numpy()
+    centres = np.arange(4, 28 + 1e-9, 1 / 6)
+    near = [values[np.abs(hours - c) <= window_min / 120] for c in centres]
+    marks = np.array([np.quantile(v, [0.1, 0.25, 0.5, 0.75, 0.9]) if len(v) >= ENOUGH_FOR_A_SPREAD else [np.nan] * 5 for v in near])
+    fig = go.Figure()
+    # A band is drawn per unbroken run of windows, so hours without enough rides stay empty.
+    known = ~np.isnan(marks[:, 0])
+    runs = [r for r in np.split(np.arange(len(centres)), np.flatnonzero(np.diff(known)) + 1) if known[r[0]]]
+    for low, high, fill, name in ((0, 4, "rgba(37,125,224,0.15)", "8 of 10 rides"), (1, 3, "rgba(37,125,224,0.30)", "half of the rides")):
+        for i, run in enumerate(runs):
+            fig.add_scatter(
+                x=np.concatenate([centres[run], centres[run][::-1]]), y=np.concatenate([marks[run, high], marks[run, low][::-1]]),
+                fill="toself", fillcolor=fill, line={"width": 0}, mode="lines", hoverinfo="skip", name=name, legendgroup=name, showlegend=i == 0,
             )  # fmt: skip
-    _style(fig, "", "", height=620)
-    for i, name in enumerate(SHOWN_PARTS, 1):
-        fig.update_yaxes(title_text=f"{name}", row=i, col=1)
-    fig.update_xaxes(title_text=MEASURE_TITLE[measure], row=len(SHOWN_PARTS), col=1)
+    fig.add_scatter(
+        x=centres, y=marks[:, 2], mode="lines", name="median", line={"color": BLUE, "width": 2},
+        customdata=[(f"{int(round(c * 60)) // 60 % 24:02d}:{int(round(c * 60)) % 60:02d}", len(v), m[0], m[4]) for c, v, m in zip(centres, near, marks)],
+        hovertemplate="around %{customdata[0]}, %{customdata[1]} rides<br>median %{y:.1f}<br>8 of 10 rides: %{customdata[2]:.1f}–%{customdata[3]:.1f}<extra></extra>",
+    )  # fmt: skip
+    _style(fig, "", MEASURE_TITLE[measure])
+    _hour_axis(fig, "local hour at the start of the stretch")
+    if log:
+        fig.update_yaxes(type="log")
+    else:
+        fig.update_yaxes(rangemode="tozero")
+    return fig
+
+
+@pa.check_types
+def stretch_histogram(times: DataFrame[StretchTime], measure: Measure, start: float, end: float, log: bool) -> go.Figure:
+    """Distribution of the rides that start between two hours. The axis covers the whole day, so periods can be compared."""
+    rows = times.select(hour=HOUR_OF_DAY, value=_measured(measure)).filter(pl.col("value") > 0)
+    values = rows["value"].to_numpy()
+    part = rows.filter(pl.col("hour").is_between(start, end, closed="left"))["value"].to_numpy()
+    fig = go.Figure()
+    if len(values):
+        low, high = values.min(), values.max() * 1.001
+        edges = np.geomspace(low, high, 31) if log else np.linspace(0, high, 31)
+        n, _ = np.histogram(part, edges)
+        fig.add_bar(
+            x=np.sqrt(edges[1:] * edges[:-1]) if log else (edges[1:] + edges[:-1]) / 2,
+            y=n, width=np.diff(edges) * 0.9, marker_color=BLUE, showlegend=False, customdata=list(zip(edges[:-1], edges[1:])),
+            hovertemplate="%{customdata[0]:.1f}–%{customdata[1]:.1f}<br>%{y} rides<extra></extra>",
+        )  # fmt: skip
+        fig.update_xaxes(range=[np.log10(low), np.log10(high)] if log else [0, high])
+    _style(fig, MEASURE_TITLE[measure], "rides", height=320)
     if log:
         fig.update_xaxes(type="log")
-    _share_axis(fig)
     return fig
 
 

@@ -4,7 +4,7 @@ import polars as pl
 import streamlit as st
 
 from transit.config import isolated, operator_name
-from transit.plots import Measure, stop_pair_heatmap, stretch_histograms, stretch_scatter
+from transit.plots import Measure, stop_pair_heatmap, stretch_bands, stretch_histogram, stretch_scatter
 from transit.quality import lines_on_stretch, pair_speeds, same_pairs, same_stretch, stretch_times
 from transit.schemas import PairSpeed, Passage, Pattern, Ride, RideQuality, StopPairTime
 from transit.store import available_days, read_days, read_patterns, read_rows
@@ -80,6 +80,18 @@ points = [p for p in event["selection"]["points"] if len(p["customdata"]) > 2]
 if points:
     ride_id = int(points[0]["customdata"][0])
     open_ride(times.filter(pl.col("ride_id") == ride_id)["service_day"][0], ride_id)
+st.subheader("How the distribution changes through the day")
+st.caption(
+    "Around each moment, the rides that start within the window. A wide window mixes different conditions: if narrowing it makes the band thinner, "
+    "part of the spread was the change over time." + (" Several days are mixed here. Choose one day to see its own spread." if len(days) > 1 else "")
+)
+window = st.radio("Window", [20, 30, 60, 120, 240], index=1, horizontal=True, format_func=lambda m: f"{m} min" if m < 60 else f"{m // 60} h")
+show(stretch_bands(times, measure, window, log), "bands")
+
+clock = [4 + i / 6 for i in range(24 * 6 + 1)]
+first, last = st.select_slider("Rides that start between", clock, value=(clock[66], clock[90]), format_func=lambda h: f"{int(h + 1e-6) % 24:02d}:{round(h * 60) % 60:02d}")
+show(stretch_histogram(times, measure, first - 1e-6, last - 1e-6, log), "histogram")
+
 if n_lines > 1 and times.height:
     with st.expander(f"The {n_lines} lines side by side", expanded=True):
         table = lines_on_stretch(times, here).select(
@@ -106,6 +118,3 @@ clicked = st.plotly_chart(
 if clicked["selection"]["points"]:
     st.session_state["open_pair"] = int(clicked["selection"]["points"][0]["customdata"][0])
     st.rerun()
-
-st.subheader("Distribution by time of day, on the chosen stretch")
-show(stretch_histograms(times, measure, log), "histogram")

@@ -21,7 +21,7 @@ rides = load(Ride, day)
 speeds = PairSpeed.validate(pair_speeds(load(StopPairTime, day), rides).filter(pl.col("mode").is_in(modes)))
 
 st.subheader("By hour")
-st.caption("Line: median. Band: the middle 80% of traversals.")
+st.caption("Line: median. Band: the middle 80%.")
 show(speed_by_hour(speeds), "hour")
 st.subheader("Distribution")
 show(speed_histogram(speeds), "histogram")
@@ -29,11 +29,11 @@ show(speed_histogram(speeds), "histogram")
 limit = pl.col("mode").replace_strict(IMPOSSIBLE_KMH, return_dtype=pl.Float64)
 too_fast = speeds.filter(pl.col("speed_kmh") > limit)
 st.subheader("Impossible speeds")
-st.caption(f"{too_fast.height:,} of {speeds.height:,} traversals ({too_fast.height / max(1, speeds.height):.2%}): buses over 120 km/h, rail over 180 km/h.")
+st.caption(f"{too_fast.height:,} of {speeds.height:,} stop-to-stop times ({too_fast.height / max(1, speeds.height):.2%}): buses over 120 km/h, rail over 180 km/h.")
 worst = too_fast.sort("speed_kmh", descending=True).head(200).join(rides.select("ride_id", "short_name"), on="ride_id", maintain_order="left")
 worst = worst.with_columns(operator=pl.col("operator_ref").map_elements(operator_name, return_dtype=pl.String))
 ride_table(
-    worst.select("ride_id", "mode", "operator", "short_name", "from_sequence", "from_code", "to_code", pl.col("distance_m", "travel_s", "max_gap_s", "speed_kmh").round()),
+    worst.select("ride_id", "mode", "operator", "short_name", "from_sequence", "from_code", "to_code", "road_length_m", "travel_s", "max_stop_report_gap_s", "speed_kmh"),
     day,
     key="fast",
 )

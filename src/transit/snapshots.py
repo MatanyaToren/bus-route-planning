@@ -115,7 +115,7 @@ def _read_snapshot(at: datetime) -> pl.DataFrame:
                 "scheduled_start": datetime.fromisoformat(journey["OriginAimedDepartureTime"]).astimezone(timezone.utc),
                 "lat": _number(place.get("Latitude")),
                 "lon": _number(place.get("Longitude")),
-                "distance_m": _number((journey.get("MonitoredCall") or {}).get("DistanceFromStop")),
+                "vehicle_counter_m": _number((journey.get("MonitoredCall") or {}).get("DistanceFromStop")),
                 "velocity": _number(journey.get("Velocity")),
             }
         )

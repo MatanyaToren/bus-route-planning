@@ -131,7 +131,7 @@ def read_timetable(
         pattern_id = stable_id(key)
         patterns[pattern_id] = at.select(
             pl.lit(pattern_id).alias("pattern_id"), "stop_sequence", "stop_code", "stop_name", "stop_lat", "stop_lon",
-            pl.Series("distance_m", along),
+            pl.Series("along_road_m", along),
         )  # fmt: skip
         lat, lon = to_lat_lon(corners)
         points[pattern_id] = pl.DataFrame(

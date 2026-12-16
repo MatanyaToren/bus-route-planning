@@ -34,20 +34,22 @@ BLUES = ["#f4f9ff", "#cce3fd", "#84b9f3", "#338ced", "#1b64be", "#0e3d7e"]
 
 MODE_COLOR = {"bus": BLUE, "light_rail": ORANGE, "train": AQUA}
 MODE_LABEL = {"bus": "Bus", "light_rail": "Light rail", "train": "Train"}
-STATUS_COLOR = {"ok": GOOD, "long_gap": WARNING, "off_route": VIOLET, "not_bracketed": CRITICAL}
+STATUS_COLOR = {"timed": GOOD, "long_report_gap": WARNING, "detour": VIOLET, "no_report_on_one_side": CRITICAL}
 STATUS_LABEL = {
-    "ok": "ok",
-    "long_gap": "gap over 10 min",
-    "off_route": "detour here",
-    "not_bracketed": "no report on one side",
+    "timed": "timed",
+    "long_report_gap": "unreliable, over 10 min between reports",
+    "detour": "not timed, vehicle off its route",
+    "no_report_on_one_side": "not timed, no report before or after it",
 }
-STATUS_SYMBOL = {"ok": "circle", "long_gap": "diamond", "off_route": "square", "not_bracketed": "x"}
+STATUS_SYMBOL = {"timed": "circle", "long_report_gap": "diamond", "detour": "square", "no_report_on_one_side": "x"}
 ACTION_LABEL = {
-    "duplicate": "Repeated report, removed",
+    "repeated": "Repeated report, removed",
     "bad_clock": "Vehicle clock wrong, removed",
     "bad_coordinates": "Bad coordinates, removed",
-    "no_route": "Line not in the timetable, removed",
-    "off_route": "Off the route, not used",
+    "line_not_in_timetable": "Line not in the timetable, removed",
+    "far_in_time": "Far in time from its ride, removed",
+    "off_route": "Off its route, not used",
+    "used": "Used",
 }
 
 MAP_WIDTH_PX = 340  # narrower than the map is drawn, so the whole route fits
@@ -119,30 +121,30 @@ def ride_diagram(
     """Distance along the road against local time for one ride: every raw report, and every estimated passage."""
     fig = go.Figure()
     rows = classified.sort("t").with_columns(local=local_wall_clock(pl.col("t")))
-    used = rows.filter(pl.col("action") == "kept")
-    counter = rows.filter(pl.col("action").is_in(["kept", "off_route"]), pl.col("counter_m").is_not_null())
+    used = rows.filter(pl.col("action") == "used")
+    counter = rows.filter(pl.col("action").is_in(["used", "off_route"]), pl.col("vehicle_counter_m").is_not_null())
     fig.add_scatter(
-        x=counter["local"], y=counter["counter_m"], mode="lines", name="vehicle's own counter, not used",
+        x=counter["local"], y=counter["vehicle_counter_m"], mode="lines", name="vehicle's own counter, not used",
         line={"color": NEUTRAL, "width": 1.5, "dash": "dot"}, hoverinfo="skip",
     )  # fmt: skip
     fig.add_scatter(
-        x=used["local"], y=used["distance_m"], mode="lines", line={"color": BLUE, "width": 2},
+        x=used["local"], y=used["along_road_m"], mode="lines", line={"color": BLUE, "width": 2},
         opacity=0.35, showlegend=False, hoverinfo="skip",
     )  # fmt: skip
-    for action, name, color, symbol in (("kept", "report", BLUE, "circle"), ("off_route", "report off the route", VIOLET, "x")):
+    for action, name, color, symbol in (("used", "report", BLUE, "circle"), ("off_route", "report off the route", VIOLET, "x")):
         some = rows.filter(pl.col("action") == action)
         if some.height:
             fig.add_scatter(
-                x=some["local"], y=some["distance_m"], mode="markers", name=name,
+                x=some["local"], y=some["along_road_m"], mode="markers", name=name,
                 marker={"size": 8, "color": color, "symbol": symbol, "line": {"color": "#ffffff", "width": 1}},
-                customdata=some.select("location_id", "off_route_m").rows(),
+                customdata=some.select("location_id", "from_road_m").rows(),
                 hovertemplate=name + " %{x|%H:%M:%S}<br>%{y:,.0f} m along, %{customdata[1]:,.0f} m from the road<br>id %{customdata[0]}<extra></extra>",
             )  # fmt: skip
     # A wrong counter can claim 100 km on a 10 km route. The axis follows the route.
-    top = max([*stops["distance_m"], *used["distance_m"], 1.0]) * 1.05
-    named = passages.join(stops.select("stop_sequence", "stop_name", at_m="distance_m"), on="stop_sequence")
+    top = max([*stops["along_road_m"], *used["along_road_m"], 1.0]) * 1.05
+    named = passages.join(stops.select("stop_sequence", "stop_name", at_m="along_road_m"), on="stop_sequence")
 
-    bracket = _brackets(used, passages).join(stops.select("stop_sequence", at_m="distance_m"), on="stop_sequence")
+    bracket = _brackets(used, passages).join(stops.select("stop_sequence", at_m="along_road_m"), on="stop_sequence")
     bracket = bracket.with_columns(
         a=local_wall_clock(pl.col("t_a")),
         b=local_wall_clock(pl.col("t_b")),
@@ -150,7 +152,7 @@ def ride_diagram(
     xs = [v for a, b in bracket.select("a", "b").rows() for v in (a, b, None)]
     ys = [v for (d,) in bracket.select("at_m").rows() for v in (d, d, None)]
     fig.add_scatter(
-        x=xs, y=ys, mode="lines+markers", name="gap it was interpolated over", hoverinfo="skip",
+        x=xs, y=ys, mode="lines+markers", name="from the report before to the report after", hoverinfo="skip",
         line={"color": AXIS, "width": 1.5}, marker={"symbol": "line-ns-open", "size": 6, "color": AXIS},
     )  # fmt: skip
     for status in PASSAGE_STATUSES:
@@ -163,18 +165,18 @@ def ride_diagram(
         fig.add_scatter(
             x=[v for a, b in some.select("at", "until").rows() for v in (a, b, None)],
             y=[v for (d,) in some.select("at_m").rows() for v in (d, d, None)],
-            mode="lines+markers", name=f"passage, {STATUS_LABEL[status]}",
+            mode="lines+markers", name=f"stop {STATUS_LABEL[status]}",
             line={"color": STATUS_COLOR[status], "width": 3},
             marker={"size": 9, "color": STATUS_COLOR[status], "symbol": STATUS_SYMBOL[status]},
             customdata=[
                 v
                 for seq, name, code, gap in some.select(
-                    "stop_sequence", "stop_name", "stop_code", pl.max_horizontal("arr_gap_s", "dep_gap_s")
+                    "stop_sequence", "stop_name", "stop_code", pl.max_horizontal("arr_report_gap_s", "dep_report_gap_s")
                 ).rows()
                 for v in ((seq, name, code, gap), (seq, name, code, gap), (None,) * 4)
             ],
-            hovertemplate="passage %{x|%H:%M:%S}<br>stop %{customdata[0]} %{customdata[1]} (%{customdata[2]})"
-            "<br>gap %{customdata[3]:.0f} s<extra></extra>",
+            hovertemplate="estimated %{x|%H:%M:%S}<br>stop %{customdata[0]} %{customdata[1]} (%{customdata[2]})"
+            "<br>%{customdata[3]:.0f} s between the reports around it<extra></extra>",
         )  # fmt: skip
     _style(fig, "local time", "distance along the route, m", height=620)
     fig.update_yaxes(range=[-0.04 * top, top])
@@ -193,24 +195,24 @@ def ride_map(
         lat=road["lat"], lon=road["lon"], mode="lines", name="official route",
         line={"color": NEUTRAL, "width": 4}, opacity=0.7, hoverinfo="skip",
     )  # fmt: skip
-    reports = classified.filter(pl.col("action").is_in(["kept", "off_route"])).sort("t")
+    reports = classified.filter(pl.col("action").is_in(["used", "off_route"])).sort("t")
     reports = reports.with_columns(local=local_wall_clock(pl.col("t")))
     placed = stops.join(passages.select("stop_sequence", "status", "t_arr"), on="stop_sequence", how="left")
     for status in PASSAGE_STATUSES:
         some = placed.filter(pl.col("status") == status)
         if some.height:
             fig.add_scattermap(
-                lat=some["stop_lat"], lon=some["stop_lon"], mode="markers", name=f"stop, {STATUS_LABEL[status]}",
+                lat=some["stop_lat"], lon=some["stop_lon"], mode="markers", name=f"stop {STATUS_LABEL[status]}",
                 marker={"size": 13, "color": STATUS_COLOR[status], "opacity": 0.75},
                 customdata=some.select("stop_sequence", "stop_name", "stop_code").rows(),
                 hovertemplate="stop %{customdata[0]} %{customdata[1]} (%{customdata[2]})<extra></extra>",
             )  # fmt: skip
-    for action, name, color in (("kept", "report", BLUE), ("off_route", "report off the route", VIOLET)):
+    for action, name, color in (("used", "report", BLUE), ("off_route", "report off the route", VIOLET)):
         some = reports.filter(pl.col("action") == action)
         if some.height:
             fig.add_scattermap(
                 lat=some["lat"], lon=some["lon"], mode="markers", name=name, marker={"size": 8, "color": color},
-                customdata=some.select(pl.col("local").dt.strftime("%H:%M:%S"), "distance_m", "off_route_m").rows(),
+                customdata=some.select(pl.col("local").dt.strftime("%H:%M:%S"), "along_road_m", "from_road_m").rows(),
                 hovertemplate=name + " %{customdata[0]}<br>%{customdata[1]:,.0f} m along, %{customdata[2]:,.0f} m from the road<extra></extra>",
             )  # fmt: skip
     _fit_map(fig, pl.concat([reports["lat"], stops["stop_lat"]]), pl.concat([reports["lon"], stops["stop_lon"]]), 620)
@@ -265,10 +267,13 @@ def missing_rides_heatmap(coverage: DataFrame[PlannedCoverage]) -> go.Figure:
 
 
 @pa.check_types
-def gap_histogram(positions: DataFrame[Position], rides: DataFrame[Ride]) -> go.Figure:
-    """Time between consecutive reports of a ride, one panel per mode."""
+def report_gap_histogram(
+    positions: DataFrame[Position], actions: DataFrame[CleaningAction], rides: DataFrame[Ride]
+) -> go.Figure:
+    """Time between consecutive reports of a ride, on or off its route, one panel per mode."""
+    away = actions.filter(pl.col("action") == "off_route").select("ride_id", "t")
     gaps = (
-        positions.join(rides.select("ride_id", "mode"), on="ride_id")
+        pl.concat([positions.select("ride_id", "t"), away]).join(rides.select("ride_id", "mode"), on="ride_id")
         .sort("ride_id", "t")
         .select("mode", gap=pl.col("t").diff().over("ride_id").dt.total_seconds())
         .drop_nulls()
@@ -283,7 +288,7 @@ def gap_histogram(positions: DataFrame[Position], rides: DataFrame[Ride]) -> go.
         fig.add_bar(
             x=bars["bin"] + 5, y=bars["share"], width=8, marker_color=MODE_COLOR[mode], row=1, col=i, showlegend=False,
             customdata=list(zip(label, bars["n"])),
-            hovertemplate="%{customdata[0]}<br>%{y:.1%} of gaps (%{customdata[1]:,})<extra></extra>",
+            hovertemplate="%{customdata[0]}<br>%{y:.1%} (%{customdata[1]:,} pairs of reports)<extra></extra>",
         )  # fmt: skip
     _style(fig, "seconds between reports (last bar: over 300)", "", height=340)
     _share_axis(fig)
@@ -335,13 +340,13 @@ def line_diagram(
         marker={"symbol": "triangle-up", "size": 11, "color": ORANGE},
         hovertemplate="planned %{x|%H:%M}<extra></extra>",
     )  # fmt: skip
-    for at in stops["distance_m"].drop_nulls():
+    for at in stops["along_road_m"].drop_nulls():
         fig.add_hline(y=at, line={"color": GRID, "width": 1}, layer="below")
     seen = positions.sort("ride_id", "t").with_columns(local=local_wall_clock(pl.col("t")))
     first = True
     for (ride_id,), ride in seen.group_by("ride_id", maintain_order=True):
         x, y = [], []
-        for at, distance, detour in ride.select("local", "distance_m", "after_detour").rows():
+        for at, distance, detour in ride.select("local", "along_road_m", "after_detour").rows():
             x += [None, at] if detour else [at]  # no line across a detour
             y += [None, distance] if detour else [distance]
         ids = [ride_id] * len(x)
@@ -360,8 +365,8 @@ def line_diagram(
 @pa.check_types
 def off_route_by_operator(positions: DataFrame[Position], actions: DataFrame[CleaningAction], rides: DataFrame[Ride]) -> go.Figure:
     """How far reports are from the road their line follows, whether they were used or not."""
-    both = pl.concat([positions.select("ride_id", "off_route_m"), actions.filter(pl.col("action") == "off_route").select("ride_id", "off_route_m")])
-    box = _quantile_box(both.join(rides, on="ride_id"), "operator_ref", "off_route_m").sort("n")
+    both = pl.concat([positions.select("ride_id", "from_road_m"), actions.filter(pl.col("action") == "off_route").select("ride_id", "from_road_m")])
+    box = _quantile_box(both.join(rides, on="ride_id"), "operator_ref", "from_road_m").sort("n")
     labels = [f"{operator_name(o)} (median {m:,.0f} m)" for o, m in box.select("operator_ref", "p50").rows()]
     fig = go.Figure()
     _add_box(fig, box, labels, BLUE, "distance from the road", horizontal=True)
@@ -376,11 +381,11 @@ def off_route_by_operator(positions: DataFrame[Position], actions: DataFrame[Cle
 def off_route_map(actions: DataFrame[CleaningAction], rides: DataFrame[Ride]) -> go.Figure:
     """Places where many different rides were off their route, in squares of about 100 m."""
     spots = (
-        actions.filter(pl.col("action") == "off_route", pl.col("off_route_m") < 3000)
+        actions.filter(pl.col("action") == "off_route", pl.col("from_road_m") < 3000)
         .join(rides.select("ride_id", "short_name"), on="ride_id")
         .group_by(y=(pl.col("lat") * 1000).round(), x=(pl.col("lon") * 1000).round())
         .agg(
-            rides=pl.col("ride_id").n_unique(), median=pl.col("off_route_m").median(),
+            rides=pl.col("ride_id").n_unique(), median=pl.col("from_road_m").median(),
             lines=pl.col("short_name").drop_nulls().unique().sort().head(6).str.join(", "),
         )
         .sort("rides", descending=True).head(400)
@@ -411,11 +416,11 @@ def stretch_scatter(times: DataFrame[StretchTime], log: bool) -> go.Figure:
         go.Scatter(
             x=rows["hour"], y=rows["travel_s"] / 60, mode="markers",
             marker={
-                "size": 9, "color": rows["max_gap_s"], "cmin": 0, "cmax": 300, "colorscale": BLUES[1:],
-                "colorbar": {"title": "gap, s", "thickness": 12}, "line": {"color": "#ffffff", "width": 1},
+                "size": 9, "color": rows["max_stop_report_gap_s"], "cmin": 0, "cmax": 300, "colorscale": BLUES[1:],
+                "colorbar": {"title": "s between<br>reports", "thickness": 12}, "line": {"color": "#ffffff", "width": 1},
             },
-            customdata=rows.select("ride_id", pl.col("service_day").cast(pl.String), pl.col("local").dt.strftime("%H:%M"), "max_gap_s").rows(),
-            hovertemplate="%{y:.1f} min<br>%{customdata[1]} at %{customdata[2]}<br>gap %{customdata[3]:.0f} s<br>ride %{customdata[0]}<extra></extra>",
+            customdata=rows.select("ride_id", pl.col("service_day").cast(pl.String), pl.col("local").dt.strftime("%H:%M"), "max_stop_report_gap_s").rows(),
+            hovertemplate="%{y:.1f} min<br>%{customdata[1]} at %{customdata[2]}<br>%{customdata[3]:.0f} s between the reports at its ends<br>ride %{customdata[0]}<extra></extra>",
         )
     )  # fmt: skip
     _style(fig, "local hour at departure", "travel time, min")
@@ -458,7 +463,7 @@ def stretch_histograms(times: DataFrame[StretchTime], log: bool) -> go.Figure:
     return fig
 
 
-# --- cleaning, passage check, speeds ----------------------------------------------------
+# --- cleaning, stop time accuracy, speeds ----------------------------------------------------
 
 
 @pa.check_types
@@ -487,7 +492,7 @@ def _gap_label(column: str) -> pl.Expr:
     return label
 
 
-def _miss_figure(box: pl.DataFrame, labels: list[str], x: str, y: str, horizontal: bool, height: int) -> go.Figure:
+def _error_figure(box: pl.DataFrame, labels: list[str], x: str, y: str, horizontal: bool, height: int) -> go.Figure:
     fig = go.Figure()
     _add_box(fig, box, labels, BLUE, "error", horizontal)
     _style(fig, x, y, height)
@@ -498,26 +503,26 @@ def _miss_figure(box: pl.DataFrame, labels: list[str], x: str, y: str, horizonta
 
 
 @pa.check_types
-def miss_by_gap(hidden: DataFrame[HiddenReport]) -> go.Figure:
-    box = _quantile_box(hidden.with_columns(gap=_gap_label("gap_s")), "gap", "miss_s")
+def error_by_report_gap(hidden: DataFrame[HiddenReport]) -> go.Figure:
+    box = _quantile_box(hidden.with_columns(gap=_gap_label("report_gap_s")), "gap", "error_s")
     rows = {r["gap"]: r for r in box.iter_rows(named=True)}
     order = [g for g in GAP_LABELS if g in rows]
     ordered = pl.DataFrame([rows[g] for g in order]) if order else box
     labels = [f"{g}<br>n = {rows[g]['n']:,}" for g in order]
-    return _miss_figure(ordered, labels, "gap it was estimated over", "estimated minus true time, s", False, 420)
+    return _error_figure(ordered, labels, "time between the reports before and after", "estimated minus true time, s", False, 420)
 
 
 @pa.check_types
-def miss_by_operator(hidden: DataFrame[HiddenReport], rides: DataFrame[Ride]) -> go.Figure:
-    box = _quantile_box(hidden.join(rides, on="ride_id"), "operator_ref", "miss_s").sort("n")
+def error_by_operator(hidden: DataFrame[HiddenReport], rides: DataFrame[Ride]) -> go.Figure:
+    box = _quantile_box(hidden.join(rides, on="ride_id"), "operator_ref", "error_s").sort("n")
     labels = [f"{operator_name(o)} ({n:,})" for o, n in box.select("operator_ref", "n").rows()]
     title = f"estimated minus true time, s (box: middle half, whiskers: 5–95%, cut at ±{CUT_S} s)"
-    return _miss_figure(box, labels, title, "", True, 120 + 30 * box.height)
+    return _error_figure(box, labels, title, "", True, 120 + 30 * box.height)
 
 
 @pa.check_types
 def speed_by_hour(speeds: DataFrame[PairSpeed]) -> go.Figure:
-    """Median speed between stops by hour, with the middle 80% of traversals shaded."""
+    """Median speed between stops by hour, with the middle 80% shaded."""
     by_hour = speeds.with_columns(hour=(pl.col("local_hour").cast(pl.Int64) - 4) % 24 + 4)
     modes = [m for m in MODES if m in speeds["mode"].unique()]
     fig = make_subplots(cols=max(1, len(modes)), rows=1, subplot_titles=[MODE_LABEL[m] for m in modes])

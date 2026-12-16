@@ -36,9 +36,9 @@ def hidden_reports(positions: DataFrame[Position]) -> DataFrame[HiddenReport]:
     rows = positions.select(
         "ride_id",
         "t",
-        d="distance_m",
-        d0=near("distance_m", 1),
-        d1=near("distance_m", -1),
+        d="along_road_m",
+        d0=near("along_road_m", 1),
+        d1=near("along_road_m", -1),
         before_s=(pl.col("t") - near("t", 1)).dt.total_seconds(fractional=True),
         after_s=(near("t", -1) - pl.col("t")).dt.total_seconds(fractional=True),
         detour=pl.col("after_detour") | near("after_detour", -1),
@@ -48,9 +48,9 @@ def hidden_reports(positions: DataFrame[Position]) -> DataFrame[HiddenReport]:
         rows.select(
             "ride_id",
             "t",
-            gap_s=gap,
-            miss_m=pl.col("d0") + length * pl.col("before_s") / gap - pl.col("d"),
-            miss_s=gap * (pl.col("d") - pl.col("d0")) / length - pl.col("before_s"),
+            report_gap_s=gap,
+            error_m=pl.col("d0") + length * pl.col("before_s") / gap - pl.col("d"),
+            error_s=gap * (pl.col("d") - pl.col("d0")) / length - pl.col("before_s"),
         )
     )
 
@@ -62,21 +62,24 @@ def ride_quality(
     passages: DataFrame[Passage],
     stops: DataFrame[Pattern],
 ) -> DataFrame[RideQuality]:
-    """Buses are read only inside the study area, so only stops there count as planned."""
+    """Buses are read only inside the study area, so only stops there count as planned.
+
+    Gaps count reports off the route too: a bus on a detour that keeps reporting is not silent.
+    """
     action = pl.col("action")
     rows = classified.group_by("ride_id").agg(
         raw_rows=pl.len().cast(pl.Int64),
-        duplicate_rows=(action == "duplicate").sum().cast(pl.Int64),
-        dropped_rows=action.is_in(["bad_clock", "bad_coordinates", "no_route"]).sum().cast(pl.Int64),
-        off_route_rows=(action == "off_route").sum().cast(pl.Int64),
-        reports=(action == "kept").sum().cast(pl.Int64),
+        repeated_rows=(action == "repeated").sum().cast(pl.Int64),
+        unusable_rows=action.is_in(["bad_clock", "bad_coordinates", "line_not_in_timetable", "far_in_time"]).sum().cast(pl.Int64),
+        off_route_reports=(action == "off_route").sum().cast(pl.Int64),
+        used_reports=(action == "used").sum().cast(pl.Int64),
     )
     gap = (
-        classified.filter(action == "kept")
+        classified.filter(action.is_in(["used", "off_route"]))
         .sort("ride_id", "t")
         .select("ride_id", gap=pl.col("t").diff().over("ride_id").dt.total_seconds(fractional=True))
         .group_by("ride_id")
-        .agg(median_gap_s=pl.col("gap").median(), max_gap_s=pl.col("gap").max())
+        .agg(median_report_gap_s=pl.col("gap").median(), max_report_gap_s=pl.col("gap").max())
     )
     covered = pl.col("mode") != "bus"
     covered |= pl.col("stop_lat").is_between(AREA["lat_min"], AREA["lat_max"]) & pl.col("stop_lon").is_between(
@@ -86,7 +89,7 @@ def ride_quality(
         stops.select("pattern_id", "stop_sequence", "stop_lat", "stop_lon"), on=["pattern_id", "stop_sequence"]
     )
     timed = placed.filter(covered).group_by("ride_id").agg(
-        stops_planned=pl.len().cast(pl.Int64), stops_ok=(pl.col("status") == "ok").sum().cast(pl.Int64)
+        stops_planned=pl.len().cast(pl.Int64), stops_timed=(pl.col("status") == "timed").sum().cast(pl.Int64)
     )
     return RideQuality.validate(
         rides.join(rows, on="ride_id")
@@ -102,14 +105,14 @@ def ride_quality(
             "short_name",
             pl.col("pattern_id").is_not_null().alias("has_timetable"),
             "raw_rows",
-            "duplicate_rows",
-            "dropped_rows",
-            "off_route_rows",
-            "reports",
-            "median_gap_s",
-            "max_gap_s",
+            "repeated_rows",
+            "unusable_rows",
+            "off_route_reports",
+            "used_reports",
+            "median_report_gap_s",
+            "max_report_gap_s",
             pl.col("stops_planned").fill_null(0),
-            pl.col("stops_ok").fill_null(0),
+            pl.col("stops_timed").fill_null(0),
         )
     )
 
@@ -133,23 +136,23 @@ def planned_coverage(planned: DataFrame[PlannedRide], rides: DataFrame[Ride]) ->
 
 @pa.check_types
 def stop_pair_times(passages: DataFrame[Passage], patterns: DataFrame[Pattern]) -> DataFrame[StopPairTime]:
-    """Departure from one stop to arrival at the next, both timed well."""
+    """Departure from one stop to arrival at the next, where both are timed."""
 
     def following(column: str) -> pl.Expr:
         return pl.col(column).shift(-1).over("ride_id", order_by="stop_sequence")
 
     return StopPairTime.validate(
-        passages.join(patterns.select("pattern_id", "stop_sequence", "distance_m"), on=["pattern_id", "stop_sequence"])
+        passages.join(patterns.select("pattern_id", "stop_sequence", "along_road_m"), on=["pattern_id", "stop_sequence"])
         .with_columns(
             to_code=following("stop_code"),
-            next_m=following("distance_m"),
+            next_m=following("along_road_m"),
             next_arr=following("t_arr"),
-            next_gap=following("arr_gap_s"),
+            next_gap=following("arr_report_gap_s"),
             next_status=following("status"),
         )
         .filter(
-            pl.col("status") == "ok",
-            pl.col("next_status") == "ok",
+            pl.col("status") == "timed",
+            pl.col("next_status") == "timed",
             pl.col("t_dep").is_not_null(),
             pl.col("next_arr").is_not_null(),
         )
@@ -161,9 +164,9 @@ def stop_pair_times(passages: DataFrame[Passage], patterns: DataFrame[Pattern]) 
             pl.col("stop_sequence").alias("from_sequence"),
             pl.col("stop_code").alias("from_code"),
             "to_code",
-            (pl.col("next_m") - pl.col("distance_m")).alias("distance_m"),
+            (pl.col("next_m") - pl.col("along_road_m")).alias("road_length_m"),
             (pl.col("next_arr") - pl.col("t_dep")).dt.total_seconds(fractional=True).alias("travel_s"),
-            pl.max_horizontal("dep_gap_s", "next_gap").alias("max_gap_s"),
+            pl.max_horizontal("dep_report_gap_s", "next_gap").alias("max_stop_report_gap_s"),
         )
     )
 
@@ -173,9 +176,9 @@ def stretch_times(
     passages: DataFrame[Passage], from_sequence: int, to_sequence: int
 ) -> DataFrame[StretchTime]:
     """Travel time over a run of stops: from leaving the first to arriving at the last."""
-    ok = passages.filter(pl.col("status") == "ok")
-    start = ok.filter(pl.col("stop_sequence") == from_sequence).select("ride_id", "day", "t_dep", "dep_gap_s")
-    end = ok.filter(pl.col("stop_sequence") == to_sequence).select("ride_id", "t_arr", "arr_gap_s")
+    timed = passages.filter(pl.col("status") == "timed")
+    start = timed.filter(pl.col("stop_sequence") == from_sequence).select("ride_id", "day", "t_dep", "dep_report_gap_s")
+    end = timed.filter(pl.col("stop_sequence") == to_sequence).select("ride_id", "t_arr", "arr_report_gap_s")
     return StretchTime.validate(
         start.join(end, on="ride_id")
         .drop_nulls(["t_dep", "t_arr"])
@@ -185,7 +188,7 @@ def stretch_times(
             "t_dep",
             local_hour(pl.col("t_dep")).alias("local_hour"),
             (pl.col("t_arr") - pl.col("t_dep")).dt.total_seconds(fractional=True).alias("travel_s"),
-            pl.max_horizontal("dep_gap_s", "arr_gap_s").alias("max_gap_s"),
+            pl.max_horizontal("dep_report_gap_s", "arr_report_gap_s").alias("max_stop_report_gap_s"),
         )
     )
 
@@ -194,8 +197,8 @@ def stretch_times(
 def pair_speeds(pairs: DataFrame[StopPairTime], rides: DataFrame[Ride]) -> DataFrame[PairSpeed]:
     """Speed between consecutive stops. Pairs under 50 m are left out: their times are mostly noise."""
     return PairSpeed.validate(
-        pairs.filter(pl.col("travel_s") > 0, pl.col("distance_m") >= 50)
+        pairs.filter(pl.col("travel_s") > 0, pl.col("road_length_m") >= 50)
         .join(rides.select("ride_id", "mode", "operator_ref"), on="ride_id")
-        .with_columns(speed_kmh=pl.col("distance_m") / pl.col("travel_s") * 3.6)
+        .with_columns(speed_kmh=pl.col("road_length_m") / pl.col("travel_s") * 3.6)
         .select(list(PairSpeed.empty().columns))
     )

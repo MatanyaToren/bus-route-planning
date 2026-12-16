@@ -7,16 +7,17 @@ import streamlit as st
 from transit.config import LOCAL_TZ, operator_name
 from transit.days import local_wall_clock
 from transit.passage import classify_locations
-from transit.plots import ride_diagram, ride_map
+from transit.plots import ACTION_LABEL, STATUS_LABEL, ride_diagram, ride_map
 from transit.schemas import Location, Passage, Pattern, Ride, RideQuality, RoutePoint
 from transit.store import available_days, read_patterns, read_road, read_rows
+from transit.viewer.columns import headings
 from transit.viewer.common import load, page, pick_day, pick_line, pick_modes, show
 
 page(
     "One ride",
     "Every raw report of one ride, what cleaning did to it, and when we estimate it passed each stop. "
-    "The grey line through a passage spans the two reports it was interpolated between.",
-    "a passage far from the blue reports, a path that is not smooth, or a blue report away from the grey route on the map.",
+    "The grey line through a stop runs from the last report before it to the first report after it: the stop time is estimated between those two.",
+    "a stop time far from the blue reports, a path that is not smooth, or a blue report away from the grey route on the map.",
 )
 
 # A ride can be opened from another page, or by a link such as /Ride?day=2026-12-10&ride=156434065
@@ -63,16 +64,24 @@ quality = load(RideQuality, day).filter(this).row(0, named=True)
 
 st.subheader(f"{ride['short_name'] or 'No timetable match'} · {operator_name(ride['operator_ref'])}")
 st.caption(f"{ride['long_name'] or ''} · ride {ride_id} · vehicle {ride['vehicle_ref']} · planned start {ride['scheduled_start'].astimezone(ZoneInfo(LOCAL_TZ)):%H:%M}")
+EXPLAIN = {
+    "Raw rows": "Rows in the original files, repeated reports included.",
+    "Reports used": "Different reports within 50 m of the official route.",
+    "Typical report gap": "Median time from one report to the next.",
+    "Longest report gap": "Longest time from one report to the next, on or off the route.",
+    "Stops timed": "Stops with a reliable time. For buses, only stops inside the study area count.",
+    "Off the route": "Reports over 50 m from the official route. Not used for stop times.",
+}
 figures = {
     "Raw rows": f"{quality['raw_rows']}",
-    "Distinct reports": f"{quality['reports']}",
-    "Median gap": f"{quality['median_gap_s'] or 0:.0f} s",
-    "Longest gap": f"{quality['max_gap_s'] or 0:.0f} s",
-    "Stops timed": f"{quality['stops_ok']} of {quality['stops_planned']}",
-    "Off the route": f"{quality['off_route_rows']}",
+    "Reports used": f"{quality['used_reports']}",
+    "Off the route": f"{quality['off_route_reports']}",
+    "Typical report gap": f"{quality['median_report_gap_s'] or 0:.0f} s",
+    "Longest report gap": f"{quality['max_report_gap_s'] or 0:.0f} s",
+    "Stops timed": f"{quality['stops_timed']} of {quality['stops_planned']}",
 }
 for column, (name, value) in zip(st.columns(len(figures)), figures.items()):
-    column.metric(name, value)
+    column.metric(name, value, help=EXPLAIN[name])
 
 left, right = st.columns([3, 2])
 with left:
@@ -81,14 +90,12 @@ with right:
     show(ride_map(classified, passages, stops, road), "map")
 
 st.subheader("Stops")
-table = passages.join(stops.select("stop_sequence", "stop_name", "distance_m"), on="stop_sequence")
+table = passages.join(stops.select("stop_sequence", "stop_name", "along_road_m"), on="stop_sequence")
 clock = [local_wall_clock(pl.col(c)).dt.strftime("%H:%M:%S").alias(n) for c, n in (("t_arr", "arrival"), ("t_dep", "departure"))]
-st.dataframe(
-    table.sort("stop_sequence").select(
-        "stop_sequence", "stop_code", "stop_name", pl.col("distance_m").round(), *clock, pl.col("arr_gap_s", "dep_gap_s").round(), "status"
-    ),
-    hide_index=True,
-    width="stretch",
+shown = table.sort("stop_sequence").select(
+    "stop_sequence", "stop_code", "stop_name", "along_road_m", *clock, "arr_report_gap_s", "dep_report_gap_s", pl.col("status").replace(STATUS_LABEL)
 )
+st.dataframe(shown, hide_index=True, width="stretch", column_config=headings(shown))
 with st.expander("Raw rows and what cleaning decided"):
-    st.dataframe(classified.with_columns(local_wall_clock(pl.col("t"))).drop("ride_id"), hide_index=True, width="stretch")
+    raw = classified.with_columns(local_wall_clock(pl.col("t")), pl.col("action").replace(ACTION_LABEL)).drop("ride_id")
+    st.dataframe(raw, hide_index=True, width="stretch", column_config=headings(raw))

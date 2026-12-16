@@ -9,7 +9,7 @@ from transit.viewer.common import load, open_ride, page, pick_day, pick_line, pi
 page(
     "One line, one day",
     "Every ride of a line in one direction. Triangles mark planned departures and grey lines mark stops. Click a ride to open it.",
-    "rides that stay flat for a long time, rise impossibly fast, or planned departures with no ride above them.",
+    "rides that stand still for a long time, move impossibly fast, or planned departures with no ride above them.",
 )
 with st.sidebar:
     day = pick_day()

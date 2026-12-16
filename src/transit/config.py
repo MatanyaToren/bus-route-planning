@@ -33,6 +33,10 @@ AT_STOP_M = 25.0
 MAX_CLOCK_AHEAD_S = 60.0
 """A report cannot be newer than the snapshot it arrived in; beyond this the vehicle's clock is wrong."""
 LONG_GAP_S = 600.0
+MAX_SILENCE_S = 1800.0
+"""Reports separated by a longer silence are not the same trip along the route. On an ordinary day (15 December 2026)
+silences get rarer by half or more with every 5 minutes up to about here, then level off into a tail that lasts for hours:
+stored positions sent late, and vehicles that keep an old ride's number."""
 SLOW_FACTOR = 1.5
 
 DAY = timedelta(days=1)

@@ -42,10 +42,10 @@ def process_day(day: date) -> None:
     write_day(s.RideQuality, day, ride_quality(classified, rides, passages, patterns))
     write_day(s.PlannedCoverage, day, planned_coverage(planned, rides))
     write_day(s.StopPairTime, day, stop_pair_times(passages, patterns))
-    timed = (passages["status"] == "ok").mean()
+    timed = (passages["status"] == "timed").mean()
     print(
         f"{day}: {locations.height:,} reports, {rides.height:,} rides, {passages.height:,} passages, "
-        f"{timed:.0%} ok, {time.monotonic() - began:.0f} s",
+        f"{timed:.0%} timed, {time.monotonic() - began:.0f} s",
         flush=True,
     )
 

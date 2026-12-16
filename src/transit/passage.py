@@ -20,6 +20,7 @@ from transit.config import (
     KM_PER_DEGREE_LON,
     LONG_GAP_S,
     MAX_CLOCK_AHEAD_S,
+    MAX_SILENCE_S,
     ON_ROUTE_M,
 )
 from transit.days import day_part
@@ -47,7 +48,7 @@ def classify_locations(
         .when(~good_place.fill_null(False))
         .then(pl.lit("bad_coordinates"))
         .when(pl.col("pattern_id").is_null())
-        .then(pl.lit("no_route"))
+        .then(pl.lit("line_not_in_timetable"))
     )
     rows = (
         locations.join(rides.select("ride_id", "pattern_id"), on="ride_id", how="left")
@@ -56,12 +57,16 @@ def classify_locations(
         .with_columns(usable=pl.col("action").is_null())
         .with_columns(first=pl.int_range(pl.len()).over("ride_id", "recorded_at", "usable") == 0)
         .with_columns(
-            action=pl.when(pl.col("usable") & ~pl.col("first")).then(pl.lit("duplicate")).otherwise(pl.col("action"))
+            action=pl.when(pl.col("usable") & ~pl.col("first")).then(pl.lit("repeated")).otherwise(pl.col("action"))
         )
     )
-    placed = _place(rows.filter(pl.col("action").is_null()), roads)
+    silence = pl.col("recorded_at").diff().over("ride_id").dt.total_seconds()
+    reports = rows.filter(pl.col("action").is_null()).with_columns(
+        part=((pl.col("ride_id").diff() != 0) | (silence > MAX_SILENCE_S)).fill_null(True).cum_sum().cast(pl.Int64)
+    )
+    placed = _kept_parts(reports.join(_place(reports, roads), on="id", maintain_order="left"))
     real_road = pl.col("pattern_id").is_in(roads.filter("has_road")["pattern_id"].unique().implode())
-    away = real_road & (pl.col("off_route_m") > ON_ROUTE_M)
+    away = real_road & (pl.col("from_road_m") > ON_ROUTE_M)
     return ClassifiedLocation.validate(
         rows.join(placed, on="id", how="left", maintain_order="left").select(
             pl.col("id").alias("location_id"),
@@ -70,16 +75,38 @@ def classify_locations(
             "lat",
             "lon",
             "velocity",
-            pl.col("distance_m").alias("counter_m"),
-            pl.col("along_m").alias("distance_m"),
-            "off_route_m",
-            pl.coalesce("action", pl.when(away).then(pl.lit("off_route")).otherwise(pl.lit("kept"))),
+            "vehicle_counter_m",
+            "along_road_m",
+            "from_road_m",
+            pl.coalesce(
+                "action",
+                pl.when(~pl.col("in_kept_part"))
+                .then(pl.lit("far_in_time"))
+                .when(away)
+                .then(pl.lit("off_route"))
+                .otherwise(pl.lit("used")),
+            ),
         )
     )
 
 
+def _kept_parts(reports: pl.DataFrame) -> pl.DataFrame:
+    """Marks, for each ride cut by long silences, the part that drove the most of the route: that part is the ride."""
+    near = pl.col("along_road_m").filter(pl.col("from_road_m") <= ON_ROUTE_M)
+    best = (
+        reports.group_by("ride_id", "part")
+        .agg(covered=(near.max() - near.min()).fill_null(0), n=pl.len())
+        .sort("covered", "n", "part", descending=[True, True, False])
+        .unique("ride_id", keep="first", maintain_order=True)
+        .select("ride_id", kept_part="part")
+    )
+    marked = reports.join(best, on="ride_id", maintain_order="left")
+    return marked.select("id", "along_road_m", "from_road_m", in_kept_part=pl.col("part") == pl.col("kept_part"))
+
+
 def _place(reports: pl.DataFrame, roads: pl.DataFrame) -> pl.DataFrame:
-    """Where each report is along its road, and how far from it. Reports are ordered by ride and time."""
+    """Where each report is along its road, and how far from it. Reports are ordered by ride and time,
+    and each `part` of a ride is placed on its own, so that a false part cannot pull a true one out of place."""
     corners = {
         p: to_metres(g["lat"].to_numpy(), g["lon"].to_numpy())
         for (p,), g in roads.sort("pattern_id", "point").group_by("pattern_id")
@@ -89,16 +116,16 @@ def _place(reports: pl.DataFrame, roads: pl.DataFrame) -> pl.DataFrame:
     for (pattern,), same_road in reports.group_by("pattern_id", maintain_order=True):
         ids.append(same_road["id"])
         where = to_metres(same_road["lat"].to_numpy(), same_road["lon"].to_numpy())
-        jobs.append((corners[pattern], [where[part] for _, part in _slices(same_road["ride_id"].to_numpy())]))
+        jobs.append((corners[pattern], [where[part] for _, part in _slices(same_road["part"].to_numpy())]))
     if reports["ride_id"].n_unique() <= FEW_RIDES:
         found = [_place_rides(job) for job in jobs]
     else:
         with ProcessPoolExecutor(mp_context=get_context("spawn")) as pool:  # polars can hang after a fork
             found = list(pool.map(_place_rides, jobs, chunksize=8))
     if not found:
-        return pl.DataFrame(schema={"id": pl.Int64, "along_m": pl.Float64, "off_route_m": pl.Float64})
+        return pl.DataFrame(schema={"id": pl.Int64, "along_road_m": pl.Float64, "from_road_m": pl.Float64})
     along, off = (np.concatenate(v) for v in zip(*found))
-    return pl.DataFrame({"id": pl.concat(ids), "along_m": along, "off_route_m": off})
+    return pl.DataFrame({"id": pl.concat(ids), "along_road_m": along, "from_road_m": off})
 
 
 def _place_rides(job: Job) -> tuple[Floats, Floats]:
@@ -110,11 +137,11 @@ def _place_rides(job: Job) -> tuple[Floats, Floats]:
 
 @pa.check_types
 def positions_from(classified: DataFrame[ClassifiedLocation]) -> DataFrame[Position]:
-    on_the_road = classified.filter(pl.col("action").is_in(["kept", "off_route"])).sort("ride_id", "t")
+    on_the_road = classified.filter(pl.col("action").is_in(["used", "off_route"])).sort("ride_id", "t")
     seen_away = (pl.col("action") == "off_route").cast(pl.Int32).cum_sum().over("ride_id")
     return Position.validate(
         on_the_road.with_columns(away=seen_away)
-        .filter(pl.col("action") == "kept")
+        .filter(pl.col("action") == "used")
         .with_columns(after_detour=(pl.col("away").diff().over("ride_id") > 0).fill_null(False))
         .select(Position.empty().columns)
     )
@@ -124,7 +151,7 @@ def positions_from(classified: DataFrame[ClassifiedLocation]) -> DataFrame[Posit
 def cleaning_actions(classified: DataFrame[ClassifiedLocation]) -> DataFrame[CleaningAction]:
     """The rows cleaning did not use."""
     return CleaningAction.validate(
-        classified.filter(pl.col("action") != "kept").select(CleaningAction.empty().columns)
+        classified.filter(pl.col("action") != "used").select(CleaningAction.empty().columns)
     )
 
 
@@ -186,12 +213,12 @@ def passage_times(
     )
     reports = positions.sort("ride_id", "t")
     report_t = reports["t"].dt.epoch("us").to_numpy()
-    report_d = reports["distance_m"].to_numpy()
+    report_d = reports["along_road_m"].to_numpy()
     report_detour = reports["after_detour"].to_numpy()
     reports_of = dict(_slices(reports["ride_id"].to_numpy()))
 
     n = stop_rows.height
-    at = stop_rows["distance_m"].to_numpy()
+    at = stop_rows["along_road_m"].to_numpy()
     needs_arrival = ~stop_rows["is_first"].to_numpy()
     needs_departure = ~stop_rows["is_last"].to_numpy()
     arr, dep, arr_gap, dep_gap, arr_away, dep_away = (np.full(n, np.nan) for _ in range(6))
@@ -210,8 +237,8 @@ def passage_times(
     missing = (needs_arrival & np.isnan(arr)) | (needs_departure & np.isnan(dep))
     status = np.select(
         [worse(arr_away, dep_away) == 1, missing, worse(arr_gap, dep_gap) > LONG_GAP_S * US_PER_S],
-        ["off_route", "not_bracketed", "long_gap"],
-        default="ok",
+        ["detour", "no_report_on_one_side", "long_report_gap"],
+        default="timed",
     )
 
     def moment(values: Floats) -> pl.Series:
@@ -224,8 +251,8 @@ def passage_times(
     timed = stop_rows.with_columns(
             t_arr=moment(arr),
             t_dep=moment(dep),
-            arr_gap_s=seconds(arr_gap),
-            dep_gap_s=seconds(dep_gap),
+            arr_report_gap_s=seconds(arr_gap),
+            dep_report_gap_s=seconds(dep_gap),
             status=pl.Series(status, dtype=pl.String),
             cell_y=(pl.col("stop_lat") * KM_PER_DEGREE_LAT / CELL_KM).floor().cast(pl.Int32),
             cell_x=(pl.col("stop_lon") * KM_PER_DEGREE_LON / CELL_KM).floor().cast(pl.Int32),

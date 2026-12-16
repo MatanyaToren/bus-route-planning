@@ -7,12 +7,13 @@ from transit.config import operator_name
 from transit.plots import MODE_LABEL
 from transit.schemas import RideQuality
 from transit.store import available_days
+from transit.viewer.columns import headings
 from transit.viewer.common import load, page
 
 page(
     "Is the data good?",
     "A summary of each processed day. The pages on the left go from a single ride to the whole day. "
-    "Buses are read only inside the study area, so `stops_timed` counts only stops there.",
+    "Point at a column heading, in any table, to see exactly what it means.",
     "a mode or operator whose figures are far from the others, or a day far from the other days.",
 )
 
@@ -22,23 +23,14 @@ for day in reversed(available_days(RideQuality)):
     summary = rides.group_by("mode", "operator_ref").agg(
         rides=pl.len(),
         with_timetable=pl.col("has_timetable").mean(),
-        stops_timed=pl.col("stops_ok").sum() / pl.col("stops_planned").sum(),
-        repeated_rows=pl.col("duplicate_rows").sum() / pl.col("raw_rows").sum(),
-        median_gap_s=pl.col("median_gap_s").median(),
-        off_route=pl.col("off_route_rows").sum() / (pl.col("off_route_rows") + pl.col("reports")).sum(),
+        share_timed=pl.col("stops_timed").sum() / pl.col("stops_planned").sum(),
+        median_report_gap_s=pl.col("median_report_gap_s").median(),
+        share_off_route=pl.col("off_route_reports").sum() / (pl.col("off_route_reports") + pl.col("used_reports")).sum(),
+        share_repeated=pl.col("repeated_rows").sum() / pl.col("raw_rows").sum(),
     )
-    shown = summary.sort("rides", descending=True).with_columns(
+    shown = summary.sort("rides", descending=True).select(
         pl.col("mode").replace(MODE_LABEL),
-        operator=pl.col("operator_ref").map_elements(operator_name, return_dtype=pl.String),
+        pl.col("operator_ref").map_elements(operator_name, return_dtype=pl.String).alias("operator"),
+        pl.exclude("mode", "operator_ref"),
     )
-    percent = st.column_config.NumberColumn(format="percent")
-    st.dataframe(
-        shown.select("mode", "operator", pl.exclude("mode", "operator", "operator_ref")),
-        hide_index=True,
-        width="stretch",
-        height="content",
-        column_config={
-            c: percent for c in ("with_timetable", "stops_timed", "repeated_rows", "off_route")
-        }
-        | {c: st.column_config.NumberColumn(format="%.0f") for c in ("median_gap_s",)},
-    )
+    st.dataframe(shown, hide_index=True, width="stretch", height="content", column_config=headings(shown))

@@ -6,7 +6,7 @@ from transit.schemas import CleaningAction, Position, Ride
 from transit.viewer.common import load, page, pick_day, pick_modes, show
 
 page(
-    "Reports and the official route",
+    "Off the route",
     "Every report is placed on the road its line follows in the official timetable, and stop times are interpolated along "
     "that road. Reports over 50 m from the road are not used. Trains have no road in the timetable, so they get straight lines between stations.",
     "an operator whose box reaches the dotted line, or a busy street on the map where buses are always off their route, which means the official route is wrong there.",

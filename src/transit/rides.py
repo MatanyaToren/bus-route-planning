@@ -32,7 +32,7 @@ def observed_rides(reports: DataFrame[SnapshotReport], day: date) -> DataFrame[R
         reports.filter(pl.col("scheduled_start").is_between(*service_day_bounds(day), closed="left"))
         .filter(pl.col("operator_ref").is_in(list(RAIL_MODES)) | inside)
         .group_by(KEY)
-        .agg(advanced=(pl.col("distance_m").max() > pl.col("distance_m").min()).fill_null(False))
+        .agg(advanced=(pl.col("vehicle_counter_m").max() > pl.col("vehicle_counter_m").min()).fill_null(False))
         .filter(pl.col("advanced") | ~pl.col("journey_ref").str.ends_with(NO_JOURNEY))
         .select(KEY)
         .sort(KEY)

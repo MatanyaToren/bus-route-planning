@@ -14,6 +14,7 @@ from transit.days import local_wall_clock
 from transit.plots import MODE_LABEL
 from transit.schemas import Ride, RideQuality
 from transit.store import available_days, day_path, read_day
+from transit.viewer.columns import headings
 
 RIDE_PAGE = str(Path(__file__).parent / "pages" / "1_Ride.py")
 
@@ -88,7 +89,7 @@ def ride_table(rows: pl.DataFrame, day: date, key: str) -> None:
     """A sortable table. Selecting a row offers to open its ride. Needs a `ride_id` column."""
     times = [c for c, t in rows.schema.items() if t == pl.Datetime("us", "UTC")]
     shown = rows.with_columns(local_wall_clock(pl.col(c)) for c in times)
-    picked = st.dataframe(shown, hide_index=True, on_select="rerun", selection_mode="single-row", key=key, width="stretch")
+    picked = st.dataframe(shown, hide_index=True, on_select="rerun", selection_mode="single-row", key=key, width="stretch", column_config=headings(shown))
     chosen = picked["selection"]["rows"]
     if chosen:
         ride_id = int(rows["ride_id"][chosen[0]])

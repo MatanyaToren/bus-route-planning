@@ -15,8 +15,8 @@ from transit.config import DAY_PARTS, MODES
 
 UTC = Annotated[pl.Datetime, "us", "UTC"]
 
-PASSAGE_STATUSES = ["ok", "long_gap", "off_route", "not_bracketed"]
-CLEANING_ACTIONS = ["duplicate", "bad_clock", "bad_coordinates", "no_route", "off_route"]
+PASSAGE_STATUSES = ["timed", "long_report_gap", "detour", "no_report_on_one_side"]
+CLEANING_ACTIONS = ["repeated", "bad_clock", "bad_coordinates", "line_not_in_timetable", "far_in_time", "off_route"]
 CALENDAR_KINDS = ["holiday", "school_vacation", "disruption"]
 
 
@@ -41,7 +41,7 @@ class Location(Table):
     recorded_at: UTC = pa.Field(description="when the vehicle says it was measured")
     lat: float = pa.Field(nullable=True)
     lon: float = pa.Field(nullable=True)
-    distance_m: float = pa.Field(nullable=True, description="the vehicle's own counter. Not used: it freezes, jumps, and on light rail only counts stops")
+    vehicle_counter_m: float = pa.Field(nullable=True, description="the vehicle's own counter. Not used: it freezes, jumps, and on light rail only counts stops")
     velocity: float = pa.Field(nullable=True)
 
     class Config(Table.Config):
@@ -61,7 +61,7 @@ class SnapshotReport(Table):
     scheduled_start: UTC
     lat: float = pa.Field(nullable=True)
     lon: float = pa.Field(nullable=True)
-    distance_m: float = pa.Field(nullable=True)
+    vehicle_counter_m: float = pa.Field(nullable=True)
     velocity: float = pa.Field(nullable=True)
 
     class Config(Table.Config):
@@ -97,7 +97,7 @@ class Pattern(Table):
     stop_name: str = pa.Field(nullable=True)
     stop_lat: float
     stop_lon: float
-    distance_m: float = pa.Field(ge=0, description="along the road")
+    along_road_m: float = pa.Field(ge=0, description="along the road")
 
     class Config(Table.Config):
         unique = ["pattern_id", "stop_sequence"]
@@ -152,8 +152,8 @@ class Position(Table):
     t: UTC
     lat: float = pa.Field(ge=29, le=34)
     lon: float = pa.Field(ge=34, le=36)
-    distance_m: float = pa.Field(ge=0, description="along the road")
-    off_route_m: float = pa.Field(ge=0, description="distance from the road")
+    along_road_m: float = pa.Field(ge=0, description="along the road")
+    from_road_m: float = pa.Field(ge=0, description="distance from the road")
     velocity: float = pa.Field(nullable=True)
     after_detour: bool = pa.Field(description="the vehicle was off its route between the previous report and this one")
 
@@ -162,7 +162,7 @@ class Position(Table):
 
     @pa.dataframe_check
     def distance_never_decreases(cls, data: PolarsData) -> pl.LazyFrame:
-        step = pl.col("distance_m").diff().over("ride_id", order_by="t")
+        step = pl.col("along_road_m").diff().over("ride_id", order_by="t")
         return _check(data, step.fill_null(0) >= 0)
 
 
@@ -175,10 +175,10 @@ class ClassifiedLocation(Table):
     lat: float = pa.Field(nullable=True)
     lon: float = pa.Field(nullable=True)
     velocity: float = pa.Field(nullable=True)
-    counter_m: float = pa.Field(nullable=True, description="the vehicle's own counter")
-    distance_m: float = pa.Field(nullable=True, description="along the road")
-    off_route_m: float = pa.Field(nullable=True)
-    action: str = pa.Field(isin=["kept", *CLEANING_ACTIONS])
+    vehicle_counter_m: float = pa.Field(nullable=True, description="the vehicle's own counter")
+    along_road_m: float = pa.Field(nullable=True, description="along the road")
+    from_road_m: float = pa.Field(nullable=True)
+    action: str = pa.Field(isin=["used", *CLEANING_ACTIONS])
 
     class Config(Table.Config):
         unique = ["location_id"]
@@ -193,14 +193,15 @@ class CleaningAction(Table):
     lat: float = pa.Field(nullable=True)
     lon: float = pa.Field(nullable=True)
     action: str = pa.Field(isin=CLEANING_ACTIONS)
-    off_route_m: float = pa.Field(nullable=True)
+    from_road_m: float = pa.Field(nullable=True)
 
     class Config(Table.Config):
         unique = ["location_id"]
 
 
 class Passage(Table):
-    """Estimated passage of one ride at one timetable stop, with the gap it was interpolated over."""
+    """When one ride passed one timetable stop. `t_arr` and `t_dep` are each interpolated between two reports, the last before
+    the moment and the first after it; `arr_report_gap_s` and `dep_report_gap_s` are the time between those two reports."""
 
     pattern_id: int
     stop_sequence: int
@@ -212,8 +213,8 @@ class Passage(Table):
     cell_x: pl.Int32
     t_arr: UTC = pa.Field(nullable=True)
     t_dep: UTC = pa.Field(nullable=True)
-    arr_gap_s: float = pa.Field(nullable=True, ge=0)
-    dep_gap_s: float = pa.Field(nullable=True, ge=0)
+    arr_report_gap_s: float = pa.Field(nullable=True, ge=0)
+    dep_report_gap_s: float = pa.Field(nullable=True, ge=0)
     status: str = pa.Field(isin=PASSAGE_STATUSES)
 
     class Config(Table.Config):
@@ -224,9 +225,9 @@ class Passage(Table):
         return _check(data, (pl.col("t_arr") <= pl.col("t_dep")).fill_null(True))
 
     @pa.dataframe_check
-    def ok_has_a_time(cls, data: PolarsData) -> pl.LazyFrame:
+    def timed_has_a_time(cls, data: PolarsData) -> pl.LazyFrame:
         has_time = pl.col("t_arr").is_not_null() | pl.col("t_dep").is_not_null()
-        return _check(data, (pl.col("status") != "ok") | has_time)
+        return _check(data, (pl.col("status") != "timed") | has_time)
 
 
 class HiddenReport(Table):
@@ -234,16 +235,19 @@ class HiddenReport(Table):
 
     ride_id: int
     t: UTC
-    gap_s: float = pa.Field(gt=0, description="between the reports before and after")
-    miss_m: float = pa.Field(description="estimated minus true distance at that moment")
-    miss_s: float = pa.Field(description="estimated minus true time of reaching that place")
+    report_gap_s: float = pa.Field(gt=0, description="between the reports before and after")
+    error_m: float = pa.Field(description="estimated minus true distance at that moment")
+    error_s: float = pa.Field(description="estimated minus true time of reaching that place")
 
     class Config(Table.Config):
         unique = ["ride_id", "t"]
 
 
 class RideQuality(Table):
-    """One row of quality figures per observed ride. For buses, stops count only inside the study area."""
+    """One row of quality figures per observed ride. For buses, stops count only inside the study area.
+
+    Report gaps are the time between consecutive reports, whether the vehicle was on its route or not.
+    """
 
     ride_id: int
     service_day: pl.Date
@@ -254,25 +258,25 @@ class RideQuality(Table):
     short_name: str = pa.Field(nullable=True)
     has_timetable: bool
     raw_rows: int = pa.Field(ge=0)
-    duplicate_rows: int = pa.Field(ge=0)
-    dropped_rows: int = pa.Field(ge=0)
-    off_route_rows: int = pa.Field(ge=0)
-    reports: int = pa.Field(ge=0)
-    median_gap_s: float = pa.Field(nullable=True, ge=0)
-    max_gap_s: float = pa.Field(nullable=True, ge=0)
+    repeated_rows: int = pa.Field(ge=0)
+    unusable_rows: int = pa.Field(ge=0)
+    off_route_reports: int = pa.Field(ge=0)
+    used_reports: int = pa.Field(ge=0)
+    median_report_gap_s: float = pa.Field(nullable=True, ge=0)
+    max_report_gap_s: float = pa.Field(nullable=True, ge=0)
     stops_planned: int = pa.Field(ge=0)
-    stops_ok: int = pa.Field(ge=0)
+    stops_timed: int = pa.Field(ge=0)
 
     class Config(Table.Config):
         unique = ["ride_id"]
 
     @pa.dataframe_check
     def every_raw_row_is_accounted_for(cls, data: PolarsData) -> pl.LazyFrame:
-        return _check(data, pl.col("raw_rows") == pl.sum_horizontal("duplicate_rows", "dropped_rows", "off_route_rows", "reports"))
+        return _check(data, pl.col("raw_rows") == pl.sum_horizontal("repeated_rows", "unusable_rows", "off_route_reports", "used_reports"))
 
     @pa.dataframe_check
-    def ok_stops_are_planned(cls, data: PolarsData) -> pl.LazyFrame:
-        return _check(data, pl.col("stops_ok") <= pl.col("stops_planned"))
+    def timed_stops_are_planned(cls, data: PolarsData) -> pl.LazyFrame:
+        return _check(data, pl.col("stops_timed") <= pl.col("stops_planned"))
 
 
 class PlannedCoverage(Table):
@@ -303,9 +307,9 @@ class StopPairTime(Table):
     from_sequence: int
     from_code: int
     to_code: int
-    distance_m: float = pa.Field(ge=0)
+    road_length_m: float = pa.Field(ge=0)
     travel_s: float = pa.Field(ge=0)
-    max_gap_s: float = pa.Field(ge=0)
+    max_stop_report_gap_s: float = pa.Field(ge=0)
 
     class Config(Table.Config):
         unique = ["ride_id", "from_sequence"]
@@ -321,9 +325,9 @@ class PairSpeed(Table):
     from_sequence: int
     from_code: int
     to_code: int
-    distance_m: float = pa.Field(ge=0)
+    road_length_m: float = pa.Field(ge=0)
     travel_s: float = pa.Field(gt=0)
-    max_gap_s: float = pa.Field(ge=0)
+    max_stop_report_gap_s: float = pa.Field(ge=0)
     speed_kmh: float = pa.Field(ge=0)
 
     class Config(Table.Config):
@@ -338,7 +342,7 @@ class StretchTime(Table):
     t_dep: UTC
     local_hour: pl.Int8 = pa.Field(ge=0, le=23)
     travel_s: float = pa.Field(ge=0)
-    max_gap_s: float = pa.Field(ge=0, description="the longer of the gaps at the two ends")
+    max_stop_report_gap_s: float = pa.Field(ge=0, description="time between the two reports around the departure or the arrival, whichever is longer")
 
     class Config(Table.Config):
         unique = ["ride_id"]

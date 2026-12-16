@@ -44,7 +44,9 @@ This overrides everything in this document that contradicts it. Reasons and meas
 - Reports are placed on the road from the official timetable file (`transit.gtfs`, `transit.route`). The vehicle's distance counter, runs, and the `clamped`, `new_run` and `no_distance` cleaning rules are gone; `off_route` and `no_route` are new.
 - `data/raw/gtfs/<day>.zip` replaces the Stride API. `transit.stride` and its tests are removed.
 - The passage check hides real reports and estimates them, instead of comparing with straight lines between GPS points. The Distance page became the Route page.
-- Unit tests: service days, interpolation along the road, detours, and a street used twice.
+- Unit tests: service days, interpolation along the road, detours, a street used twice, and reports hours away from their ride.
+- Reports over 30 minutes of silence away from the rest of their ride are removed (`far_in_time`).
+- Names were made explicit after the user's review. "Report gap" always means the time between two consecutive reports. The current names are in `src/transit/schemas.py`, and the viewer's headings in `src/transit/viewer/columns.py`; older names in this document are out of date.
 
 ## How quality is checked
 

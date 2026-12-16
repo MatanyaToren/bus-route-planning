@@ -9,8 +9,8 @@ from transit.viewer.common import open_ride, page, pick_line, pick_modes, show
 
 page(
     "Travel times on a stretch",
-    "Every ride of one line between two stops, by time of day and as a distribution. Darker points were measured "
-    "over a longer gap between reports. Click a point to open its ride.",
+    "Every ride of one line between two stops, by time of day and as a distribution. Darker points are less "
+    "certain: the reports around the first or last stop were further apart in time. Click a point to open its ride.",
     "outliers that are all dark (poor measurement, not traffic), or times that cluster at a few fixed values.",
 )
 with st.sidebar:

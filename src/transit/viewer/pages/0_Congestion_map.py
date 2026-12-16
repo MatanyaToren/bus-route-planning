@@ -15,6 +15,7 @@ page(
     "Average speed of the buses between every stop and the next: the length of the road over the average time it took them, waits at stops included. "
     "All lines that drive the same two stops over the same road count together. Point at a stretch for its figures.",
     "a street that stays red at night, or neighbouring stretches of one street with very different colours.",
+    full_window=True,
 )
 
 
@@ -38,7 +39,8 @@ days = available_days(StopPairTime)
 with st.sidebar:
     day = st.selectbox("Day", [None, *reversed(days)], format_func=lambda d: f"{d:%a %d %b %Y}" if d else f"All {len(days)} days together")
     window = st.radio("Buses within", [20, 30, 60, 120], index=2, horizontal=True, format_func=lambda m: f"{m} min")
-middle = st.select_slider("Time of day", range(4 * 60, 28 * 60 + 1, BIN_MIN), value=8 * 60, format_func=clock, key="time_of_day")
+left, right = st.columns([3, 1], vertical_alignment="center", gap="large")
+middle = left.select_slider("Time of day", range(4 * 60, 28 * 60 + 1, BIN_MIN), value=8 * 60, format_func=clock, key="time_of_day")
 start = max(4 * 60, round((middle - window / 2) / BIN_MIN) * BIN_MIN)
 end = min(start + window, 28 * 60)
 # Streamlit fills a slider from its start to the handle. Here only the period that is averaged is filled.
@@ -57,13 +59,18 @@ ticks = list(SPEED_COLORS)
 place = {v: 100 * (v - ticks[0]) / (ticks[-1] - ticks[0]) for v in ticks}
 gradient = ", ".join(f"{c} {place[v]:.0f}%" for v, c in SPEED_COLORS.items())
 labels = "".join(f"<span style='position:absolute; left:{place[v]:.0f}%; transform:translateX(-50%)'>{v}{'+' if v == ticks[-1] else ''}</span>" for v in ticks)
-left, right = st.columns([2, 1], vertical_alignment="center")
-left.markdown(
-    f"**{clock(start)} to {clock(end)}**, {speeds['rides'].sum():,} trips between stops on {speeds.height:,} stretches. "
+st.sidebar.caption(
+    f"{clock(start)} to {clock(end)}: {speeds['rides'].sum():,} trips between stops on {speeds.height:,} stretches. "
     "A stretch is missing when no bus could be timed on it then."
 )
 right.html(
     f"<div style='font-size:13px; margin:0 14px'>km/h<div style='height:10px; border-radius:5px; background:linear-gradient(to right, {gradient})'></div>"
     f"<div style='position:relative; height:18px'>{labels}</div></div>"
+)
+# The map takes what is left of the window under the slider.
+MAP = "[data-testid=stDeckGlJsonChart]"
+st.html(
+    f"<style>{MAP}, {MAP} > div:last-child, [data-testid=stFullScreenFrame]:has({MAP}), [data-testid=stElementContainer]:has({MAP}) "
+    "{height: calc(100vh - 8.5rem) !important}</style>"
 )
 st.pydeck_chart(congestion_map(speeds, sections, points, patterns), height=760, key="congestion")

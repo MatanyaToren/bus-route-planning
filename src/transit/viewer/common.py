@@ -21,14 +21,20 @@ from transit.viewer.columns import headings
 RIDE_PAGE = str(Path(__file__).parent / "pages" / "1_Ride.py")
 
 
-def page(title: str, shows: str, trouble: str) -> None:
-    """Page header: what is shown, and what a problem would look like."""
+def page(title: str, shows: str, trouble: str, full_window: bool = False) -> None:
+    """Page header: what is shown, and what a problem would look like. A full-window page has it in the sidebar, to leave room."""
     st.set_page_config(page_title=title, layout="wide")
     for key in st.session_state:  # Streamlit forgets a widget's value on pages without it, unless it is set again
         if str(key).startswith("shared_"):
             st.session_state[key] = st.session_state[key]
-    st.title(title)
-    st.markdown(f"{shows}\n\n**A problem would look like:** {trouble}")
+    about = f"{shows}\n\n**A problem would look like:** {trouble}"
+    if full_window:
+        st.html("<style>.stMainBlockContainer {padding: 1.5rem 1.5rem 0.5rem !important} [data-testid=stMain] {overflow: hidden !important}</style>")
+        st.sidebar.subheader(title)
+        st.sidebar.expander("What is this?").markdown(about)
+    else:
+        st.title(title)
+        st.markdown(about)
     if not available_days(RideQuality):
         st.warning("No processed days yet. Run `uv run python -m transit.pipeline --days ...` first.")
         st.stop()

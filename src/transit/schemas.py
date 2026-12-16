@@ -1,0 +1,282 @@
+"""Schema of every table in the pipeline.
+
+Raw tables check structure only (columns, types, keys), so that one bad GPS value does not
+abort a download. Derived tables also check values. `strict` forbids undeclared columns.
+"""
+
+from typing import Annotated
+
+import pandera.polars as pa
+import polars as pl
+from pandera.api.polars.model_config import BaseConfig
+from pandera.api.polars.types import PolarsData
+
+from transit.config import MAX_GPS_TO_STOP_M, MODES
+
+UTC = Annotated[pl.Datetime, "us", "UTC"]
+
+PASSAGE_STATUSES = ["ok", "long_gap", "not_bracketed", "no_distance"]
+CLEANING_ACTIONS = ["duplicate", "no_distance", "bad_coordinates", "clamped", "new_run"]
+CALENDAR_KINDS = ["holiday", "school_vacation", "disruption"]
+
+
+class Table(pa.DataFrameModel):
+    class Config(BaseConfig):
+        strict = True
+
+
+def _check(data: PolarsData, condition: pl.Expr) -> pl.LazyFrame:
+    return data.lazyframe.select(condition.alias("ok"))
+
+
+# --- raw tables -------------------------------------------------------------------------
+
+
+class Location(Table):
+    """One stored vehicle position. The archive repeats a report until a new one arrives."""
+
+    id: int
+    ride_id: int
+    recorded_at: UTC
+    lat: float = pa.Field(nullable=True)
+    lon: float = pa.Field(nullable=True)
+    distance_m: float = pa.Field(nullable=True, description="distance from journey start")
+    velocity: float = pa.Field(nullable=True)
+    operator_ref: int
+    line_ref: int
+    gtfs_ride_id: int = pa.Field(nullable=True)
+
+    class Config(Table.Config):
+        unique = ["id"]
+
+
+class Ride(Table):
+    """One observed ride."""
+
+    ride_id: int
+    gtfs_ride_id: int = pa.Field(nullable=True)
+    vehicle_ref: str = pa.Field(nullable=True)
+    scheduled_start: UTC
+    operator_ref: int
+    line_ref: int
+    mode: str = pa.Field(isin=MODES)
+    line_key: str = pa.Field(nullable=True, description="operator|mkt|direction|alternative, stable between days")
+    short_name: str = pa.Field(nullable=True)
+    long_name: str = pa.Field(nullable=True)
+
+    class Config(Table.Config):
+        unique = ["ride_id"]
+
+
+class RideStop(Table):
+    """One timetable stop of one planned ride."""
+
+    gtfs_ride_id: int
+    stop_sequence: int
+    stop_code: int
+    stop_name: str = pa.Field(nullable=True)
+    stop_lat: float
+    stop_lon: float
+    sched_arrival: UTC
+    shape_dist_m: float = pa.Field(nullable=True)
+
+    class Config(Table.Config):
+        unique = ["gtfs_ride_id", "stop_sequence"]
+
+
+class PlannedRide(Table):
+    """One ride in the timetable, on a line that was observed that day."""
+
+    gtfs_ride_id: int
+    operator_ref: int
+    line_ref: int
+    mode: str = pa.Field(isin=MODES)
+    start_time: UTC
+
+    class Config(Table.Config):
+        unique = ["gtfs_ride_id"]
+
+
+# --- derived tables ---------------------------------------------------------------------
+
+
+class Position(Table):
+    """One cleaned vehicle report. Distance never decreases within a run."""
+
+    ride_id: int
+    t: UTC
+    lat: float = pa.Field(ge=29, le=34)
+    lon: float = pa.Field(ge=34, le=36)
+    distance_m: float = pa.Field(ge=0)
+    velocity: float = pa.Field(nullable=True)
+    run_id: pl.Int32 = pa.Field(ge=0)
+
+    class Config(Table.Config):
+        unique = ["ride_id", "t"]
+
+    @pa.dataframe_check
+    def distance_never_decreases_within_run(cls, data: PolarsData) -> pl.LazyFrame:
+        step = pl.col("distance_m").diff().over("ride_id", "run_id", order_by="t")
+        return _check(data, step.fill_null(0) >= 0)
+
+
+class CleaningAction(Table):
+    """One raw row that cleaning removed or changed, or that started a new run."""
+
+    location_id: int
+    ride_id: int
+    t: UTC
+    action: str = pa.Field(isin=CLEANING_ACTIONS)
+    raw_distance_m: float = pa.Field(nullable=True)
+    clean_distance_m: float = pa.Field(nullable=True)
+
+    class Config(Table.Config):
+        unique = ["location_id"]
+
+
+class Passage(Table):
+    """Estimated passage of one ride at one timetable stop, with the gap it was interpolated over."""
+
+    ride_id: int
+    stop_sequence: int
+    stop_code: int
+    shape_dist_m: float = pa.Field(nullable=True)
+    sched_arrival: UTC
+    run_id: pl.Int32 = pa.Field(nullable=True)
+    t_arr: UTC = pa.Field(nullable=True)
+    t_dep: UTC = pa.Field(nullable=True)
+    arr_gap_s: float = pa.Field(nullable=True, ge=0)
+    dep_gap_s: float = pa.Field(nullable=True, ge=0)
+    status: str = pa.Field(isin=PASSAGE_STATUSES)
+
+    class Config(Table.Config):
+        unique = ["ride_id", "stop_sequence"]
+
+    @pa.dataframe_check
+    def arrives_before_departing(cls, data: PolarsData) -> pl.LazyFrame:
+        return _check(data, (pl.col("t_arr") <= pl.col("t_dep")).fill_null(True))
+
+    @pa.dataframe_check
+    def ok_has_a_time(cls, data: PolarsData) -> pl.LazyFrame:
+        has_time = pl.col("t_arr").is_not_null() | pl.col("t_dep").is_not_null()
+        return _check(data, (pl.col("status") != "ok") | has_time)
+
+
+class DistanceOffset(Table):
+    """Vehicle's own distance minus the stop's distance, at the report nearest the stop."""
+
+    ride_id: int
+    stop_sequence: int
+    stop_code: int
+    gps_to_stop_m: float = pa.Field(ge=0, le=MAX_GPS_TO_STOP_M)
+    offset_m: float
+
+    class Config(Table.Config):
+        unique = ["ride_id", "stop_sequence"]
+
+
+class PassageCheck(Table):
+    """How far GPS puts the vehicle from the stop at the estimated passage time."""
+
+    ride_id: int
+    stop_sequence: int
+    stop_code: int
+    miss_m: float = pa.Field(ge=0)
+    gap_s: float = pa.Field(ge=0)
+
+    class Config(Table.Config):
+        unique = ["ride_id", "stop_sequence"]
+
+
+class RideQuality(Table):
+    """One row of quality figures per observed ride."""
+
+    ride_id: int
+    service_day: pl.Date
+    start_hour: pl.Int8 = pa.Field(ge=0, le=23)
+    mode: str = pa.Field(isin=MODES)
+    operator_ref: int
+    line_key: str = pa.Field(nullable=True)
+    short_name: str = pa.Field(nullable=True)
+    has_timetable: bool
+    raw_rows: int = pa.Field(ge=0)
+    duplicate_rows: int = pa.Field(ge=0)
+    dropped_rows: int = pa.Field(ge=0)
+    clamped_rows: int = pa.Field(ge=0)
+    reports: int = pa.Field(ge=0)
+    backward_jumps: int = pa.Field(ge=0)
+    median_gap_s: float = pa.Field(nullable=True, ge=0)
+    max_gap_s: float = pa.Field(nullable=True, ge=0)
+    stops_planned: int = pa.Field(ge=0)
+    stops_ok: int = pa.Field(ge=0)
+    median_abs_offset_m: float = pa.Field(nullable=True, ge=0)
+
+    class Config(Table.Config):
+        unique = ["ride_id"]
+
+    @pa.dataframe_check
+    def every_raw_row_is_accounted_for(cls, data: PolarsData) -> pl.LazyFrame:
+        return _check(data, pl.col("raw_rows") == pl.col("duplicate_rows") + pl.col("dropped_rows") + pl.col("reports"))
+
+    @pa.dataframe_check
+    def ok_stops_are_planned(cls, data: PolarsData) -> pl.LazyFrame:
+        return _check(data, pl.col("stops_ok") <= pl.col("stops_planned"))
+
+
+class PlannedCoverage(Table):
+    """Planned and observed rides per start hour and operator."""
+
+    service_day: pl.Date
+    start_hour: pl.Int8 = pa.Field(ge=0, le=23)
+    mode: str = pa.Field(isin=MODES)
+    operator_ref: int
+    planned: int = pa.Field(ge=1)
+    observed: int = pa.Field(ge=0)
+
+    class Config(Table.Config):
+        unique = ["service_day", "start_hour", "mode", "operator_ref"]
+
+    @pa.dataframe_check
+    def observed_is_part_of_planned(cls, data: PolarsData) -> pl.LazyFrame:
+        return _check(data, pl.col("observed") <= pl.col("planned"))
+
+
+class StopPairTime(Table):
+    """Travel time from departing one stop to arriving at the next, within one run."""
+
+    ride_id: int
+    line_key: str
+    service_day: pl.Date
+    local_hour: pl.Int8 = pa.Field(ge=0, le=23)
+    from_sequence: int
+    from_code: int
+    to_code: int
+    distance_m: float = pa.Field(ge=0)
+    travel_s: float = pa.Field(ge=0)
+    max_gap_s: float = pa.Field(ge=0)
+
+    class Config(Table.Config):
+        unique = ["ride_id", "from_sequence"]
+
+
+class Slowdown(Table):
+    """Share of stop-pair traversals much slower than usual for their line, pair and hour."""
+
+    service_day: pl.Date
+    local_hour: pl.Int8 = pa.Field(ge=0, le=23)
+    n: int = pa.Field(ge=1)
+    share_slow: float = pa.Field(ge=0, le=1)
+
+    class Config(Table.Config):
+        unique = ["service_day", "local_hour"]
+
+
+class CalendarDay(Table):
+    """A day kept out of fitting, and why."""
+
+    date: pl.Date
+    kind: str = pa.Field(isin=CALENDAR_KINDS)
+    note: str = pa.Field(nullable=True)
+
+    class Config(Table.Config):
+        unique = ["date"]

@@ -242,7 +242,7 @@ From spot checks of the archive:
 
 ### 6.10 Data model
 
-*(Added 2026-12-16 at the user's request. Base table and its keys decided by the user; the two-copy layout is my proposal, awaiting approval.)*
+*(Added 2026-12-16 at the user's request. Base table, its keys and the second copy for query speed decided by the user.)*
 
 **Base table: `passages`.** One row per ride and stop, computed from the raw vehicle reports. Everything the statistics use is derived from it.
 
@@ -256,7 +256,7 @@ From spot checks of the archive:
 | `day_part` | 04–06, 06–09, 09–15, 15–19, 19–24, 00–04 local |
 | `cell` | 2 km map cell of the stop |
 
-**Two copies, each sorted for one kind of question.** Both are rebuilt together from the same rows.
+**Two copies, each sorted for one kind of question.** Data is duplicated only to make queries faster. Both are rebuilt together from the same rows.
 
 | Copy | Partitioned by | Sorted by | Serves |
 |---|---|---|---|
@@ -293,7 +293,7 @@ From spot checks of the archive:
 
 Pairs of traversals are joined when needed and not stored.
 
-**Raw data is never changed.** *(Decided by the user.)* `data/raw/` holds only original downloads, exactly as received: the snapshot files for the whole country with every field, and the timetable responses. Files are read-only and have recorded checksums. Every table can be rebuilt from them, so a mistake in cleaning, a new area or a different stretch rule never needs a new download. Nothing the pipeline computes is written there.
+**Raw data is never changed.** *(Decided by the user.)* `data/raw/` holds only original downloads, exactly as received: the snapshot files for the whole country with every field, and the timetable responses. The pipeline never changes these files, and recorded checksums show if one has changed. They are not locked, and there is no backup copy *(both decided by the user)*. Every table can be rebuilt from them, so a mistake in cleaning, a new area or a different stretch rule never needs a new download. Nothing the pipeline computes is written there.
 
 **Sources.**
 

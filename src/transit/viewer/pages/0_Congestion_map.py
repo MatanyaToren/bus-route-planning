@@ -38,13 +38,20 @@ days = available_days(StopPairTime)
 with st.sidebar:
     day = st.selectbox("Day", [None, *reversed(days)], format_func=lambda d: f"{d:%a %d %b %Y}" if d else f"All {len(days)} days together")
     window = st.radio("Buses within", [20, 30, 60, 120], index=2, horizontal=True, format_func=lambda m: f"{m} min")
-middle = st.select_slider("Time of day", range(4 * 60, 28 * 60 + 1, BIN_MIN), value=8 * 60, format_func=clock)
+middle = st.select_slider("Time of day", range(4 * 60, 28 * 60 + 1, BIN_MIN), value=8 * 60, format_func=clock, key="time_of_day")
 start = max(4 * 60, round((middle - window / 2) / BIN_MIN) * BIN_MIN)
+end = min(start + window, 28 * 60)
+# Streamlit fills a slider from its start to the handle. Here only the period that is averaged is filled.
+a, b = (100 * (m - 4 * 60) / (24 * 60) for m in (start, end))
+st.html(
+    "<style>.st-key-time_of_day [role=group] > div > div:first-child {background: "
+    f"linear-gradient(to right, #e7e7e7 {a:.2f}%, #257de0 {a:.2f}% {b:.2f}%, #e7e7e7 {b:.2f}%) !important}}</style>"
+)
 
 written_at = PATTERNS_PATH.stat().st_mtime_ns
 patterns, sections, points = roads(written_at)
 chosen = [times_of(d, day_path(StopPairTime, d).stat().st_mtime_ns, written_at) for d in ([day] if day else days)]
-speeds = average_speeds(SectionTime.validate(pl.concat(chosen).group_by("section_id", "minute").sum().select(chosen[0].columns)), start, start + window)
+speeds = average_speeds(SectionTime.validate(pl.concat(chosen).group_by("section_id", "minute").sum().select(chosen[0].columns)), start, end)
 
 ticks = list(SPEED_COLORS)
 place = {v: 100 * (v - ticks[0]) / (ticks[-1] - ticks[0]) for v in ticks}
@@ -52,7 +59,7 @@ gradient = ", ".join(f"{c} {place[v]:.0f}%" for v, c in SPEED_COLORS.items())
 labels = "".join(f"<span style='position:absolute; left:{place[v]:.0f}%; transform:translateX(-50%)'>{v}</span>" for v in ticks)
 left, right = st.columns([2, 1], vertical_alignment="center")
 left.markdown(
-    f"**{clock(start)} to {clock(min(start + window, 28 * 60))}**, {speeds['rides'].sum():,} trips between stops on {speeds.height:,} stretches. "
+    f"**{clock(start)} to {clock(end)}**, {speeds['rides'].sum():,} trips between stops on {speeds.height:,} stretches. "
     "A stretch is missing when no bus could be timed on it then."
 )
 right.html(

@@ -786,8 +786,8 @@ def stretch_densities_by_day(
 
 # --- congestion on the map --------------------------------------------------------------------
 
-SPEED_COLORS = {5: "#7a0019", 10: "#d7191c", 15: "#f98e3c", 20: "#f2d43d", 30: "#6cc04a", 45: "#0b7d3e"}
-"""Colour of each speed in km/h, blended in between. Buses stop on the way, so 30 km/h is fast."""
+SPEED_COLORS = {3: "#7a0019", 7: "#d7191c", 11: "#f98e3c", 15: "#f2d43d", 19: "#6cc04a", 25: "#0b7d3e"}
+"""Colour of each speed in km/h, blended in between. Spread over the speeds of city streets: in Tel Aviv 9 of 10 are between 7 and 24."""
 
 
 def _speed_rgb(speed: pl.Series) -> list[list[int]]:

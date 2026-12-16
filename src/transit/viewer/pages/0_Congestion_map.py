@@ -56,7 +56,7 @@ speeds = average_speeds(SectionTime.validate(pl.concat(chosen).group_by("section
 ticks = list(SPEED_COLORS)
 place = {v: 100 * (v - ticks[0]) / (ticks[-1] - ticks[0]) for v in ticks}
 gradient = ", ".join(f"{c} {place[v]:.0f}%" for v, c in SPEED_COLORS.items())
-labels = "".join(f"<span style='position:absolute; left:{place[v]:.0f}%; transform:translateX(-50%)'>{v}</span>" for v in ticks)
+labels = "".join(f"<span style='position:absolute; left:{place[v]:.0f}%; transform:translateX(-50%)'>{v}{'+' if v == ticks[-1] else ''}</span>" for v in ticks)
 left, right = st.columns([2, 1], vertical_alignment="center")
 left.markdown(
     f"**{clock(start)} to {clock(end)}**, {speeds['rides'].sum():,} trips between stops on {speeds.height:,} stretches. "

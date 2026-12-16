@@ -265,6 +265,16 @@ From spot checks of the archive:
 
 **Why not one partition by line, place and time together.** On one real day copied 30 times (17.5 million rows) this gives about 20,000 partitions with a median of 360 rows. Two copies cost about 200 MB each. The place copy reads a 6 × 6 km area in the morning peak in 16 ms (line copy: 41 ms), and the line copy reads one line in 4 ms (place copy: 75 ms).
 
+**`traversals`, the table the statistics read, uses the by-place layout too:** Parquet's own folder partitioning by map cell (of the stretch's first stop) and part of day, sorted by stretch and start time inside each file. `stretches` records each stretch's cell, so a stretch lookup opens only its own folder. Measured on 15.2 million simulated traversals (1,110 files, 194 MB), every result equal to a full scan:
+
+| Query over 30 days | Rows | Time |
+|---|---|---|
+| 6 × 6 km area | 2,852,250 | 39 ms |
+| 6 × 6 km area, morning peak | 488,460 | 13 ms |
+| one stretch | 14,460 | 12 ms |
+| one stretch, morning peak | 3,030 | 9 ms |
+| whole network, morning peak | 2,645,280 | 40 ms |
+
 **Partitions speed up reading; they never decide what is compared.**
 
 - Which stretches are close comes from a `neighbours` table (6.4b), not from sharing a cell: 33% of links between consecutive stops cross a 2 km cell border.
@@ -276,8 +286,8 @@ From spot checks of the archive:
 |---|---|---|
 | `patterns` | stop in a distinct stop sequence, with distance and position | `pattern_id` is a hash of the ordered stop codes, so it is stable between days |
 | `rides` | ride: pattern, day, vehicle, operator, mode, scheduled start | defined from operator, line, journey number, vehicle and scheduled start |
-| `stretches` | distinct run of stops | hash of its stop codes, so lines serving the same stops share it |
-| `traversals` | ride over a stretch: start, end, log travel time, gaps | sorted by stretch, start time |
+| `stretches` | distinct run of stops, with its map cell | hash of its stop codes, so lines serving the same stops share it |
+| `traversals` | ride over a stretch: start, end, log travel time, gaps | map cell, part of day, then stretch and start time |
 | `neighbours` | pair of related stretches: overlap or adjacency, direction, overlap share | stretch pair |
 | `days` | day: ordinary, holiday, vacation or disrupted; fit or test | date |
 

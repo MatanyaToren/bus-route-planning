@@ -51,6 +51,8 @@ But distant stretches show nearly the same pattern, and they cannot affect each 
 
 ## Questions for two weeks or more
 
+First answers to most of these are in [How days differ, and whether close sections differ together](2026-12-17-departures-from-usual.md).
+
 | Question | What the answer changes |
 |---|---|
 | How alike are ordinary days on the same stretch at the same time? | Whether "usual for this time" predicts well, or whether recent buses must carry most of the information |

@@ -1236,6 +1236,7 @@ dependencies = [
     { name = "pandera", extra = ["polars"] },
     { name = "plotly" },
     { name = "polars" },
+    { name = "pydeck" },
     { name = "streamlit" },
 ]
 
@@ -1252,6 +1253,7 @@ requires-dist = [
     { name = "pandera", extras = ["polars"], specifier = ">=0.36.0" },
     { name = "plotly", specifier = ">=7.2.0" },
     { name = "polars", specifier = ">=2.2.0" },
+    { name = "pydeck", specifier = ">=0.9.4" },
     { name = "streamlit", specifier = ">=1.68.0" },
 ]
 

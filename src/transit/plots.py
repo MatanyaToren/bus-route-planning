@@ -1,4 +1,4 @@
-"""Figures for the viewer. Each function takes typed tables and returns a plotly figure."""
+"""Figures for the viewer. Each function takes typed tables and returns a plotly figure, or a pydeck map."""
 
 import math
 from datetime import date
@@ -8,6 +8,7 @@ import numpy as np
 import pandera.polars as pa
 import plotly.graph_objects as go
 import polars as pl
+import pydeck as pdk
 from pandera.typing.polars import DataFrame
 
 from transit.config import MODES, ON_ROUTE_M, isolated, operator_name
@@ -25,6 +26,10 @@ from transit.schemas import (
     Position,
     Ride,
     RoutePoint,
+    Section,
+    SectionPoint,
+    SectionSpeed,
+    SectionTime,
     StretchTime,
 )
 
@@ -777,6 +782,60 @@ def stretch_densities_by_day(
     _share_axis(fig)
     _value_axis(fig, log, shown, "x")
     return fig
+
+
+# --- congestion on the map --------------------------------------------------------------------
+
+SPEED_COLORS = {5: "#7a0019", 10: "#d7191c", 15: "#f98e3c", 20: "#f2d43d", 30: "#6cc04a", 45: "#0b7d3e"}
+"""Colour of each speed in km/h, blended in between. Buses stop on the way, so 30 km/h is fast."""
+
+
+def _speed_rgb(speed: pl.Series) -> list[list[int]]:
+    rgb = np.array([[int(c[i : i + 2], 16) for i in (1, 3, 5)] for c in SPEED_COLORS.values()])
+    channels = [np.interp(speed.to_numpy(), list(SPEED_COLORS), rgb[:, k]) for k in range(3)]
+    return np.column_stack(channels).round().astype(int).tolist()
+
+
+@pa.check_types
+def average_speeds(times: DataFrame[SectionTime], start_min: int, end_min: int) -> DataFrame[SectionSpeed]:
+    """Per section: the buses that set off between two minutes of the day, and their average speed, length over average time."""
+    return SectionSpeed.validate(
+        times.filter(pl.col("minute") >= start_min, pl.col("minute") < end_min)
+        .group_by("section_id")
+        .agg(pl.col("rides", "road_m", "travel_s").sum())
+        .select("section_id", "rides", minutes=pl.col("travel_s") / pl.col("rides") / 60, kmh=pl.col("road_m") / pl.col("travel_s") * 3.6)
+    )
+
+
+@pa.check_types
+def congestion_map(
+    speeds: DataFrame[SectionSpeed], sections: DataFrame[Section], points: DataFrame[SectionPoint], patterns: DataFrame[Pattern]
+) -> pdk.Deck:
+    """Every section as a line in the colour of its average speed. Sections without buses in the period are not drawn."""
+    name = patterns.select("pattern_id", "stop_sequence", "stop_name")
+    about = (
+        sections.unique("section_id", keep="first", maintain_order=True)
+        .join(name.rename({"stop_sequence": "from_sequence", "stop_name": "from_name"}), on=["pattern_id", "from_sequence"])
+        .join(patterns.unique("stop_code").select(to_code="stop_code", to_name="stop_name"), on="to_code")
+    )
+    path = points.sort("section_id", "point").group_by("section_id", maintain_order=True).agg(path=pl.concat_list("lon", "lat"))
+    # Long sections first, so that an express line does not cover the stops it passes.
+    drawn = speeds.join(about, on="section_id").join(path, on="section_id").sort("length_m", "section_id", descending=[True, False])
+    rows = [
+        {"path": p, "color": c, "from": a, "to": b, "kmh": f"{v:.0f}", "minutes": f"{m:.1f}", "length": f"{length:,.0f}", "rides": n}
+        for p, c, a, b, v, m, length, n in zip(
+            drawn["path"].to_list(), _speed_rgb(drawn["kmh"]), drawn["from_name"], drawn["to_name"], drawn["kmh"], drawn["minutes"], drawn["length_m"], drawn["rides"]
+        )
+    ]  # fmt: skip
+    layer = pdk.Layer(
+        "PathLayer", rows, id="sections", get_path="path", get_color="color", get_width=9, width_min_pixels=1.5, width_max_pixels=8,
+        cap_rounded=True, joint_rounded=True, pickable=True, auto_highlight=True,
+    )  # fmt: skip
+    return pdk.Deck(
+        layers=[layer], map_provider="carto", map_style="light",
+        initial_view_state=pdk.ViewState(latitude=32.075, longitude=34.82, zoom=11.6),
+        tooltip={"html": "<b>{kmh} km/h</b><br>{from} → {to}<br>{length} m in {minutes} min on average<br>{rides} buses"},  # pyright: ignore[reportArgumentType]
+    )  # fmt: skip
 
 
 # --- cleaning, stop time accuracy, speeds ----------------------------------------------------

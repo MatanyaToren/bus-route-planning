@@ -393,3 +393,52 @@ class CalendarDay(Table):
 
     class Config(Table.Config):
         unique = ["date"]
+
+
+class Section(Table):
+    """The road from one stop to the next. Patterns that drive the same two stops over the same road share a section."""
+
+    section_id: int
+    pattern_id: int
+    from_sequence: int
+    from_code: int
+    to_code: int
+    from_m: float = pa.Field(ge=0, description="along the road of the pattern")
+    length_m: float = pa.Field(gt=0)
+
+    class Config(Table.Config):
+        unique = ["pattern_id", "from_sequence"]
+
+
+class SectionPoint(Table):
+    """One corner of the road of a section, in driving order."""
+
+    section_id: int
+    point: int = pa.Field(ge=0)
+    lat: float
+    lon: float
+
+    class Config(Table.Config):
+        unique = ["section_id", "point"]
+
+
+class SectionTime(Table):
+    """The buses that left the first stop of a section within ten minutes of one day."""
+
+    section_id: int
+    minute: int = pa.Field(ge=240, lt=1680, description="start of the ten minutes, from midnight; the service day starts at 04:00")
+    rides: int = pa.Field(gt=0)
+    road_m: float = pa.Field(gt=0, description="driven by all of them together")
+    travel_s: float = pa.Field(gt=0, description="of all of them together")
+
+    class Config(Table.Config):
+        unique = ["section_id", "minute"]
+
+
+class SectionSpeed(Table):
+    """Average speed over each section in one period of the day. Computed on demand, not stored."""
+
+    section_id: int = pa.Field(unique=True)
+    rides: int = pa.Field(gt=0)
+    minutes: float = pa.Field(gt=0, description="average time over the section")
+    kmh: float = pa.Field(gt=0, description="length over average time")

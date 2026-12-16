@@ -564,7 +564,7 @@ def speed_histogram(speeds: DataFrame[PairSpeed]) -> go.Figure:
         bars = one.group_by("bin").agg(n=pl.len()).sort("bin")
         fig.add_bar(
             x=bars["bin"] + 2.5, y=bars["n"] / one.height, width=4, marker_color=MODE_COLOR[mode], showlegend=False, row=1, col=i,
-            customdata=bars.select("bin", pl.col("bin") + 5, "n").rows(),
+            customdata=bars.select("bin", (pl.col("bin") + 5).alias("to"), "n").rows(),
             hovertemplate="%{customdata[0]}–%{customdata[1]} km/h<br>%{y:.1%} (%{customdata[2]:,})<extra></extra>",
         )  # fmt: skip
     _style(fig, "km/h between stops (last bar: 195 and over)", "", height=340)

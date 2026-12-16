@@ -12,7 +12,7 @@ from transit.days import days_from_command_line
 from transit.gtfs import read_timetable
 from transit.index import build_by_place
 from transit.passage import classify_locations, cleaning_actions, passage_times, positions_from
-from transit.quality import has_stop_time, hidden_reports, planned_coverage, ride_quality, stop_pair_times
+from transit.quality import hidden_reports, planned_coverage, ride_quality, stop_pair_times
 from transit.rides import locations_of, observed_rides, with_lines
 from transit.snapshots import read_day_of_snapshots
 from transit.store import add_patterns, add_roads, available_days, write_day
@@ -42,7 +42,7 @@ def process_day(day: date) -> None:
     write_day(s.RideQuality, day, ride_quality(classified, rides, passages, patterns))
     write_day(s.PlannedCoverage, day, planned_coverage(planned, rides))
     write_day(s.StopPairTime, day, stop_pair_times(passages, patterns))
-    timed = passages.select(has_stop_time().mean()).item()
+    timed = (passages["status"] == "timed").mean()
     print(
         f"{day}: {locations.height:,} reports, {rides.height:,} rides, {passages.height:,} passages, "
         f"{timed:.0%} timed, {time.monotonic() - began:.0f} s",

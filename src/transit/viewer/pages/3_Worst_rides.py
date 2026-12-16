@@ -26,7 +26,7 @@ rows = (
     load(RideQuality, day)
     .filter(pl.col("mode").is_in(modes), pl.col("used_reports") >= least)
     .filter(ORDER[measure].is_not_null() & (ORDER[measure] > 0))
-    .sort(ORDER[measure], descending=True)
+    .sort(ORDER[measure], "ride_id", descending=[True, False])
     .head(200)
     .with_columns(operator=pl.col("operator_ref").map_elements(operator_name, return_dtype=pl.String))
 )
@@ -34,7 +34,7 @@ EXPLAIN = {
     "Longest time between two reports": "The longest time from one report of the ride to its next. This is between reports, not between stops. "
     "A bus that leaves the study area and comes back also shows a long time here.",
     "Most reports off the route": "Reports over 50 m from the official route.",
-    "Fewest stops timed": "Share of the ride's timetable stops that got a reliable arrival.",
+    "Fewest stops timed": "Share of the ride's timetable stops that got a reliable time.",
     "Most rows unusable": "Rows removed for a wrong clock, bad coordinates, being far in time from the rest of the ride, or a line that is not in the timetable.",
     "Line not in the timetable": "These rides have no official route, so no stop can be timed.",
 }

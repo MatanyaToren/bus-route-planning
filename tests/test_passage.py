@@ -27,20 +27,20 @@ def passages(road, reports: Sequence[tuple[int, float, float]], stops: Sequence[
         "lon": [lon(x) for x, _ in road], "has_road": [True] * k})
     out = passage_times(positions_from(classify_locations(loc, ride, points)), ride, pattern).sort("stop_sequence")
     sec = lambda t: None if t is None else (t - T0).total_seconds()
-    return [(sec(r["t_arr"]), sec(r["t_dep"]), r["arr_status"], r["dep_status"]) for r in out.iter_rows(named=True)]
+    return [(sec(r["stop_time"]), r["status"]) for r in out.iter_rows(named=True)]
 
 CORNER = [(0, 0), (0, 1000), (1000, 1000)]      # north, then a right turn east
 
 def test_interpolates_along_the_road_and_sees_standing_at_a_stop():
     reports = [(0, 0, 0), (60, 0, 600), (120, 400, 1000), (180, 900, 1003), (240, 906, 1000), (300, 1000, 1000)]
     _, bend, standing, _ = passages(CORNER, reports, [(0, 0, 0), (0, 1000, 1000), (900, 1000, 1900), (1000, 1000, 2000)])
-    assert bend == (pytest.approx(90), pytest.approx(90), "timed", "timed")             # 400 of 800 m by road, not the straight line
-    assert standing == (pytest.approx(180), pytest.approx(240), "timed", "timed")       # a few metres of GPS noise is not leaving
+    assert bend == (pytest.approx(90), "timed")             # 400 of 800 m by road, not the straight line
+    assert standing == (pytest.approx(180), "timed")       # the first report there, whatever GPS noise follows
 
 def test_stops_skipped_on_a_detour_are_not_timed():
     reports = [(0, 0, 0), (60, 0, 500), (120, 300, 600), (180, 500, 800), (240, 700, 1000), (300, 1000, 1000)]
     first, skipped, _ = passages(CORNER, reports, [(0, 0, 0), (0, 1000, 1000), (1000, 1000, 2000)])
-    assert first[3] == "timed" and skipped == (None, None, "detour", "detour")
+    assert first[1] == "timed" and skipped == (None, "detour")
 
 def test_street_used_twice_is_matched_to_the_right_pass():
     there_and_back = [(0, 0), (0, 1000), (0, 0)]
@@ -52,11 +52,11 @@ def test_reports_hours_from_the_ride_are_removed():
     old, parked = [(-50_000, 0, 900)], [(20_000 + 60 * i, 1000, 1000) for i in range(9)]   # a stored position; the same number kept on later
     ride = [(0, 0, 0), (60, 0, 500), (120, 0, 1000), (180, 500, 1000)]
     first, middle, last = passages(CORNER, old + ride + parked, [(0, 0, 0), (0, 750, 750), (1000, 1000, 2000)])
-    assert middle == (pytest.approx(90), pytest.approx(90), "timed", "timed")
-    assert first[3] == "timed" and last[2] == "no_report_on_one_side"      # missing, not reached hours later
+    assert middle == (pytest.approx(90), "timed")
+    assert first[1] == "timed" and last[1] == "no_report_on_one_side"      # missing, not reached hours later
 
-def test_silence_after_reaching_a_stop_spoils_only_the_departure():
-    reports = [(0, 0, 0), (60, 0, 500), (70, 0, 600), (860, 0, 800), (920, 0, 1000), (980, 500, 1000)]
-    _, stop, after, _ = passages(CORNER, reports, [(0, 0, 0), (0, 600, 600), (0, 1000, 1000), (1000, 1000, 2000)])
-    assert stop[0] == pytest.approx(70) and stop[2:] == ("timed", "long_report_gap")
-    assert after[2] == "timed"
+def test_a_stop_has_its_arrival_and_the_first_stop_its_departure():
+    reports = [(0, 0, 0), (30, 0, 5), (90, 0, 500), (100, 0, 600), (890, 0, 800), (950, 0, 1000), (1010, 500, 1000)]
+    first, stop, _, _ = passages(CORNER, reports, [(0, 0, 0), (0, 600, 600), (0, 1000, 1000), (1000, 1000, 2000)])
+    assert first == (pytest.approx(30), "timed")
+    assert stop == (pytest.approx(100), "timed")       # known, although 13 minutes of silence follow

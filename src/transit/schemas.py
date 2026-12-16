@@ -16,9 +16,7 @@ from transit.config import DAY_PARTS, MODES
 UTC = Annotated[pl.Datetime, "us", "UTC"]
 
 PASSAGE_STATUSES = ["timed", "long_report_gap", "detour", "no_report_on_one_side"]
-"""Verdict on one arrival or one departure."""
-STOP_RESULTS = ["timed", "one_side_timed", "long_report_gap", "detour", "no_report_on_one_side"]
-"""Summary of a stop, for display: `one_side_timed` means a good arrival or departure, but not both."""
+"""Whether a stop got a reliable time, and if not, why."""
 CLEANING_ACTIONS = ["repeated", "bad_clock", "bad_coordinates", "line_not_in_timetable", "far_in_time", "off_route"]
 CALENDAR_KINDS = ["holiday", "school_vacation", "disruption"]
 
@@ -203,8 +201,11 @@ class CleaningAction(Table):
 
 
 class Passage(Table):
-    """When one ride passed one timetable stop. `t_arr` and `t_dep` are each interpolated between two reports, the last before
-    the moment and the first after it; `arr_report_gap_s` and `dep_report_gap_s` are the time between those two reports."""
+    """When one ride reached one timetable stop.
+
+    The time is interpolated between two reports, the last before the moment and the first after it.
+    `report_gap_s` is the time between those two reports.
+    """
 
     pattern_id: int
     stop_sequence: int
@@ -214,25 +215,16 @@ class Passage(Table):
     day_part: str = pa.Field(isin=DAY_PARTS, nullable=True, description="null when no time was found")
     cell_y: pl.Int32
     cell_x: pl.Int32
-    t_arr: UTC = pa.Field(nullable=True)
-    t_dep: UTC = pa.Field(nullable=True)
-    arr_report_gap_s: float = pa.Field(nullable=True, ge=0)
-    dep_report_gap_s: float = pa.Field(nullable=True, ge=0)
-    arr_status: str = pa.Field(isin=PASSAGE_STATUSES, nullable=True, description="null at the first stop, which has no arrival")
-    dep_status: str = pa.Field(isin=PASSAGE_STATUSES, nullable=True, description="null at the last stop, which has no departure")
+    stop_time: UTC = pa.Field(nullable=True, description="arrival; at the first stop, departure")
+    report_gap_s: float = pa.Field(nullable=True, ge=0)
+    status: str = pa.Field(isin=PASSAGE_STATUSES)
 
     class Config(Table.Config):
         unique = ["ride_id", "stop_sequence"]
 
     @pa.dataframe_check
-    def arrives_before_departing(cls, data: PolarsData) -> pl.LazyFrame:
-        return _check(data, (pl.col("t_arr") <= pl.col("t_dep")).fill_null(True))
-
-    @pa.dataframe_check
     def timed_has_a_time(cls, data: PolarsData) -> pl.LazyFrame:
-        good_arrival = (pl.col("arr_status") != "timed") | pl.col("t_arr").is_not_null()
-        good_departure = (pl.col("dep_status") != "timed") | pl.col("t_dep").is_not_null()
-        return _check(data, (good_arrival & good_departure).fill_null(True))
+        return _check(data, (pl.col("status") != "timed") | pl.col("stop_time").is_not_null())
 
 
 class HiddenReport(Table):
@@ -303,7 +295,10 @@ class PlannedCoverage(Table):
 
 
 class StopPairTime(Table):
-    """Travel time from departing one stop to arriving at the next."""
+    """Travel time from arriving at one stop to arriving at the next, so it includes the wait at the first of them.
+
+    The first stop of a ride counts from its departure.
+    """
 
     ride_id: int
     pattern_id: int
@@ -344,10 +339,12 @@ class StretchTime(Table):
 
     ride_id: int
     service_day: pl.Date
-    t_dep: UTC
+    started_at: UTC
     local_hour: pl.Int8 = pa.Field(ge=0, le=23)
-    travel_s: float = pa.Field(ge=0)
-    max_stop_report_gap_s: float = pa.Field(ge=0, description="time between the two reports around the departure or the arrival, whichever is longer")
+    road_length_m: float = pa.Field(ge=0)
+    travel_s: float = pa.Field(gt=0)
+    speed_kmh: float = pa.Field(ge=0, description="waits at stops along the way included")
+    max_stop_report_gap_s: float = pa.Field(ge=0, description="time between the two reports around either stop time, whichever is longer")
 
     class Config(Table.Config):
         unique = ["ride_id"]

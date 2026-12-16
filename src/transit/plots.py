@@ -1,6 +1,7 @@
 """Figures for the viewer. Each function takes typed tables and returns a plotly figure."""
 
 import math
+from typing import Literal
 
 import numpy as np
 import pandera.polars as pa
@@ -11,8 +12,8 @@ from plotly.subplots import make_subplots
 
 from transit.config import MODES, ON_ROUTE_M, operator_name
 from transit.days import local_wall_clock
-from transit.quality import stop_result
 from transit.schemas import (
+    PASSAGE_STATUSES,
     ClassifiedLocation,
     CleaningAction,
     HiddenReport,
@@ -24,26 +25,24 @@ from transit.schemas import (
     Position,
     Ride,
     RoutePoint,
-    STOP_RESULTS,
     StretchTime,
 )
 
 BLUE, ORANGE, AQUA, VIOLET = "#257de0", "#f47230", "#00b894", "#6a4ce2"
 INK, INK_2, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
-GOOD, LIGHT_GOOD, WARNING, CRITICAL, NEUTRAL = "#0aac23", "#93dba0", "#fbb315", "#dc3c3d", "#9c9c9c"
+GOOD, WARNING, CRITICAL, NEUTRAL = "#0aac23", "#fbb315", "#dc3c3d", "#9c9c9c"
 BLUES = ["#f4f9ff", "#cce3fd", "#84b9f3", "#338ced", "#1b64be", "#0e3d7e"]
 
 MODE_COLOR = {"bus": BLUE, "light_rail": ORANGE, "train": AQUA}
 MODE_LABEL = {"bus": "Bus", "light_rail": "Light rail", "train": "Train"}
-STATUS_COLOR = {"timed": GOOD, "one_side_timed": LIGHT_GOOD, "long_report_gap": WARNING, "detour": VIOLET, "no_report_on_one_side": CRITICAL}
+STATUS_COLOR = {"timed": GOOD, "long_report_gap": WARNING, "detour": VIOLET, "no_report_on_one_side": CRITICAL}
 STATUS_LABEL = {
     "timed": "timed",
-    "one_side_timed": "only arrival or only departure timed",
     "long_report_gap": "unreliable, over 10 min between reports",
     "detour": "not timed, vehicle off its route",
     "no_report_on_one_side": "not timed, no report before or after it",
 }
-STATUS_SYMBOL = {"timed": "circle", "one_side_timed": "circle", "long_report_gap": "diamond", "detour": "square", "no_report_on_one_side": "x"}
+STATUS_SYMBOL = {"timed": "circle", "long_report_gap": "diamond", "detour": "square", "no_report_on_one_side": "x"}
 ACTION_LABEL = {
     "repeated": "Repeated report, removed",
     "bad_clock": "Vehicle clock wrong, removed",
@@ -109,11 +108,17 @@ def _add_box(fig: go.Figure, box: pl.DataFrame, labels: list[str], color: str, n
 
 
 def _brackets(reports: pl.DataFrame, passages: pl.DataFrame) -> pl.DataFrame:
-    """The two reports each passage time was interpolated between."""
+    """The two reports each stop time was interpolated between."""
     times = reports.select("t").sort("t")
-    timed = passages.with_columns(at=pl.coalesce("t_arr", "t_dep")).filter(pl.col("at").is_not_null()).sort("at")
-    out = timed.join_asof(times.with_columns(t_a="t"), left_on="at", right_on="t")
-    return out.join_asof(times.with_columns(t_b="t"), left_on="at", right_on="t", strategy="forward")
+    timed = passages.filter(pl.col("stop_time").is_not_null()).sort("stop_time")
+    out = timed.join_asof(times.with_columns(after="t"), left_on="stop_time", right_on="t", strategy="forward")
+    out = out.join_asof(times.with_columns(before="t"), left_on="stop_time", right_on="t")
+    gap = pl.duration(microseconds=pl.col("report_gap_s") * 1_000_000)
+    departs = pl.col("stop_sequence") == pl.col("stop_sequence").min()
+    return out.with_columns(
+        t_a=pl.when(departs).then("before").otherwise(pl.col("after") - gap),
+        t_b=pl.when(departs).then(pl.col("before") + gap).otherwise("after"),
+    )
 
 
 @pa.check_types
@@ -144,7 +149,7 @@ def ride_diagram(
             )  # fmt: skip
     # A wrong counter can claim 100 km on a 10 km route. The axis follows the route.
     top = max([*stops["along_road_m"], *used["along_road_m"], 1.0]) * 1.05
-    named = passages.with_columns(status=stop_result()).join(stops.select("stop_sequence", "stop_name", at_m="along_road_m"), on="stop_sequence")
+    named = passages.join(stops.select("stop_sequence", "stop_name", at_m="along_road_m"), on="stop_sequence")
 
     bracket = _brackets(used, passages).join(stops.select("stop_sequence", at_m="along_road_m"), on="stop_sequence")
     bracket = bracket.with_columns(
@@ -157,32 +162,17 @@ def ride_diagram(
         x=xs, y=ys, mode="lines+markers", name="from the report before to the report after", hoverinfo="skip",
         line={"color": AXIS, "width": 1.5}, marker={"symbol": "line-ns-open", "size": 6, "color": AXIS},
     )  # fmt: skip
-    for status in STOP_RESULTS:
-        some = named.filter(pl.col("status") == status).with_columns(
-            arr=local_wall_clock(pl.col("t_arr")), dep=local_wall_clock(pl.col("t_dep"))
-        )
-        some = some.with_columns(at=pl.coalesce("arr", "dep"), until=pl.coalesce("dep", "arr")).drop_nulls("at")
+    for status in PASSAGE_STATUSES:
+        some = named.filter(pl.col("status") == status, pl.col("stop_time").is_not_null())
         if some.is_empty():
             continue
         fig.add_scatter(
-            x=[v for a, b in some.select("at", "until").rows() for v in (a, b, None)],
-            y=[v for (d,) in some.select("at_m").rows() for v in (d, d, None)],
-            mode="lines+markers", name=f"stop {STATUS_LABEL[status]}",
-            line={"color": STATUS_COLOR[status], "width": 3},
+            x=some.select(local_wall_clock(pl.col("stop_time")))["stop_time"], y=some["at_m"],
+            mode="markers", name=f"stop {STATUS_LABEL[status]}",
             marker={"size": 9, "color": STATUS_COLOR[status], "symbol": STATUS_SYMBOL[status]},
-            customdata=[
-                v
-                for seq, name, code, arr_gap, dep_gap in some.select(
-                    "stop_sequence", "stop_name", "stop_code", "arr_report_gap_s", "dep_report_gap_s"
-                ).rows()
-                for v in (
-                    (seq, name, code, f"arrival between reports {arr_gap or 0:.0f} s apart"),
-                    (seq, name, code, f"departure between reports {dep_gap or 0:.0f} s apart"),
-                    (None,) * 4,
-                )
-            ],
+            customdata=some.select("stop_sequence", "stop_name", "stop_code", "report_gap_s").rows(),
             hovertemplate="estimated %{x|%H:%M:%S}<br>stop %{customdata[0]} %{customdata[1]} (%{customdata[2]})"
-            "<br>%{customdata[3]}<extra></extra>",
+            "<br>%{customdata[3]:.0f} s between the reports around it<extra></extra>",
         )  # fmt: skip
     _style(fig, "local time", "distance along the route, m", height=620)
     fig.update_yaxes(range=[-0.04 * top, top])
@@ -203,8 +193,8 @@ def ride_map(
     )  # fmt: skip
     reports = classified.filter(pl.col("action").is_in(["used", "off_route"])).sort("t")
     reports = reports.with_columns(local=local_wall_clock(pl.col("t")))
-    placed = stops.join(passages.select("stop_sequence", status=stop_result()), on="stop_sequence", how="left")
-    for status in STOP_RESULTS:
+    placed = stops.join(passages.select("stop_sequence", "status"), on="stop_sequence", how="left")
+    for status in PASSAGE_STATUSES:
         some = placed.filter(pl.col("status") == status)
         if some.height:
             fig.add_scattermap(
@@ -324,11 +314,11 @@ def status_bars(passages: DataFrame[Passage], rides: DataFrame[Ride]) -> go.Figu
     """Share of timetable stops by result, per operator."""
     counts = (
         passages.join(rides.select("ride_id", "operator_ref"), on="ride_id")
-        .group_by("operator_ref", kind=stop_result())
+        .group_by("operator_ref", kind="status")
         .agg(n=pl.len())
         .with_columns(total=pl.col("n").sum().over("operator_ref"))
     )
-    return _share_bars(counts, STOP_RESULTS, STATUS_LABEL, STATUS_COLOR)
+    return _share_bars(counts, PASSAGE_STATUSES, STATUS_LABEL, STATUS_COLOR)
 
 
 # --- one line on one day ----------------------------------------------------------------
@@ -412,25 +402,54 @@ def off_route_map(actions: DataFrame[CleaningAction], rides: DataFrame[Ride]) ->
 # --- travel times -----------------------------------------------------------------------
 
 
+type Measure = Literal["travel_time", "speed"]
+MEASURE_TITLE: dict[Measure, str] = {"travel_time": "travel time, min", "speed": "speed, km/h"}
+ENOUGH_FOR_A_MEDIAN = 3
+
+
+def _measured(measure: Measure) -> pl.Expr:
+    return pl.col("travel_s") / 60 if measure == "travel_time" else pl.col("speed_kmh")
+
+
+def _hour_axis(fig: go.Figure, title: str) -> None:
+    ticks = list(range(4, 29, 2))
+    fig.update_xaxes(title_text=title, tickvals=ticks, ticktext=[f"{h % 24:02d}" for h in ticks], range=[3.5, 28.5])
+
+
 @pa.check_types
-def stretch_scatter(times: DataFrame[StretchTime], log: bool) -> go.Figure:
-    """Every ride over the stretch by time of day, darker where it was measured over a longer gap."""
-    rows = times.with_columns(local=local_wall_clock(pl.col("t_dep"))).with_columns(
+def stretch_scatter(times: DataFrame[StretchTime], measure: Measure, log: bool) -> go.Figure:
+    """Every ride over the stretch by time of day, darker where it was measured over a longer gap, and the median of each hour."""
+    rows = times.with_columns(local=local_wall_clock(pl.col("started_at")), value=_measured(measure)).with_columns(
         hour=(pl.col("local").dt.hour().cast(pl.Float64) - 4) % 24 + 4 + pl.col("local").dt.minute() / 60
     )
     fig = go.Figure(
         go.Scatter(
-            x=rows["hour"], y=rows["travel_s"] / 60, mode="markers",
+            x=rows["hour"], y=rows["value"], mode="markers", name="one ride",
             marker={
                 "size": 9, "color": rows["max_stop_report_gap_s"], "cmin": 0, "cmax": 300, "colorscale": BLUES[1:],
                 "colorbar": {"title": "s between<br>reports", "thickness": 12}, "line": {"color": "#ffffff", "width": 1},
             },
-            customdata=rows.select("ride_id", pl.col("service_day").cast(pl.String), pl.col("local").dt.strftime("%H:%M"), "max_stop_report_gap_s").rows(),
-            hovertemplate="%{y:.1f} min<br>%{customdata[1]} at %{customdata[2]}<br>%{customdata[3]:.0f} s between the reports at its ends<br>ride %{customdata[0]}<extra></extra>",
+            customdata=rows.select(
+                "ride_id", pl.col("service_day").cast(pl.String), pl.col("local").dt.strftime("%H:%M"),
+                "max_stop_report_gap_s", pl.col("travel_s") / 60, "speed_kmh",
+            ).rows(),
+            hovertemplate="%{customdata[4]:.1f} min, %{customdata[5]:.0f} km/h<br>%{customdata[1]} at %{customdata[2]}"
+            "<br>%{customdata[3]:.0f} s between the reports at its ends<br>ride %{customdata[0]}<extra></extra>",
         )
     )  # fmt: skip
-    _style(fig, "local hour at departure", "travel time, min")
-    fig.update_xaxes(tickvals=list(range(4, 29, 2)), ticktext=[f"{h % 24:02d}" for h in range(4, 29, 2)])
+    hourly = (
+        rows.group_by(h=pl.col("hour").floor().cast(pl.Int64)).agg(median=pl.col("value").median(), n=pl.len())
+        .filter(pl.col("n") >= ENOUGH_FOR_A_MEDIAN).sort("h").upsample("h", every="1i") if rows.height else None
+    )  # fmt: skip
+    if hourly is not None and hourly.height:
+        fig.add_scatter(
+            x=hourly["h"] + 0.5, y=hourly["median"], mode="lines+markers", name="median of the hour",
+            line={"color": ORANGE, "width": 2}, marker={"size": 8, "line": {"color": "#ffffff", "width": 1}},
+            customdata=hourly.select(pl.col("h") % 24, "n").rows(),
+            hovertemplate="median %{y:.1f}, from %{customdata[0]:02.0f}:00, %{customdata[1]} rides<extra></extra>",
+        )  # fmt: skip
+    _style(fig, "", MEASURE_TITLE[measure])
+    _hour_axis(fig, "local hour at the start of the stretch")
     if log:
         fig.update_yaxes(type="log")
     else:
@@ -438,31 +457,80 @@ def stretch_scatter(times: DataFrame[StretchTime], log: bool) -> go.Figure:
     return fig
 
 
+@pa.check_types
+def stop_pair_heatmap(speeds: DataFrame[PairSpeed], stops: DataFrame[Pattern], measure: Measure) -> go.Figure:
+    """Each stop to the next (rows, in driving order) through the day (columns).
+
+    Speed is shown as it is. Travel time is shown against that pair's own median over the whole day, since distances differ.
+    Invisible markers over the cells make them clickable; their customdata starts with the stop the pair leaves from.
+    """
+    cells = (
+        speeds.with_columns(hour=(pl.col("local_hour").cast(pl.Int64) - 4) % 24 + 4, usual=pl.col("travel_s").median().over("from_sequence"))
+        .group_by("from_sequence", "hour")
+        .agg(
+            speed=pl.col("speed_kmh").median(), minutes=pl.col("travel_s").median() / 60,
+            times_usual=(pl.col("travel_s").median() / pl.col("usual").first()), n=pl.len(),
+        )
+        .sort("from_sequence", "hour")  # a chart that changes on every redraw would forget the click
+    )  # fmt: skip
+    names = [f"{s}. {(n or '')[:32]}" for s, n in stops.sort("stop_sequence").select("stop_sequence", "stop_name").rows()]
+    order = stops.sort("stop_sequence")["stop_sequence"].to_list()
+    rows, hours = {s: i for i, s in enumerate(order[:-1])}, list(range(4, 28))
+    found = {(r["from_sequence"], r["hour"]): r for r in cells.iter_rows(named=True) if r["from_sequence"] in rows}
+    if measure == "speed":
+        values = [r["speed"] for r in found.values()]
+        low, high = np.quantile(values, [0.05, 0.95]) if values else (0, 1)
+        color = {"colorscale": BLUES[::-1], "zmin": low, "zmax": high, "colorbar": {"title": "km/h", "thickness": 12}}
+        z = [[found[s, h]["speed"] if (s, h) in found else None for h in hours] for s in rows]
+    else:
+        color = {
+            "colorscale": [[0, BLUE], [0.5, "#f0f0f0"], [1, ORANGE]], "zmin": -1, "zmax": 1,
+            "colorbar": {"title": "against<br>its usual", "thickness": 12, "tickvals": [-1, 0, 1], "ticktext": ["half", "usual", "double"]},
+        }  # fmt: skip
+        z = [[math.log2(found[s, h]["times_usual"]) if (s, h) in found else None for h in hours] for s in rows]
+    fig = go.Figure(go.Heatmap(x=hours, y=list(rows.values()), z=z, xgap=2, ygap=2, hoverinfo="skip", **color))
+    fig.add_scatter(
+        x=[h for _, h in found], y=[rows[s] for s, _ in found], mode="markers", showlegend=False,
+        marker={"symbol": "square", "size": 20, "opacity": 0},
+        customdata=[
+            (s, names[rows[s]], names[rows[s] + 1], h % 24, r["minutes"], r["speed"], r["times_usual"], r["n"])
+            for (s, h), r in found.items()
+        ],
+        hovertemplate="%{customdata[1]}<br>to %{customdata[2]}<br>from %{customdata[3]:02.0f}:00, median of %{customdata[7]} rides"
+        "<br>%{customdata[4]:.1f} min, %{customdata[5]:.0f} km/h<br>%{customdata[6]:.2f} times its usual travel time<extra></extra>",
+    )  # fmt: skip
+    _style(fig, "", "", height=110 + 22 * len(rows))
+    _hour_axis(fig, "local hour at the first of the two stops")
+    fig.update_xaxes(showgrid=False)
+    fig.update_yaxes(showgrid=False, tickvals=list(rows.values()), ticktext=names[:-1], range=[len(rows) - 0.5, -0.5])
+    return fig
+
+
 SHOWN_PARTS = {"06–09": (6, 9), "09–15": (9, 15), "15–19": (15, 19), "19–24": (19, 24)}
 
 
 @pa.check_types
-def stretch_histograms(times: DataFrame[StretchTime], log: bool) -> go.Figure:
-    """Distribution of the same travel times in four parts of the day, on a shared axis."""
-    minutes = times.with_columns(m=pl.col("travel_s") / 60).filter(pl.col("m") > 0)
+def stretch_histograms(times: DataFrame[StretchTime], measure: Measure, log: bool) -> go.Figure:
+    """Distribution of the same travel times or speeds in four parts of the day, on a shared axis."""
+    shown = times.with_columns(m=_measured(measure)).filter(pl.col("m") > 0)
     fig = make_subplots(rows=len(SHOWN_PARTS), cols=1, shared_xaxes=True, vertical_spacing=0.06)
-    values = minutes["m"].to_numpy()
+    values = shown["m"].to_numpy()
     if len(values):
         low, high = np.quantile(values, [0.0, 0.995])
         edges = np.geomspace(low, high, 31) if log else np.linspace(0, high, 31)
         for i, (name, (start, end)) in enumerate(SHOWN_PARTS.items(), 1):
-            part = minutes.filter(pl.col("local_hour").is_between(start, end, closed="left"))["m"].to_numpy()
+            part = shown.filter(pl.col("local_hour").is_between(start, end, closed="left"))["m"].to_numpy()
             n, _ = np.histogram(part, edges)
             middle = np.sqrt(edges[1:] * edges[:-1]) if log else (edges[1:] + edges[:-1]) / 2
             fig.add_bar(
                 x=middle, y=n / max(1, len(part)), width=np.diff(edges) * 0.9, marker_color=BLUE, row=i, col=1, showlegend=False,
                 customdata=[(a, b, c) for a, b, c in zip(edges[:-1], edges[1:], n)],
-                hovertemplate="%{customdata[0]:.1f}–%{customdata[1]:.1f} min<br>%{customdata[2]} rides (%{y:.0%})<extra></extra>",
+                hovertemplate="%{customdata[0]:.1f}–%{customdata[1]:.1f}<br>%{customdata[2]} rides (%{y:.0%})<extra></extra>",
             )  # fmt: skip
     _style(fig, "", "", height=620)
     for i, name in enumerate(SHOWN_PARTS, 1):
         fig.update_yaxes(title_text=f"{name}", row=i, col=1)
-    fig.update_xaxes(title_text="travel time, min", row=len(SHOWN_PARTS), col=1)
+    fig.update_xaxes(title_text=MEASURE_TITLE[measure], row=len(SHOWN_PARTS), col=1)
     if log:
         fig.update_xaxes(type="log")
     _share_axis(fig)

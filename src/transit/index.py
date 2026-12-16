@@ -22,7 +22,7 @@ def build_by_place(days: list[date]) -> int:
     timed = read_days(Passage, days).filter(pl.col("day_part").is_not_null())
     new = BY_PLACE_DIR.with_name("by_place.partial")
     shutil.rmtree(new, ignore_errors=True)
-    in_order = timed.sort("stop_code", pl.coalesce("t_arr", "t_dep"))
+    in_order = timed.sort("stop_code", "stop_time")
     in_order.lazy().sink_parquet(pl.PartitionBy(new, key=KEYS, include_key=False), mkdir=True)
     shutil.rmtree(BY_PLACE_DIR, ignore_errors=True)
     new.rename(BY_PLACE_DIR)

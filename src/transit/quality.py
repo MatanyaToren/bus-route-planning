@@ -22,19 +22,6 @@ from transit.schemas import (
 )
 
 
-def has_stop_time() -> pl.Expr:
-    """Whether a passage has a good arrival. The first stop has none, so there it is the departure."""
-    return pl.coalesce("arr_status", "dep_status") == "timed"
-
-
-def stop_result() -> pl.Expr:
-    """One word for a stop, out of the verdicts on its arrival and its departure."""
-    arr, dep = pl.col("arr_status"), pl.col("dep_status")
-    good = pl.sum_horizontal((arr == "timed").fill_null(False), (dep == "timed").fill_null(False))
-    asked = pl.sum_horizontal(arr.is_not_null(), dep.is_not_null())
-    return pl.when(good == asked).then(pl.lit("timed")).when(good > 0).then(pl.lit("one_side_timed")).otherwise(pl.coalesce(arr, dep))
-
-
 @pa.check_types
 def hidden_reports(positions: DataFrame[Position]) -> DataFrame[HiddenReport]:
     """Hides each report in turn and estimates it from its neighbours, exactly as passage times are estimated.
@@ -102,7 +89,7 @@ def ride_quality(
         stops.select("pattern_id", "stop_sequence", "stop_lat", "stop_lon"), on=["pattern_id", "stop_sequence"]
     )
     timed = placed.filter(covered).group_by("ride_id").agg(
-        stops_planned=pl.len().cast(pl.Int64), stops_timed=has_stop_time().sum().cast(pl.Int64)
+        stops_planned=pl.len().cast(pl.Int64), stops_timed=(pl.col("status") == "timed").sum().cast(pl.Int64)
     )
     return RideQuality.validate(
         rides.join(rows, on="ride_id")
@@ -149,7 +136,7 @@ def planned_coverage(planned: DataFrame[PlannedRide], rides: DataFrame[Ride]) ->
 
 @pa.check_types
 def stop_pair_times(passages: DataFrame[Passage], patterns: DataFrame[Pattern]) -> DataFrame[StopPairTime]:
-    """Departure from one stop to arrival at the next, where both of those are timed."""
+    """Arrival to arrival at the next stop (from the first stop: departure to arrival), where both are timed."""
 
     def following(column: str) -> pl.Expr:
         return pl.col(column).shift(-1).over("ride_id", order_by="stop_sequence")
@@ -159,49 +146,59 @@ def stop_pair_times(passages: DataFrame[Passage], patterns: DataFrame[Pattern]) 
         .with_columns(
             to_code=following("stop_code"),
             next_m=following("along_road_m"),
-            next_arr=following("t_arr"),
-            next_gap=following("arr_report_gap_s"),
-            next_status=following("arr_status"),
+            next_time=following("stop_time"),
+            next_gap=following("report_gap_s"),
+            next_status=following("status"),
         )
         .filter(
-            pl.col("dep_status") == "timed",
+            pl.col("status") == "timed",
             pl.col("next_status") == "timed",
-            pl.col("t_dep").is_not_null(),
-            pl.col("next_arr").is_not_null(),
         )
         .select(
             "ride_id",
             "pattern_id",
             pl.col("day").alias("service_day"),
-            local_hour(pl.col("t_dep")).alias("local_hour"),
+            local_hour(pl.col("stop_time")).alias("local_hour"),
             pl.col("stop_sequence").alias("from_sequence"),
             pl.col("stop_code").alias("from_code"),
             "to_code",
             (pl.col("next_m") - pl.col("along_road_m")).alias("road_length_m"),
-            (pl.col("next_arr") - pl.col("t_dep")).dt.total_seconds(fractional=True).alias("travel_s"),
-            pl.max_horizontal("dep_report_gap_s", "next_gap").alias("max_stop_report_gap_s"),
+            (pl.col("next_time") - pl.col("stop_time")).dt.total_seconds(fractional=True).alias("travel_s"),
+            pl.max_horizontal("report_gap_s", "next_gap").alias("max_stop_report_gap_s"),
         )
     )
 
 
 @pa.check_types
 def stretch_times(
-    passages: DataFrame[Passage], from_sequence: int, to_sequence: int
+    passages: DataFrame[Passage], patterns: DataFrame[Pattern], from_sequence: int, to_sequence: int
 ) -> DataFrame[StretchTime]:
-    """Travel time over a run of stops: from leaving the first to arriving at the last."""
-    start = passages.filter(pl.col("stop_sequence") == from_sequence, pl.col("dep_status") == "timed").select("ride_id", "day", "t_dep", "dep_report_gap_s")
-    end = passages.filter(pl.col("stop_sequence") == to_sequence, pl.col("arr_status") == "timed").select("ride_id", "t_arr", "arr_report_gap_s")
+    """Travel time and speed over a run of stops, arrival to arrival. A run from the first stop starts at its departure."""
+    timed = (
+        passages.filter(pl.col("status") == "timed")
+        .join(patterns, on=["pattern_id", "stop_sequence"])
+        .select("ride_id", "day", "stop_sequence", "stop_time", "report_gap_s", "along_road_m")
+    )
+    start = timed.filter(pl.col("stop_sequence") == from_sequence)
+    end = timed.filter(pl.col("stop_sequence") == to_sequence)
     return StretchTime.validate(
-        start.join(end, on="ride_id")
-        .drop_nulls(["t_dep", "t_arr"])
+        start.join(end, on="ride_id", suffix="_end")
+        .with_columns(
+            road_length_m=pl.col("along_road_m_end") - pl.col("along_road_m"),
+            travel_s=(pl.col("stop_time_end") - pl.col("stop_time")).dt.total_seconds(fractional=True),
+        )
+        .filter(pl.col("travel_s") > 0)
         .select(
             "ride_id",
             pl.col("day").alias("service_day"),
-            "t_dep",
-            local_hour(pl.col("t_dep")).alias("local_hour"),
-            (pl.col("t_arr") - pl.col("t_dep")).dt.total_seconds(fractional=True).alias("travel_s"),
-            pl.max_horizontal("dep_report_gap_s", "arr_report_gap_s").alias("max_stop_report_gap_s"),
+            pl.col("stop_time").alias("started_at"),
+            local_hour(pl.col("stop_time")).alias("local_hour"),
+            "road_length_m",
+            "travel_s",
+            (pl.col("road_length_m") / pl.col("travel_s") * 3.6).alias("speed_kmh"),
+            pl.max_horizontal("report_gap_s", "report_gap_s_end").alias("max_stop_report_gap_s"),
         )
+        .sort("started_at", "ride_id")
     )
 
 

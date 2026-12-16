@@ -15,7 +15,7 @@ from transit.viewer.common import load, page, pick_day, pick_line, pick_modes, s
 
 page(
     "One ride",
-    "Every raw report of one ride, what cleaning did to it, and when we estimate it passed each stop. "
+    "Every raw report of one ride, what cleaning did to it, and when we estimate it arrived at each stop (at the first stop: when it left). "
     "The grey line through a stop runs from the last report before it to the first report after it: the stop time is estimated between those two.",
     "a stop time far from the blue reports, a path that is not smooth, or a blue report away from the grey route on the map.",
 )
@@ -69,7 +69,7 @@ EXPLAIN = {
     "Reports used": "Different reports within 50 m of the official route.",
     "Typical report gap": "Median time from one report to the next.",
     "Longest report gap": "Longest time from one report to the next, on or off the route.",
-    "Stops timed": "Stops with a reliable arrival (for the first stop, departure). For buses, only stops inside the study area count.",
+    "Stops timed": "Stops with a reliable time. For buses, only stops inside the study area count.",
     "Off the route": "Reports over 50 m from the official route. Not used for stop times.",
 }
 figures = {
@@ -91,10 +91,12 @@ with right:
 
 st.subheader("Stops")
 table = passages.join(stops.select("stop_sequence", "stop_name", "along_road_m"), on="stop_sequence")
-clock = [local_wall_clock(pl.col(c)).dt.strftime("%H:%M:%S").alias(n) for c, n in (("t_arr", "arrival"), ("t_dep", "departure"))]
 shown = table.sort("stop_sequence").select(
-    "stop_sequence", "stop_code", "stop_name", "along_road_m", *clock, "arr_report_gap_s", pl.col("arr_status").replace(STATUS_LABEL), "dep_report_gap_s", pl.col("dep_status").replace(STATUS_LABEL)
-)
+    "stop_sequence", "stop_code", "stop_name", "along_road_m",
+    local_wall_clock(pl.col("stop_time")).dt.strftime("%H:%M:%S"),
+    pl.col("report_gap_s").alias("stop_report_gap_s"),
+    pl.col("status").replace(STATUS_LABEL),
+)  # fmt: skip
 st.dataframe(shown, hide_index=True, width="stretch", column_config=headings(shown))
 with st.expander("Raw rows and what cleaning decided"):
     raw = classified.with_columns(local_wall_clock(pl.col("t")), pl.col("action").replace(ACTION_LABEL)).drop("ride_id")

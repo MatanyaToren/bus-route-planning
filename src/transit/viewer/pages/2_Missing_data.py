@@ -28,5 +28,5 @@ actions = CleaningAction.validate(load(CleaningAction, day).filter(of_rides))
 show(report_gap_histogram(positions, actions, rides), "report_gaps")
 
 st.subheader("Stops we could time")
-st.caption("Share of all timetable stops on observed rides. Arrival and departure are judged separately. Bus stops outside the study area have no reports, so lines that leave the area lose stops here.")
+st.caption("Share of all timetable stops on observed rides. Bus stops outside the study area have no reports, so lines that leave the area lose stops here.")
 show(status_bars(Passage.validate(load(Passage, day).filter(of_rides)), rides), "status")

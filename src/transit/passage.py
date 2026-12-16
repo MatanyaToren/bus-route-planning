@@ -176,7 +176,7 @@ def _crossing(distance: Floats, t: Ints, detour: NDArray[np.bool_], stops: Float
 
 
 def _at_stops(distance: Floats, stops: Floats) -> Floats:
-    """Reports close to a stop are put exactly at it, so that GPS noise does not look like departing."""
+    """Reports close to a stop are put exactly at it, so that GPS noise there does not look like driving."""
     order = np.sort(stops)
     right = np.clip(np.searchsorted(order, distance), 1, max(len(order) - 1, 1))
     if len(order) < 2:
@@ -200,17 +200,15 @@ def passage_times(
 ) -> DataFrame[Passage]:
     """One row per ride and stop of its pattern. Rides without a pattern give no rows.
 
-    Arrival and departure are judged separately: a vehicle seen reaching a stop and then silent for long has a
-    good arrival and a doubtful departure. A stop the vehicle may have skipped on a detour is not timed.
+    A stop's time is the arrival, and at the first stop the departure, since vehicles wait there before setting off.
+    There is no departure from the other stops: reports a minute apart cannot tell waiting from driving.
+    A stop the vehicle may have skipped on a detour is not timed.
     """
     stop_rows = (
         rides.select("ride_id", "pattern_id", day="service_day")
         .join(patterns, on="pattern_id")
         .sort("ride_id", "stop_sequence")
-        .with_columns(
-            is_first=pl.col("stop_sequence") == pl.col("stop_sequence").min().over("ride_id"),
-            is_last=pl.col("stop_sequence") == pl.col("stop_sequence").max().over("ride_id"),
-        )
+        .with_columns(is_first=pl.col("stop_sequence") == pl.col("stop_sequence").min().over("ride_id"))
     )
     reports = positions.sort("ride_id", "t")
     report_t = reports["t"].dt.epoch("us").to_numpy()
@@ -220,24 +218,23 @@ def passage_times(
 
     n = stop_rows.height
     at = stop_rows["along_road_m"].to_numpy()
-    arr, dep, arr_gap, dep_gap, arr_away, dep_away = (np.full(n, np.nan) for _ in range(6))
+    is_first = stop_rows["is_first"].to_numpy()
+    time, gap, away = (np.full(n, np.nan) for _ in range(3))
     for ride, here in _slices(stop_rows["ride_id"].to_numpy()):
         rows = reports_of.get(ride)
         if rows is None:
             continue
         distance = _at_stops(report_d[rows], at[here])
-        arr[here], arr_gap[here], arr_away[here] = _crossing(distance, report_t[rows], report_detour[rows], at[here], "left")
-        dep[here], dep_gap[here], dep_away[here] = _crossing(distance, report_t[rows], report_detour[rows], at[here], "right")
+        arrival = _crossing(distance, report_t[rows], report_detour[rows], at[here], "left")
+        departure = _crossing(distance, report_t[rows], report_detour[rows], at[here], "right")
+        time[here], gap[here], away[here] = (np.where(is_first[here], d, a) for a, d in zip(arrival, departure))
 
-    arr[arr_away == 1], dep[dep_away == 1] = np.nan, np.nan
-
-    def verdict(time: Floats, gap: Floats, away: Floats, has_one: NDArray[np.bool_]) -> pl.Series:
-        why = np.select(
-            [away == 1, np.isnan(time), gap > LONG_GAP_S * US_PER_S],
-            ["detour", "no_report_on_one_side", "long_report_gap"],
-            default="timed",
-        )
-        return pl.select(pl.when(pl.Series(has_one)).then(pl.Series(why, dtype=pl.String))).to_series()
+    time[away == 1] = np.nan
+    status = np.select(
+        [away == 1, np.isnan(time), gap > LONG_GAP_S * US_PER_S],
+        ["detour", "no_report_on_one_side", "long_report_gap"],
+        default="timed",
+    )
 
     def moment(values: Floats) -> pl.Series:
         us = pl.Series(values).fill_nan(None).round().cast(pl.Int64)
@@ -247,15 +244,12 @@ def passage_times(
         return pl.Series(values / US_PER_S).fill_nan(None)
 
     timed = stop_rows.with_columns(
-            t_arr=moment(arr),
-            t_dep=moment(dep),
-            arr_report_gap_s=seconds(arr_gap),
-            dep_report_gap_s=seconds(dep_gap),
-            arr_status=verdict(arr, arr_gap, arr_away, ~stop_rows["is_first"].to_numpy()),
-            dep_status=verdict(dep, dep_gap, dep_away, ~stop_rows["is_last"].to_numpy()),
+            stop_time=moment(time),
+            report_gap_s=seconds(gap),
+            status=pl.Series(status, dtype=pl.String),
             cell_y=(pl.col("stop_lat") * KM_PER_DEGREE_LAT / CELL_KM).floor().cast(pl.Int32),
             cell_x=(pl.col("stop_lon") * KM_PER_DEGREE_LON / CELL_KM).floor().cast(pl.Int32),
-    ).with_columns(day_part=day_part(pl.coalesce("t_arr", "t_dep")))
+    ).with_columns(day_part=day_part(pl.col("stop_time")))
     return Passage.validate(
-        timed.select(Passage.empty().columns).sort("pattern_id", "stop_sequence", pl.coalesce("t_arr", "t_dep"))
+        timed.select(Passage.empty().columns).sort("pattern_id", "stop_sequence", "stop_time")
     )

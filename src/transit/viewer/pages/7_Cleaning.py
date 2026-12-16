@@ -34,7 +34,7 @@ show(cleaning_bars(actions, rides, action, dict(raw.rows())), "bars")
 st.subheader("Random examples")
 if st.button("Other examples"):
     st.session_state["cleaning_seed"] = st.session_state.get("cleaning_seed", 0) + 1
-touched = actions.filter(pl.col("action") == action).join(rides.select("ride_id", "operator_ref", "short_name"), on="ride_id")
+touched = actions.filter(pl.col("action") == action).join(rides.select("ride_id", "operator_ref", "short_name"), on="ride_id").sort("location_id")
 if touched.is_empty():
     st.info("This rule touched nothing here.")
 else:

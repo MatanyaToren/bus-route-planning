@@ -11,7 +11,7 @@ IMPOSSIBLE_KMH = {"bus": 120, "light_rail": 180, "train": 180}
 
 page(
     "Speeds",
-    "Speed between consecutive stops, from leaving one to reaching the next.",
+    "Speed between consecutive stops, from arriving at one to arriving at the next. The wait at the first of them is included, so these are lower than driving speeds.",
     "buses that do not slow down in the morning and afternoon peaks, or speeds no vehicle can reach.",
 )
 with st.sidebar:
@@ -30,7 +30,7 @@ limit = pl.col("mode").replace_strict(IMPOSSIBLE_KMH, return_dtype=pl.Float64)
 too_fast = speeds.filter(pl.col("speed_kmh") > limit)
 st.subheader("Impossible speeds")
 st.caption(f"{too_fast.height:,} of {speeds.height:,} stop-to-stop times ({too_fast.height / max(1, speeds.height):.2%}): buses over 120 km/h, rail over 180 km/h.")
-worst = too_fast.sort("speed_kmh", descending=True).head(200).join(rides.select("ride_id", "short_name"), on="ride_id", maintain_order="left")
+worst = too_fast.sort("speed_kmh", "ride_id", "from_sequence", descending=[True, False, False]).head(200).join(rides.select("ride_id", "short_name"), on="ride_id", maintain_order="left")
 worst = worst.with_columns(operator=pl.col("operator_ref").map_elements(operator_name, return_dtype=pl.String))
 ride_table(
     worst.select("ride_id", "mode", "operator", "short_name", "from_sequence", "from_code", "to_code", "road_length_m", "travel_s", "max_stop_report_gap_s", "speed_kmh"),

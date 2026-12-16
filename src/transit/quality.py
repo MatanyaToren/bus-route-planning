@@ -14,12 +14,12 @@ from transit.schemas import (
     PairSpeed,
     Passage,
     PassageCheck,
+    Pattern,
     PlannedCoverage,
     PlannedRide,
     Position,
     Ride,
     RideQuality,
-    RideStop,
     StopPairTime,
     StretchTime,
 )
@@ -37,14 +37,13 @@ def haversine_m(lat1: Floats, lon1: Floats, lat2: Floats, lon2: Floats) -> Float
 
 @pa.check_types
 def distance_offsets(
-    positions: DataFrame[Position], rides: DataFrame[Ride], stops: DataFrame[RideStop]
+    positions: DataFrame[Position], rides: DataFrame[Ride], patterns: DataFrame[Pattern]
 ) -> DataFrame[DistanceOffset]:
     """The vehicle's own distance minus the stop's, at the report closest to the stop by GPS."""
     stops_of_ride = (
-        rides.filter(pl.col("gtfs_ride_id").is_not_null())
-        .select("ride_id", "gtfs_ride_id")
-        .join(stops.filter(pl.col("shape_dist_m").is_not_null()), on="gtfs_ride_id")
-        .select("ride_id", "stop_sequence", "stop_code", "stop_lat", "stop_lon", "shape_dist_m")
+        rides.select("ride_id", "pattern_id")
+        .join(patterns.filter(pl.col("distance_m").is_not_null()), on="pattern_id")
+        .select("ride_id", "stop_sequence", "stop_code", "stop_lat", "stop_lon", "distance_m")
     )
     reports_of = positions.select("ride_id", "lat", "lon", "distance_m").partition_by("ride_id", as_dict=True)
     parts: list[pl.DataFrame] = []
@@ -61,7 +60,7 @@ def distance_offsets(
                 "stop_sequence",
                 "stop_code",
                 gps_to_stop_m=pl.Series(away[nearest, np.arange(at.height)]),
-                offset_m=pl.Series(distance[nearest]) - pl.col("shape_dist_m"),
+                offset_m=pl.Series(distance[nearest]) - pl.col("distance_m"),
             )
         )
     if not parts:
@@ -71,13 +70,12 @@ def distance_offsets(
 
 @pa.check_types
 def passage_check(
-    positions: DataFrame[Position], passages: DataFrame[Passage], rides: DataFrame[Ride], stops: DataFrame[RideStop]
+    positions: DataFrame[Position], passages: DataFrame[Passage], patterns: DataFrame[Pattern]
 ) -> DataFrame[PassageCheck]:
     """Where GPS puts the vehicle at the estimated passage time, as a distance from the stop."""
     timed = (
         passages.filter(pl.col("status").is_in(["ok", "long_gap"]))
-        .join(rides.select("ride_id", "gtfs_ride_id"), on="ride_id")
-        .join(stops.select("gtfs_ride_id", "stop_sequence", "stop_lat", "stop_lon"), on=["gtfs_ride_id", "stop_sequence"])
+        .join(patterns.select("pattern_id", "stop_sequence", "stop_lat", "stop_lon"), on=["pattern_id", "stop_sequence"])
         .with_columns(t=pl.coalesce("t_arr", "t_dep"), gap_s=pl.coalesce("arr_gap_s", "dep_gap_s"))
         .sort("t")
     )
@@ -132,7 +130,7 @@ def ride_quality(
         .join(offset, on="ride_id", how="left")
         .select(
             "ride_id",
-            service_day(pl.col("scheduled_start")).alias("service_day"),
+            "service_day",
             local_hour(pl.col("scheduled_start")).alias("start_hour"),
             "mode",
             "operator_ref",
@@ -156,32 +154,33 @@ def ride_quality(
 
 @pa.check_types
 def planned_coverage(planned: DataFrame[PlannedRide], rides: DataFrame[Ride]) -> DataFrame[PlannedCoverage]:
-    seen = rides["gtfs_ride_id"].drop_nulls().unique().implode()
+    """A planned ride counts as observed when a ride of its line had the same scheduled start."""
+    seen = rides.select("line_ref", start_time="scheduled_start", seen=pl.lit(True)).unique()
     return PlannedCoverage.validate(
-        planned.group_by(
+        planned.join(seen, on=["line_ref", "start_time"], how="left")
+        .group_by(
             service_day(pl.col("start_time")).alias("service_day"),
             local_hour(pl.col("start_time")).alias("start_hour"),
             "mode",
             "operator_ref",
         )
-        .agg(planned=pl.len().cast(pl.Int64), observed=pl.col("gtfs_ride_id").is_in(seen).sum().cast(pl.Int64))
+        .agg(planned=pl.len().cast(pl.Int64), observed=pl.col("seen").is_not_null().sum().cast(pl.Int64))
         .sort("service_day", "start_hour", "mode", "operator_ref")
     )
 
 
 @pa.check_types
-def stop_pair_times(passages: DataFrame[Passage], rides: DataFrame[Ride]) -> DataFrame[StopPairTime]:
+def stop_pair_times(passages: DataFrame[Passage], patterns: DataFrame[Pattern]) -> DataFrame[StopPairTime]:
     """Departure from one stop to arrival at the next, both timed well and inside the same run."""
 
     def following(column: str) -> pl.Expr:
         return pl.col(column).shift(-1).over("ride_id", order_by="stop_sequence")
 
-    at_m = pl.col("shape_dist_m").fill_null(0)  # only a first stop can be `ok` without a distance
     return StopPairTime.validate(
-        passages.with_columns(at_m=at_m)
+        passages.join(patterns.select("pattern_id", "stop_sequence", "distance_m"), on=["pattern_id", "stop_sequence"])
         .with_columns(
             to_code=following("stop_code"),
-            next_m=following("at_m"),
+            next_m=following("distance_m"),
             next_arr=following("t_arr"),
             next_gap=following("arr_gap_s"),
             next_run=following("run_id"),
@@ -194,16 +193,15 @@ def stop_pair_times(passages: DataFrame[Passage], rides: DataFrame[Ride]) -> Dat
             pl.col("t_dep").is_not_null(),
             pl.col("next_arr").is_not_null(),
         )
-        .join(rides.filter(pl.col("line_key").is_not_null()), on="ride_id")
         .select(
             "ride_id",
-            "line_key",
-            service_day(pl.col("scheduled_start")).alias("service_day"),
+            "pattern_id",
+            pl.col("day").alias("service_day"),
             local_hour(pl.col("t_dep")).alias("local_hour"),
             pl.col("stop_sequence").alias("from_sequence"),
             pl.col("stop_code").alias("from_code"),
             "to_code",
-            (pl.col("next_m") - pl.col("at_m")).alias("distance_m"),
+            (pl.col("next_m") - pl.col("distance_m")).alias("distance_m"),
             (pl.col("next_arr") - pl.col("t_dep")).dt.total_seconds(fractional=True).alias("travel_s"),
             pl.max_horizontal("dep_gap_s", "next_gap").alias("max_gap_s"),
         )
@@ -212,19 +210,18 @@ def stop_pair_times(passages: DataFrame[Passage], rides: DataFrame[Ride]) -> Dat
 
 @pa.check_types
 def stretch_times(
-    passages: DataFrame[Passage], rides: DataFrame[Ride], from_sequence: int, to_sequence: int
+    passages: DataFrame[Passage], from_sequence: int, to_sequence: int
 ) -> DataFrame[StretchTime]:
     """Travel time over a run of stops: from leaving the first to arriving at the last, in one run."""
     ok = passages.filter(pl.col("status") == "ok")
-    start = ok.filter(pl.col("stop_sequence") == from_sequence).select("ride_id", "run_id", "t_dep", "dep_gap_s")
+    start = ok.filter(pl.col("stop_sequence") == from_sequence).select("ride_id", "day", "run_id", "t_dep", "dep_gap_s")
     end = ok.filter(pl.col("stop_sequence") == to_sequence).select("ride_id", "run_id", "t_arr", "arr_gap_s")
     return StretchTime.validate(
         start.join(end, on=["ride_id", "run_id"])
-        .join(rides, on="ride_id")
         .drop_nulls(["t_dep", "t_arr"])
         .select(
             "ride_id",
-            service_day(pl.col("scheduled_start")).alias("service_day"),
+            pl.col("day").alias("service_day"),
             "t_dep",
             local_hour(pl.col("t_dep")).alias("local_hour"),
             (pl.col("t_arr") - pl.col("t_dep")).dt.total_seconds(fractional=True).alias("travel_s"),

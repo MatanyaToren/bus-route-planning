@@ -19,10 +19,11 @@ from transit.schemas import (
     PairSpeed,
     Passage,
     PassageCheck,
+    Pattern,
     PlannedCoverage,
+    PlannedRide,
     Position,
     Ride,
-    RideStop,
     StretchTime,
 )
 
@@ -119,7 +120,7 @@ def _brackets(classified: DataFrame[ClassifiedLocation], passages: DataFrame[Pas
 
 @pa.check_types
 def ride_diagram(
-    classified: DataFrame[ClassifiedLocation], passages: DataFrame[Passage], stops: DataFrame[RideStop]
+    classified: DataFrame[ClassifiedLocation], passages: DataFrame[Passage], stops: DataFrame[Pattern]
 ) -> go.Figure:
     """Distance against local time for one ride: every raw report, and every estimated passage."""
     fig = go.Figure()
@@ -131,16 +132,7 @@ def ride_diagram(
             x=run["local"], y=run["clean_distance_m"], mode="lines", line={"color": BLUE, "width": 2},
             opacity=0.35, showlegend=False, hoverinfo="skip",
         )  # fmt: skip
-    named = passages.join(stops.select("stop_sequence", "stop_name"), on="stop_sequence", how="left").with_columns(
-        at_m=pl.col("shape_dist_m").fill_null(0), sched=local_wall_clock(pl.col("sched_arrival"))
-    )
-    if named.height:
-        fig.add_scatter(
-            x=named["sched"], y=named["at_m"], mode="markers", name="timetable",
-            marker={"symbol": "line-ns-open", "size": 10, "color": NEUTRAL, "line": {"width": 2}},
-            customdata=named.select("stop_sequence", "stop_name", "stop_code").rows(),
-            hovertemplate="timetable %{x|%H:%M:%S}<br>stop %{customdata[0]} %{customdata[1]} (%{customdata[2]})<extra></extra>",
-        )  # fmt: skip
+    named = passages.join(stops.select("stop_sequence", "stop_name", at_m="distance_m"), on="stop_sequence")
     reports = kept.filter(pl.col("action") == "kept")
     fig.add_scatter(
         x=reports["local"], y=reports["raw_distance_m"], mode="markers", name="report",
@@ -161,8 +153,8 @@ def ride_diagram(
                 hovertemplate=f"{ACTION_LABEL[action]}<br>%{{x|%H:%M:%S}}, %{{customdata[1]}} m<br>id %{{customdata[0]}}<extra></extra>",
             )  # fmt: skip
 
-    bracket = _brackets(classified, passages).with_columns(
-        at_m=pl.col("shape_dist_m").fill_null(0),
+    bracket = _brackets(classified, passages).join(stops.select("stop_sequence", at_m="distance_m"), on="stop_sequence")
+    bracket = bracket.with_columns(
         a=local_wall_clock(pl.col("t_a")),
         b=local_wall_clock(pl.col("t_b")),
     )
@@ -201,7 +193,7 @@ def ride_diagram(
 
 @pa.check_types
 def ride_map(
-    classified: DataFrame[ClassifiedLocation], passages: DataFrame[Passage], stops: DataFrame[RideStop]
+    classified: DataFrame[ClassifiedLocation], passages: DataFrame[Passage], stops: DataFrame[Pattern]
 ) -> go.Figure:
     fig = go.Figure()
     reports = (
@@ -331,20 +323,19 @@ def status_bars(passages: DataFrame[Passage], rides: DataFrame[Ride]) -> go.Figu
 
 
 @pa.check_types
-def line_diagram(positions: DataFrame[Position], rides: DataFrame[Ride], stops: DataFrame[RideStop]) -> go.Figure:
-    """Every ride of a line on a day, over the timetable."""
+def line_diagram(
+    positions: DataFrame[Position], planned: DataFrame[PlannedRide], stops: DataFrame[Pattern]
+) -> go.Figure:
+    """Every ride of a line on a day, with the planned departures along the bottom and the stops as grey lines."""
     fig = go.Figure()
-    planned = (
-        rides.select("ride_id", "gtfs_ride_id")
-        .join(stops, on="gtfs_ride_id")
-        .sort("ride_id", "stop_sequence")
-        .with_columns(local=local_wall_clock(pl.col("sched_arrival")), at_m=pl.col("shape_dist_m").fill_null(0))
-    )
-    xs, ys = [], []
-    for _, ride in planned.group_by("ride_id", maintain_order=True):
-        xs += [*ride["local"], None]
-        ys += [*ride["at_m"], None]
-    fig.add_scatter(x=xs, y=ys, mode="lines", name="timetable", line={"color": AXIS, "width": 1}, hoverinfo="skip")
+    starts = planned.select(local=local_wall_clock(pl.col("start_time")))["local"]
+    fig.add_scatter(
+        x=starts, y=[0] * len(starts), mode="markers", name="planned departure",
+        marker={"symbol": "triangle-up", "size": 11, "color": ORANGE},
+        hovertemplate="planned %{x|%H:%M}<extra></extra>",
+    )  # fmt: skip
+    for at in stops["distance_m"].drop_nulls():
+        fig.add_hline(y=at, line={"color": GRID, "width": 1}, layer="below")
     seen = positions.sort("ride_id", "t").with_columns(local=local_wall_clock(pl.col("t")))
     first = True
     for (ride_id,), ride in seen.group_by("ride_id", maintain_order=True):
@@ -378,14 +369,13 @@ def offset_by_operator(offsets: DataFrame[DistanceOffset], rides: DataFrame[Ride
 
 
 @pa.check_types
-def offset_along_line(offsets: DataFrame[DistanceOffset], stops: DataFrame[RideStop], rides: DataFrame[Ride]) -> go.Figure:
-    at = (
-        offsets.join(rides.select("ride_id", "gtfs_ride_id"), on="ride_id")
-        .join(stops.select("gtfs_ride_id", "stop_sequence", "stop_name", "shape_dist_m"), on=["gtfs_ride_id", "stop_sequence"])
-    )  # fmt: skip
+def offset_along_line(offsets: DataFrame[DistanceOffset], stops: DataFrame[Pattern], rides: DataFrame[Ride]) -> go.Figure:
+    at = offsets.join(rides.select("ride_id", "pattern_id"), on="ride_id").join(
+        stops.select("pattern_id", "stop_sequence", "stop_name", "distance_m"), on=["pattern_id", "stop_sequence"]
+    )
     fig = go.Figure(
         go.Scatter(
-            x=at["shape_dist_m"], y=at["offset_m"], mode="markers", marker={"size": 8, "color": BLUE, "opacity": 0.4},
+            x=at["distance_m"], y=at["offset_m"], mode="markers", marker={"size": 8, "color": BLUE, "opacity": 0.4},
             customdata=at.select("ride_id", "stop_sequence", "stop_name").rows(),
             hovertemplate="stop %{customdata[1]} %{customdata[2]}<br>offset %{y:.0f} m<br>ride %{customdata[0]}<extra></extra>",
         )
@@ -396,7 +386,7 @@ def offset_along_line(offsets: DataFrame[DistanceOffset], stops: DataFrame[RideS
 
 
 @pa.check_types
-def worst_offset_map(offsets: DataFrame[DistanceOffset], stops: DataFrame[RideStop]) -> go.Figure:
+def worst_offset_map(offsets: DataFrame[DistanceOffset], stops: DataFrame[Pattern]) -> go.Figure:
     """The 300 stops whose median offset is furthest from zero, among stops passed at least 5 times."""
     place = stops.group_by("stop_code").agg(pl.col("stop_lat", "stop_lon", "stop_name").first())
     worst = (
@@ -448,19 +438,19 @@ def stretch_scatter(times: DataFrame[StretchTime], log: bool) -> go.Figure:
     return fig
 
 
-DAY_PARTS = {"06–09": (6, 9), "09–15": (9, 15), "15–19": (15, 19), "19–24": (19, 24)}
+SHOWN_PARTS = {"06–09": (6, 9), "09–15": (9, 15), "15–19": (15, 19), "19–24": (19, 24)}
 
 
 @pa.check_types
 def stretch_histograms(times: DataFrame[StretchTime], log: bool) -> go.Figure:
     """Distribution of the same travel times in four parts of the day, on a shared axis."""
     minutes = times.with_columns(m=pl.col("travel_s") / 60).filter(pl.col("m") > 0)
-    fig = make_subplots(rows=len(DAY_PARTS), cols=1, shared_xaxes=True, vertical_spacing=0.06)
+    fig = make_subplots(rows=len(SHOWN_PARTS), cols=1, shared_xaxes=True, vertical_spacing=0.06)
     values = minutes["m"].to_numpy()
     if len(values):
         low, high = np.quantile(values, [0.0, 0.995])
         edges = np.geomspace(low, high, 31) if log else np.linspace(0, high, 31)
-        for i, (name, (start, end)) in enumerate(DAY_PARTS.items(), 1):
+        for i, (name, (start, end)) in enumerate(SHOWN_PARTS.items(), 1):
             part = minutes.filter(pl.col("local_hour").is_between(start, end, closed="left"))["m"].to_numpy()
             n, _ = np.histogram(part, edges)
             middle = np.sqrt(edges[1:] * edges[:-1]) if log else (edges[1:] + edges[:-1]) / 2
@@ -470,9 +460,9 @@ def stretch_histograms(times: DataFrame[StretchTime], log: bool) -> go.Figure:
                 hovertemplate="%{customdata[0]:.1f}–%{customdata[1]:.1f} min<br>%{customdata[2]} rides (%{y:.0%})<extra></extra>",
             )  # fmt: skip
     _style(fig, "", "", height=620)
-    for i, name in enumerate(DAY_PARTS, 1):
+    for i, name in enumerate(SHOWN_PARTS, 1):
         fig.update_yaxes(title_text=f"{name}", row=i, col=1)
-    fig.update_xaxes(title_text="travel time, min", row=len(DAY_PARTS), col=1)
+    fig.update_xaxes(title_text="travel time, min", row=len(SHOWN_PARTS), col=1)
     if log:
         fig.update_xaxes(type="log")
     _share_axis(fig)

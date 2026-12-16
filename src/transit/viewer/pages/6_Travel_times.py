@@ -3,9 +3,9 @@ import streamlit as st
 
 from transit.plots import stretch_histograms, stretch_scatter
 from transit.quality import stretch_times
-from transit.schemas import Passage, Ride, RideQuality, RideStop
-from transit.store import available_days, read_days, read_rows
-from transit.viewer.common import load, open_ride, page, pick_line, pick_modes, show
+from transit.schemas import Passage, Pattern, Ride, RideQuality
+from transit.store import available_days, read_days, read_patterns, read_rows
+from transit.viewer.common import open_ride, page, pick_line, pick_modes, show
 
 page(
     "Travel times on a stretch",
@@ -24,9 +24,8 @@ with st.sidebar:
     if line is None:
         st.stop()
     rides = Ride.validate(rides.filter(pl.col("line_key") == line))
-    pattern = rides.drop_nulls("gtfs_ride_id").sort("scheduled_start").row(-1, named=True)
-    last_day = max(d for d in days if pattern["ride_id"] in load(Ride, d)["ride_id"])
-    stops = read_rows(RideStop, [last_day], pl.col("gtfs_ride_id") == pattern["gtfs_ride_id"]).sort("stop_sequence")
+    newest = rides.sort("scheduled_start")["pattern_id"][-1]
+    stops = Pattern.validate(read_patterns().filter(pl.col("pattern_id") == newest).sort("stop_sequence"))
     names: dict[int, str] = {s: f"{s}. {n} ({c})" for s, n, c in stops.select("stop_sequence", "stop_name", "stop_code").rows()}
     order: list[int] = list(names)
     third = len(order) // 3
@@ -40,7 +39,7 @@ ends = ((pl.col("stop_sequence") == start) & (pl.col("stop_code") == codes[start
     (pl.col("stop_sequence") == end) & (pl.col("stop_code") == codes[end])
 )
 passages = read_rows(Passage, days, pl.col("ride_id").is_in(rides["ride_id"].implode()) & ends)
-times = stretch_times(passages, rides, start, end)
+times = stretch_times(passages, start, end)
 st.caption(f"{times.height} of {rides.height} rides could be timed on this stretch.")
 event = st.plotly_chart(stretch_scatter(times, log), width="stretch", on_select="rerun", selection_mode="points", key=f"t_{line}_{start}_{end}")
 points = event["selection"]["points"]

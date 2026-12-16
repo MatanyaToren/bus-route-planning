@@ -1,22 +1,22 @@
 from datetime import date
+from zoneinfo import ZoneInfo
 
 import polars as pl
 import streamlit as st
 
-from transit.config import operator_name
+from transit.config import LOCAL_TZ, operator_name
 from transit.days import local_wall_clock
 from transit.passage import classify_locations
 from transit.plots import ride_diagram, ride_map
-from transit.schemas import Location, Passage, PassageCheck, Ride, RideQuality, RideStop
-from transit.store import available_days, read_rows
+from transit.schemas import Location, Passage, PassageCheck, Pattern, Ride, RideQuality
+from transit.store import available_days, read_patterns, read_rows
 from transit.viewer.common import load, page, pick_day, pick_line, pick_modes, show
 
 page(
     "One ride",
     "Every raw report of one ride, what cleaning did to it, and when we estimate it passed each stop. "
     "The grey line through a passage spans the two reports it was interpolated between.",
-    "a passage far from the blue reports, a path that is not smooth, passages that jump away from the "
-    "timetable and back, or a kept report that is clearly off the route on the map.",
+    "a passage far from the blue reports, a path that is not smooth, or a kept report that is clearly off the route on the map.",
 )
 
 # A ride can be opened from another page, or by a link such as /Ride?day=2026-12-10&ride=156434065
@@ -41,8 +41,6 @@ with st.sidebar:
     line = pick_line(among, key="ride_line")
     current = st.session_state.get("ride_id")
     of_line = among.filter(pl.col("line_key") == line) if line else among.head(0)
-    if current not in of_line["ride_id"] and st.session_state.get("ride_seen_line") == line:
-        pass  # a ride without a timetable was opened directly
     options = of_line.sort("scheduled_start").with_columns(at=local_wall_clock(pl.col("scheduled_start")).dt.strftime("%H:%M"))
     names = dict(options.select("ride_id", "at").rows())
     if current is not None and current not in names and rides.filter(pl.col("ride_id") == current, pl.col("line_key").is_null()).height:
@@ -59,11 +57,11 @@ this = pl.col("ride_id") == ride_id
 ride = rides.filter(this).row(0, named=True)
 classified = classify_locations(read_rows(Location, [day], this))
 passages = read_rows(Passage, [day], this)
-stops = read_rows(RideStop, [day], pl.col("gtfs_ride_id") == (ride["gtfs_ride_id"] or -1))
+stops = Pattern.validate(read_patterns().filter(pl.col("pattern_id") == (ride["pattern_id"] or -1)))
 quality = load(RideQuality, day).filter(this).row(0, named=True)
 
 st.subheader(f"{ride['short_name'] or 'No timetable match'} · {operator_name(ride['operator_ref'])}")
-st.caption(f"{ride['long_name'] or ''} · ride {ride_id} · vehicle {ride['vehicle_ref']}")
+st.caption(f"{ride['long_name'] or ''} · ride {ride_id} · vehicle {ride['vehicle_ref']} · planned start {ride['scheduled_start'].astimezone(ZoneInfo(LOCAL_TZ)):%H:%M}")
 figures = {
     "Raw rows": f"{quality['raw_rows']}",
     "Distinct reports": f"{quality['reports']}",
@@ -83,11 +81,11 @@ with right:
 
 st.subheader("Stops")
 miss = read_rows(PassageCheck, [day], this).select("stop_sequence", "miss_m")
-table = passages.join(stops.select("stop_sequence", "stop_name"), on="stop_sequence").join(miss, on="stop_sequence", how="left")
-clock = [local_wall_clock(pl.col(c)).dt.strftime("%H:%M:%S").alias(n) for c, n in (("sched_arrival", "timetable"), ("t_arr", "arrival"), ("t_dep", "departure"))]
+table = passages.join(stops.select("stop_sequence", "stop_name", "distance_m"), on="stop_sequence").join(miss, on="stop_sequence", how="left")
+clock = [local_wall_clock(pl.col(c)).dt.strftime("%H:%M:%S").alias(n) for c, n in (("t_arr", "arrival"), ("t_dep", "departure"))]
 st.dataframe(
     table.sort("stop_sequence").select(
-        "stop_sequence", "stop_code", "stop_name", pl.col("shape_dist_m").round(), *clock, pl.col("arr_gap_s", "dep_gap_s").round(), pl.col("miss_m").round(), "status"
+        "stop_sequence", "stop_code", "stop_name", pl.col("distance_m").round(), *clock, pl.col("arr_gap_s", "dep_gap_s").round(), pl.col("miss_m").round(), "status"
     ),
     hide_index=True,
     width="stretch",

@@ -1,7 +1,7 @@
 """Schema of every table in the pipeline.
 
-Raw tables check structure only (columns, types, keys), so that one bad GPS value does not
-abort a download. Derived tables also check values. `strict` forbids undeclared columns.
+Tables read straight from the raw files check structure only (columns, types, keys), so that one
+bad GPS value does not stop the pipeline. Computed tables also check values. `strict` forbids undeclared columns.
 """
 
 from typing import Annotated
@@ -11,7 +11,7 @@ import polars as pl
 from pandera.api.polars.model_config import BaseConfig
 from pandera.api.polars.types import PolarsData
 
-from transit.config import MAX_GPS_TO_STOP_M, MODES
+from transit.config import DAY_PARTS, MAX_GPS_TO_STOP_M, MODES
 
 UTC = Annotated[pl.Datetime, "us", "UTC"]
 
@@ -29,11 +29,11 @@ def _check(data: PolarsData, condition: pl.Expr) -> pl.LazyFrame:
     return data.lazyframe.select(condition.alias("ok"))
 
 
-# --- raw tables -------------------------------------------------------------------------
+# --- read from the raw files: structure is checked, odd values are left for cleaning ------
 
 
 class Location(Table):
-    """One stored vehicle position. The archive repeats a report until a new one arrives."""
+    """One vehicle report of a ride in the study. Open Bus repeats a report until a new one arrives."""
 
     id: int
     ride_id: int
@@ -43,8 +43,6 @@ class Location(Table):
     lon: float = pa.Field(nullable=True)
     distance_m: float = pa.Field(nullable=True, description="distance from journey start")
     velocity: float = pa.Field(nullable=True)
-    operator_ref: int
-    line_ref: int
 
     class Config(Table.Config):
         unique = ["id"]
@@ -71,15 +69,16 @@ class SnapshotReport(Table):
 
 
 class Ride(Table):
-    """One observed ride."""
+    """One observed ride: an operator, line, journey number, vehicle and scheduled start."""
 
-    ride_id: int
-    gtfs_ride_id: int = pa.Field(nullable=True)
-    journey_ref: str
-    vehicle_ref: str = pa.Field(nullable=True)
-    scheduled_start: UTC
+    ride_id: int = pa.Field(description="hash of the five columns that define the ride")
+    service_day: pl.Date
+    pattern_id: int = pa.Field(nullable=True)
     operator_ref: int
     line_ref: int
+    journey_ref: str
+    vehicle_ref: str
+    scheduled_start: UTC
     mode: str = pa.Field(isin=MODES)
     line_key: str = pa.Field(nullable=True, description="operator|mkt|direction|alternative, stable between days")
     short_name: str = pa.Field(nullable=True)
@@ -89,20 +88,32 @@ class Ride(Table):
         unique = ["ride_id"]
 
 
-class RideStop(Table):
-    """One timetable stop of one planned ride."""
+class Pattern(Table):
+    """One stop of one distinct stop sequence."""
 
-    gtfs_ride_id: int
+    pattern_id: int = pa.Field(description="hash of the ordered stop codes and their distances")
     stop_sequence: int
     stop_code: int
     stop_name: str = pa.Field(nullable=True)
     stop_lat: float
     stop_lon: float
-    sched_arrival: UTC
-    shape_dist_m: float = pa.Field(nullable=True)
+    distance_m: float = pa.Field(nullable=True, ge=0)
 
     class Config(Table.Config):
-        unique = ["gtfs_ride_id", "stop_sequence"]
+        unique = ["pattern_id", "stop_sequence"]
+
+
+class Line(Table):
+    """A line as the timetable had it on one day, with its stop pattern."""
+
+    line_ref: int
+    pattern_id: int
+    line_key: str
+    short_name: str = pa.Field(nullable=True)
+    long_name: str = pa.Field(nullable=True)
+
+    class Config(Table.Config):
+        unique = ["line_ref"]
 
 
 class PlannedRide(Table):
@@ -118,7 +129,7 @@ class PlannedRide(Table):
         unique = ["gtfs_ride_id"]
 
 
-# --- derived tables ---------------------------------------------------------------------
+# --- computed: values are checked too ------------------------------------------------------
 
 
 class Position(Table):
@@ -176,11 +187,14 @@ class CleaningAction(Table):
 class Passage(Table):
     """Estimated passage of one ride at one timetable stop, with the gap it was interpolated over."""
 
-    ride_id: int
+    pattern_id: int
     stop_sequence: int
     stop_code: int
-    shape_dist_m: float = pa.Field(nullable=True)
-    sched_arrival: UTC
+    ride_id: int
+    day: pl.Date
+    day_part: str = pa.Field(isin=DAY_PARTS, nullable=True, description="null when no time was found")
+    cell_y: pl.Int32
+    cell_x: pl.Int32
     run_id: pl.Int32 = pa.Field(nullable=True)
     t_arr: UTC = pa.Field(nullable=True)
     t_dep: UTC = pa.Field(nullable=True)
@@ -284,7 +298,7 @@ class StopPairTime(Table):
     """Travel time from departing one stop to arriving at the next, within one run."""
 
     ride_id: int
-    line_key: str
+    pattern_id: int
     service_day: pl.Date
     local_hour: pl.Int8 = pa.Field(ge=0, le=23)
     from_sequence: int

@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 import polars as pl
 
-from transit.config import DAY, LOCAL_TZ, SERVICE_DAY_START_HOUR
+from transit.config import DAY, DAY_PARTS, LOCAL_TZ, SERVICE_DAY_START_HOUR
 
 
 def service_day_bounds(day: date) -> tuple[datetime, datetime]:
@@ -29,6 +29,15 @@ def service_day(ts: pl.Expr) -> pl.Expr:
 
 def local_hour(ts: pl.Expr) -> pl.Expr:
     return local_wall_clock(ts).dt.hour()
+
+
+def day_part(ts: pl.Expr) -> pl.Expr:
+    hour = local_hour(ts)
+    label = pl.when(hour.is_null()).then(None)
+    for name in DAY_PARTS:
+        start, end = (int(h) for h in name.split("-"))
+        label = label.when(hour.is_between(start, end, closed="left")).then(pl.lit(name))
+    return label.otherwise(None)
 
 
 def study_days(start: date, end: date) -> list[date]:

@@ -1,4 +1,7 @@
-"""Client for the Open Bus Stride API: paced, cached on disk, and safe against cut-off answers."""
+"""Client for the Open Bus Stride API: paced, safe against cut-off answers, and asks each thing only once.
+
+Answers are saved as received and reused for good, so never ask about a day that is still changing.
+"""
 
 import gzip
 import hashlib

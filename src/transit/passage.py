@@ -12,8 +12,16 @@ import polars as pl
 from numpy.typing import NDArray
 from pandera.typing.polars import DataFrame
 
-from transit.config import LONG_GAP_S, MAX_BACKWARD_NOISE_M, MAX_CLOCK_AHEAD_S
-from transit.schemas import ClassifiedLocation, CleaningAction, Location, Passage, Position, Ride, RideStop
+from transit.config import (
+    CELL_KM,
+    KM_PER_DEGREE_LAT,
+    KM_PER_DEGREE_LON,
+    LONG_GAP_S,
+    MAX_BACKWARD_NOISE_M,
+    MAX_CLOCK_AHEAD_S,
+)
+from transit.days import day_part
+from transit.schemas import ClassifiedLocation, CleaningAction, Location, Passage, Pattern, Position, Ride
 
 type Floats = NDArray[np.float64]
 type Ints = NDArray[np.int64]
@@ -140,20 +148,16 @@ def _slices(keys: Ints) -> Iterator[tuple[int, slice]]:
 
 @pa.check_types
 def passage_times(
-    positions: DataFrame[Position], rides: DataFrame[Ride], stops: DataFrame[RideStop]
+    positions: DataFrame[Position], rides: DataFrame[Ride], patterns: DataFrame[Pattern]
 ) -> DataFrame[Passage]:
-    """One row per ride and timetable stop. Rides without a timetable give no rows."""
+    """One row per ride and stop of its pattern. Rides without a pattern give no rows."""
     stop_rows = (
-        rides.filter(pl.col("gtfs_ride_id").is_not_null())
-        .select("ride_id", "gtfs_ride_id")
-        .join(stops, on="gtfs_ride_id")
+        rides.select("ride_id", "pattern_id", day="service_day")
+        .join(patterns, on="pattern_id")
         .sort("ride_id", "stop_sequence")
         .with_columns(
             is_first=pl.col("stop_sequence") == pl.col("stop_sequence").min().over("ride_id"),
             is_last=pl.col("stop_sequence") == pl.col("stop_sequence").max().over("ride_id"),
-        )
-        .with_columns(
-            at_m=pl.when("is_first").then(pl.col("shape_dist_m").fill_null(0)).otherwise(pl.col("shape_dist_m"))
         )
     )
     reports = positions.sort("ride_id", "run_id", "t")
@@ -163,7 +167,7 @@ def passage_times(
     reports_of = dict(_slices(reports["ride_id"].to_numpy()))
 
     n = stop_rows.height
-    at = stop_rows["at_m"].fill_null(float("nan")).to_numpy()
+    at = stop_rows["distance_m"].fill_null(float("nan")).to_numpy()
     needs_arrival = ~stop_rows["is_first"].to_numpy()
     needs_departure = ~stop_rows["is_last"].to_numpy()
     arr, dep, arr_gap, dep_gap = (np.full(n, np.nan) for _ in range(4))
@@ -201,13 +205,16 @@ def passage_times(
     def seconds(values: Floats) -> pl.Series:
         return pl.Series(values / US_PER_S).fill_nan(None)
 
-    return Passage.validate(
-        stop_rows.select("ride_id", "stop_sequence", "stop_code", "shape_dist_m", "sched_arrival").with_columns(
+    timed = stop_rows.with_columns(
             run_id=pl.Series(np.where(rank > 0, run_of, -1)).replace(-1, None).cast(pl.Int32),
             t_arr=moment(arr),
             t_dep=moment(dep),
             arr_gap_s=seconds(arr_gap),
             dep_gap_s=seconds(dep_gap),
             status=pl.Series(status, dtype=pl.String),
-        )
+            cell_y=(pl.col("stop_lat") * KM_PER_DEGREE_LAT / CELL_KM).floor().cast(pl.Int32),
+            cell_x=(pl.col("stop_lon") * KM_PER_DEGREE_LON / CELL_KM).floor().cast(pl.Int32),
+    ).with_columns(day_part=day_part(pl.coalesce("t_arr", "t_dep")))
+    return Passage.validate(
+        timed.select(Passage.empty().columns).sort("pattern_id", "stop_sequence", pl.coalesce("t_arr", "t_dep"))
     )

@@ -2,7 +2,8 @@ import polars as pl
 import streamlit as st
 
 from transit.plots import offset_along_line, offset_by_operator, worst_offset_map
-from transit.schemas import DistanceOffset, Ride, RideStop
+from transit.schemas import DistanceOffset, Ride
+from transit.store import read_patterns
 from transit.viewer.common import load, page, pick_day, pick_line, pick_modes, show
 
 page(
@@ -17,7 +18,7 @@ with st.sidebar:
     rides = Ride.validate(load(Ride, day).filter(pl.col("mode").is_in(modes)))
     line = pick_line(rides, key="distance_line")
 offsets = DistanceOffset.validate(load(DistanceOffset, day).filter(pl.col("ride_id").is_in(rides["ride_id"].implode())))
-stops = load(RideStop, day)
+stops = read_patterns()
 
 st.subheader("By operator")
 st.caption("A route that passes the same place twice can give a large offset by mistake: the closest report may be from the other pass.")

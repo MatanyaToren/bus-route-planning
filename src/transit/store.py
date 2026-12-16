@@ -1,4 +1,4 @@
-"""Typed reading and writing of the Parquet tables. Both directions validate the schema."""
+"""Typed reading and writing of the derived Parquet tables. Both directions validate the schema."""
 
 from collections.abc import Iterable
 from datetime import date
@@ -9,37 +9,33 @@ import polars as pl
 from pandera.typing.polars import DataFrame
 
 from transit import schemas as s
-from transit.config import DERIVED_DIR, RAW_DIR
+from transit.config import DERIVED_DIR
 
-_PLACES: dict[type[pa.DataFrameModel], tuple[Path, str]] = {
-    s.Location: (RAW_DIR, "locations"),
-    s.Ride: (RAW_DIR, "rides"),
-    s.RideStop: (RAW_DIR, "ride_stops"),
-    s.PlannedRide: (RAW_DIR, "planned_rides"),
-    s.Position: (DERIVED_DIR, "positions"),
-    s.CleaningAction: (DERIVED_DIR, "cleaning"),
-    s.Passage: (DERIVED_DIR, "passages"),
-    s.DistanceOffset: (DERIVED_DIR, "offsets"),
-    s.PassageCheck: (DERIVED_DIR, "passage_check"),
-    s.RideQuality: (DERIVED_DIR, "ride_quality"),
-    s.PlannedCoverage: (DERIVED_DIR, "planned_coverage"),
-    s.StopPairTime: (DERIVED_DIR, "pair_times"),
+PATTERNS_PATH = DERIVED_DIR / "patterns.parquet"
+BY_PLACE_DIR = DERIVED_DIR / "passages" / "by_place"
+
+# One file per day in each folder.
+_FOLDERS: dict[type[pa.DataFrameModel], str] = {
+    s.Location: "locations",
+    s.Ride: "rides",
+    s.PlannedRide: "planned_rides",
+    s.Position: "positions",
+    s.CleaningAction: "cleaning",
+    s.Passage: "passages/by_line",
+    s.DistanceOffset: "offsets",
+    s.PassageCheck: "passage_check",
+    s.RideQuality: "ride_quality",
+    s.PlannedCoverage: "planned_coverage",
+    s.StopPairTime: "pair_times",
 }
-RAW_TABLES = [s.Location, s.Ride, s.RideStop, s.PlannedRide]
 
 
 def day_path(schema: type[pa.DataFrameModel], day: date) -> Path:
-    folder, name = _PLACES[schema]
-    return folder / day.isoformat() / f"{name}.parquet"
-
-
-def has_raw(day: date) -> bool:
-    return all(day_path(t, day).exists() for t in RAW_TABLES)
+    return DERIVED_DIR / _FOLDERS[schema] / f"{day.isoformat()}.parquet"
 
 
 def available_days(schema: type[pa.DataFrameModel]) -> list[date]:
-    folder, name = _PLACES[schema]
-    return sorted(date.fromisoformat(p.parent.name) for p in folder.glob(f"*/{name}.parquet"))
+    return sorted(date.fromisoformat(p.stem) for p in (DERIVED_DIR / _FOLDERS[schema]).glob("*.parquet"))
 
 
 def read_table[S: pa.DataFrameModel](schema: type[S], path: Path) -> DataFrame[S]:
@@ -70,3 +66,13 @@ def read_rows[S: pa.DataFrameModel](schema: type[S], days: Iterable[date], condi
 
 def write_day[S: pa.DataFrameModel](schema: type[S], day: date, df: DataFrame[S]) -> None:
     write_table(schema, day_path(schema, day), df)
+
+
+def read_patterns() -> DataFrame[s.Pattern]:
+    return read_table(s.Pattern, PATTERNS_PATH) if PATTERNS_PATH.exists() else s.Pattern.empty()
+
+
+@pa.check_types
+def add_patterns(new: DataFrame[s.Pattern]) -> None:
+    both = pl.concat([read_patterns(), new]).unique(["pattern_id", "stop_sequence"], keep="first")
+    write_table(s.Pattern, PATTERNS_PATH, s.Pattern.validate(both.sort("pattern_id", "stop_sequence")))

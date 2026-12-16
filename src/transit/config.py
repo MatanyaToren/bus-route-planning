@@ -37,6 +37,12 @@ SLOW_FACTOR = 1.5
 
 DAY = timedelta(days=1)
 
+DAY_PARTS = ["04-06", "06-09", "09-15", "15-19", "19-24", "00-04"]
+"""Rough local time of day. Used to find data quickly, never to decide which times are compared."""
+CELL_KM = 2.0
+KM_PER_DEGREE_LAT = 111.2
+KM_PER_DEGREE_LON = 94.3  # at the latitude of Tel Aviv
+
 OPERATOR_NAMES = {
     2: "Israel Railways",
     3: "Egged",

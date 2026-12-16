@@ -79,6 +79,19 @@ def _starts(trips: pl.DataFrame, services: pl.DataFrame, first_stops: pl.DataFra
     )
 
 
+def _mended(path: Path) -> Path:
+    """Puts rows back on one line. On 29 November 2026 two stop names held line breaks."""
+    header, *lines = path.read_text("utf-8-sig").split("\n")
+    rows: list[str] = []
+    for line in lines:
+        if rows and rows[-1].count(",") < header.count(","):
+            rows[-1] = f"{rows[-1].rstrip()} {line}"
+        else:
+            rows.append(line)
+    path.write_text("\n".join([header, *rows]))
+    return path
+
+
 @pa.check_types
 def read_timetable(
     day: date, line_refs: list[int]
@@ -88,7 +101,8 @@ def read_timetable(
 
         def table(name: str) -> pl.LazyFrame:
             # Names hold bare quote marks and never commas, so quoting is switched off.
-            return pl.scan_csv(archive.extract(name, folder), quote_char=None, schema_overrides=NUMBERS, infer_schema=False)
+            path = Path(archive.extract(name, folder))
+            return pl.scan_csv(_mended(path) if name == "stops.txt" else path, quote_char=None, schema_overrides=NUMBERS, infer_schema=False)
 
         routes = table("routes.txt").filter(pl.col("route_id").is_in(line_refs)).collect()
         trips = table("trips.txt").filter(pl.col("route_id").is_in(line_refs)).collect()

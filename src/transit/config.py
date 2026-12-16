@@ -19,7 +19,7 @@ SNAPSHOT_HOST = "open-bus-siri-requester.hasadna.org.il"
 SNAPSHOT_PAUSE_S = 0.1  # small static files, fetched one at a time
 
 HISTORY_HOST = "open-bus-stride-api.hasadna.org.il"
-HISTORY_PAUSE_S = 2.0  # each request is a database query on a volunteer-run service
+HISTORY_AT_ONCE, HISTORY_PAUSE_S = 2, 0.5  # each request is a database query on a volunteer-run service
 
 LOCAL_TZ = "Asia/Jerusalem"
 SERVICE_DAY_START_HOUR = 4

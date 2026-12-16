@@ -42,7 +42,7 @@ def process_day(client: StrideClient, day: date) -> None:
     write_day(s.Passage, day, passages)
     write_day(s.DistanceOffset, day, offsets)
     write_day(s.PassageCheck, day, passage_check(positions, passages, patterns))
-    write_day(s.RideQuality, day, ride_quality(classified, rides, passages, offsets))
+    write_day(s.RideQuality, day, ride_quality(classified, rides, passages, offsets, patterns))
     write_day(s.PlannedCoverage, day, planned_coverage(planned, rides))
     write_day(s.StopPairTime, day, stop_pair_times(passages, patterns))
     timed = (passages["status"] == "ok").mean()

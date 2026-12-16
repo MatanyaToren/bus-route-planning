@@ -6,7 +6,7 @@ import polars as pl
 from numpy.typing import NDArray
 from pandera.typing.polars import DataFrame
 
-from transit.config import MAX_GPS_TO_STOP_M
+from transit.config import AREA, MAX_GPS_TO_STOP_M
 from transit.days import local_hour, service_day
 from transit.schemas import (
     ClassifiedLocation,
@@ -102,7 +102,9 @@ def ride_quality(
     rides: DataFrame[Ride],
     passages: DataFrame[Passage],
     offsets: DataFrame[DistanceOffset],
+    stops: DataFrame[Pattern],
 ) -> DataFrame[RideQuality]:
+    """Buses are read only inside the study area, so only stops there count as planned."""
     action = pl.col("action")
     rows = classified.group_by("ride_id").agg(
         raw_rows=pl.len().cast(pl.Int64),
@@ -119,7 +121,14 @@ def ride_quality(
         .group_by("ride_id")
         .agg(median_gap_s=pl.col("gap").median(), max_gap_s=pl.col("gap").max())
     )
-    timed = passages.group_by("ride_id").agg(
+    covered = pl.col("mode") != "bus"
+    covered |= pl.col("stop_lat").is_between(AREA["lat_min"], AREA["lat_max"]) & pl.col("stop_lon").is_between(
+        AREA["lon_min"], AREA["lon_max"]
+    )
+    placed = passages.join(rides.select("ride_id", "mode"), on="ride_id").join(
+        stops.select("pattern_id", "stop_sequence", "stop_lat", "stop_lon"), on=["pattern_id", "stop_sequence"]
+    )
+    timed = placed.filter(covered).group_by("ride_id").agg(
         stops_planned=pl.len().cast(pl.Int64), stops_ok=(pl.col("status") == "ok").sum().cast(pl.Int64)
     )
     offset = offsets.group_by("ride_id").agg(median_abs_offset_m=pl.col("offset_m").abs().median())
@@ -136,7 +145,7 @@ def ride_quality(
             "operator_ref",
             "line_key",
             "short_name",
-            pl.col("stops_planned").is_not_null().alias("has_timetable"),
+            pl.col("pattern_id").is_not_null().alias("has_timetable"),
             "raw_rows",
             "duplicate_rows",
             "dropped_rows",

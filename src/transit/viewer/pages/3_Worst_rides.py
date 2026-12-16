@@ -31,5 +31,13 @@ rows = (
     .head(200)
     .with_columns(operator=pl.col("operator_ref").map_elements(operator_name, return_dtype=pl.String))
 )
-first = ["ride_id", "mode", "operator", "short_name", "start_hour"]
+SHOWN = {
+    "Longest gap between reports": ["max_gap_s"],
+    "Most jumps back": ["backward_jumps"],
+    "Largest distance offset": ["median_abs_offset_m"],
+    "Fewest stops timed": ["stops_ok", "stops_planned"],
+    "Most rows removed or held": ["dropped_rows", "clamped_rows", "raw_rows"],
+    "No timetable match": ["has_timetable"],
+}
+first = ["ride_id", "operator", "short_name", "start_hour", *SHOWN[measure]]
 ride_table(rows.select(*first, pl.exclude(*first, "operator_ref", "line_key", "service_day")), day, key=f"worst_{measure}")

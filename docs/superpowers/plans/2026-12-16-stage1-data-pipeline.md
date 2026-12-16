@@ -81,7 +81,7 @@ src/transit/passage.py      cleaning of positions, stop passage times
 src/transit/quality.py      tables that feed the viewer
 src/transit/pipeline.py     command: raw tables to derived tables
 src/transit/plots.py        functions from typed tables to plotly figures
-src/transit/viewer/app.py   streamlit entry point; one file per page in viewer/pages/
+src/transit/viewer/Overview.py   streamlit entry point; one file per page in viewer/pages/
 data/reference/calendar.csv
 tests/test_stride.py, tests/test_days.py, tests/test_passage.py
 ```
@@ -235,7 +235,7 @@ Checked against the API on 2026-12-16: 142 rides in one batch returned all 142 w
 
 ### Task 3: Passage times, and the ride page
 
-**Files:** Create `src/transit/passage.py`, `src/transit/pipeline.py`, `src/transit/plots.py`, `src/transit/viewer/app.py`, `src/transit/viewer/pages/1_Ride.py`, `tests/test_passage.py`
+**Files:** Create `src/transit/passage.py`, `src/transit/pipeline.py`, `src/transit/plots.py`, `src/transit/viewer/Overview.py`, `src/transit/viewer/pages/1_Ride.py`, `tests/test_passage.py`
 
 **Interfaces — Produces:**
 - `clean_positions(locations: DataFrame[Location]) -> DataFrame[Position]`
@@ -243,7 +243,7 @@ Checked against the API on 2026-12-16: 142 rides in one batch returned all 142 w
 - `passage_times(positions: DataFrame[Position], rides: DataFrame[Ride], stops: DataFrame[RideStop]) -> DataFrame[Passage]`
 - `ride_diagram(positions: DataFrame[Position], passages: DataFrame[Passage], stops: DataFrame[RideStop]) -> go.Figure` and `ride_map(...)` with the same parameters
 - Command: `uv run python -m transit.pipeline START END` (or `--days`), raw to derived
-- Viewer: `uv run streamlit run src/transit/viewer/app.py`
+- Viewer: `uv run streamlit run src/transit/viewer/Overview.py`
 
 **Cleaning rules.** One row per `(ride_id, recorded_at)`. Rows with no distance, negative distance, or coordinates missing or outside the schema's range are dropped. If distance falls by at most 50 m below the running maximum, it is GPS noise and is held at the maximum. If it falls further, a new run starts (`run_id` + 1) and the maximum restarts.
 

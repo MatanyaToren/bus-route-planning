@@ -2,6 +2,10 @@
 
 The Open Bus database merges separate rides when an operator sends no journey number, so rides
 are defined here from the original reports instead.
+
+Between rides a vehicle often sends one or two reports with journey number 0, a made-up start time and
+sometimes another line. Those are not rides. They are told apart from real rides that lack a number by
+one fact: their distance along the route never advances.
 """
 
 from datetime import date
@@ -15,6 +19,7 @@ from transit.days import service_day_bounds
 from transit.schemas import Line, Location, Ride, SnapshotReport
 from transit.timetable import mode_of, stable_id
 
+NO_JOURNEY = "-0"
 KEY = ["operator_ref", "line_ref", "journey_ref", "vehicle_ref", "scheduled_start"]
 
 
@@ -26,8 +31,10 @@ def observed_rides(reports: DataFrame[SnapshotReport], day: date) -> DataFrame[R
     rides = (
         reports.filter(pl.col("scheduled_start").is_between(*service_day_bounds(day), closed="left"))
         .filter(pl.col("operator_ref").is_in(list(RAIL_MODES)) | inside)
+        .group_by(KEY)
+        .agg(advanced=(pl.col("distance_m").max() > pl.col("distance_m").min()).fill_null(False))
+        .filter(pl.col("advanced") | ~pl.col("journey_ref").str.ends_with(NO_JOURNEY))
         .select(KEY)
-        .unique()
         .sort(KEY)
     )
     names = [f"{op}|{line}|{journey}|{vehicle}|{start.isoformat()}" for op, line, journey, vehicle, start in rides.rows()]

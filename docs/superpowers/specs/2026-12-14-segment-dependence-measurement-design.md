@@ -284,7 +284,7 @@ From spot checks of the archive:
 
 | Table | One row per | Key |
 |---|---|---|
-| `patterns` | stop in a distinct stop sequence, with distance and position | `pattern_id` is a hash of the ordered stop codes, so it is stable between days |
+| `patterns` | stop in a distinct stop sequence, with distance and position | `pattern_id` is a hash of the ordered stop codes and their distances rounded to the metre, so it is stable between days |
 | `rides` | ride: pattern, day, vehicle, operator, mode, scheduled start | defined from operator, line, journey number, vehicle and scheduled start |
 | `stretches` | distinct run of stops, with its map cell | hash of its stop codes, so lines serving the same stops share it |
 | `traversals` | ride over a stretch: start, end, log travel time, gaps | map cell, part of day, then stretch and start time |
@@ -298,7 +298,7 @@ Pairs of traversals are joined when needed and not stored.
 **Sources.**
 
 - **Positions** come from the per-minute snapshot files Open Bus publishes (about 230 MB a day), kept unchanged as the permanent source. They stay online for about 7 days. They hold the same reports as the API.
-- **Rides** are not taken from the Open Bus database. It merges separate rides when an operator sends no journey number: on 2026-12-10 it held 41,949 rides where the files show 46,318.
+- **Rides** are not taken from the Open Bus database. It merges separate rides when an operator sends no journey number. Most reports without a number are not rides at all: between rides a vehicle sends one or two with a made-up start time and sometimes another line. They are told apart by one fact: their distance along the route never advances. On 2026-12-10 and 12-15 this removed 6,118 and 7,567 false rides and kept 350 and 504 real rides that lack a number. No false ride had a single timed stop.
 - **Timetable:** 18,400 rides checked used 922 stop sequences, one per line reference, so each sequence is fetched and stored once.
 
 ## 7. Approaches considered

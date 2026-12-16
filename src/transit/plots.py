@@ -51,6 +51,9 @@ ACTION_LABEL = {
     "new_run": "Jump back, new run",
 }
 
+MAP_WIDTH_PX = 340  # narrower than the map is drawn, so the whole route fits
+CUT_M = 500  # a few operators are off by kilometres, which would flatten every other box
+
 GAP_BINS = [0, 30, 60, 90, 120, 180, 300, 600]
 GAP_LABELS = ["up to 30 s", "30–60 s", "60–90 s", "90–120 s", "2–3 min", "3–5 min", "5–10 min", "over 10 min"]
 
@@ -224,8 +227,11 @@ def _fit_map(fig: go.Figure, lat: pl.Series, lon: pl.Series, height: int) -> Non
         center, zoom = {"lat": 32.07, "lon": 34.82}, 10.0
     else:
         box = [float(v) for v in (lat.min(), lat.max(), lon.min(), lon.max())]  # pyright: ignore[reportArgumentType]
+        # At zoom z the world is 512 * 2**z pixels wide. A degree of latitude is about 1.18 times taller here.
+        across = (box[3] - box[2]) / MAP_WIDTH_PX
+        down = 1.18 * (box[1] - box[0]) / (height - 120)
         center = {"lat": (box[0] + box[1]) / 2, "lon": (box[2] + box[3]) / 2}
-        zoom = min(15.0, math.log2(360 / max(box[1] - box[0], box[3] - box[2], 0.004)) - 0.1)
+        zoom = min(15.0, math.log2(360 / (512 * max(across, down, 1e-6))))
     _style(fig, "", "", height)
     fig.update_layout(map={"style": "carto-positron", "center": center, "zoom": zoom})
 
@@ -359,11 +365,11 @@ def line_diagram(
 @pa.check_types
 def offset_by_operator(offsets: DataFrame[DistanceOffset], rides: DataFrame[Ride]) -> go.Figure:
     box = _quantile_box(offsets.join(rides, on="ride_id"), "operator_ref", "offset_m").sort("n")
-    labels = [f"{operator_name(o)} ({n:,})" for o, n in box.select("operator_ref", "n").rows()]
+    labels = [f"{operator_name(o)} (median {m:,.0f} m)" for o, m in box.select("operator_ref", "p50").rows()]
     fig = go.Figure()
     _add_box(fig, box, labels, BLUE, "offset", horizontal=True)
-    _style(fig, "vehicle's distance minus stop's distance, m (box: middle half, whiskers: 5–95%)", "", 120 + 30 * box.height)
-    fig.update_xaxes(zeroline=True, zerolinecolor=INK_2)
+    _style(fig, "vehicle's distance minus stop's distance, m (box: middle half, whiskers: 5–95%, cut at ±500 m)", "", 120 + 30 * box.height)
+    fig.update_xaxes(zeroline=True, zerolinecolor=INK_2, range=[-CUT_M, CUT_M])
     fig.update_layout(showlegend=False)
     return fig
 
@@ -515,12 +521,12 @@ def miss_by_gap(checks: DataFrame[PassageCheck]) -> go.Figure:
 @pa.check_types
 def miss_by_operator(checks: DataFrame[PassageCheck], rides: DataFrame[Ride]) -> go.Figure:
     box = _quantile_box(checks.join(rides, on="ride_id"), "operator_ref", "miss_m").sort("n")
-    labels = [f"{operator_name(o)} ({n:,})" for o, n in box.select("operator_ref", "n").rows()]
+    labels = [f"{operator_name(o)} (median {m:,.0f} m)" for o, m in box.select("operator_ref", "p50").rows()]
     fig = go.Figure()
     _add_box(fig, box, labels, BLUE, "miss", horizontal=True)
-    _style(fig, "distance from stop at passage, m (box: middle half, whiskers: 5–95%)", "", 120 + 30 * box.height)
+    _style(fig, "distance from stop at passage, m (box: middle half, whiskers: 5–95%, cut at 500 m)", "", 120 + 30 * box.height)
     fig.update_layout(showlegend=False)
-    fig.update_xaxes(rangemode="tozero")
+    fig.update_xaxes(range=[0, CUT_M])
     return fig
 
 

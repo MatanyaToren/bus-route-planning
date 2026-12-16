@@ -242,7 +242,7 @@ class PassageCheck(Table):
 
 
 class RideQuality(Table):
-    """One row of quality figures per observed ride."""
+    """One row of quality figures per observed ride. For buses, stops count only inside the study area."""
 
     ride_id: int
     service_day: pl.Date

@@ -13,7 +13,7 @@ from transit.config import MODES, operator_name
 from transit.days import local_wall_clock
 from transit.plots import MODE_LABEL
 from transit.schemas import Ride, RideQuality
-from transit.store import available_days, read_day
+from transit.store import available_days, day_path, read_day
 
 RIDE_PAGE = str(Path(__file__).parent / "pages" / "1_Ride.py")
 
@@ -29,8 +29,13 @@ def page(title: str, shows: str, trouble: str) -> None:
 
 
 @st.cache_resource(max_entries=24, show_spinner="Reading…")
-def load[S: pa.DataFrameModel](schema: type[S], day: date) -> DataFrame[S]:
+def _load[S: pa.DataFrameModel](schema: type[S], day: date, written_at: int) -> DataFrame[S]:
     return read_day(schema, day)
+
+
+def load[S: pa.DataFrameModel](schema: type[S], day: date) -> DataFrame[S]:
+    """Kept in memory until the pipeline writes the table again."""
+    return _load(schema, day, day_path(schema, day).stat().st_mtime_ns)
 
 
 def show(fig: go.Figure, key: str) -> None:
@@ -48,7 +53,8 @@ def pick_day() -> date:
 
 
 def pick_modes() -> list[str]:
-    return st.multiselect("Mode", MODES, default=MODES, format_func=lambda m: MODE_LABEL[m])
+    # Rail is off by default: its distance field cannot be used yet.
+    return st.multiselect("Mode", MODES, default=["bus"], format_func=lambda m: MODE_LABEL[m])
 
 
 def pick_line(rides: DataFrame[Ride], key: str) -> str | None:

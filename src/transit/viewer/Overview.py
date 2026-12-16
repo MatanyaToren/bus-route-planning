@@ -1,4 +1,4 @@
-"""Entry point: uv run streamlit run src/transit/viewer/app.py"""
+"""Entry point: uv run streamlit run src/transit/viewer/Overview.py"""
 
 import polars as pl
 import streamlit as st
@@ -11,7 +11,8 @@ from transit.viewer.common import load, page
 
 page(
     "Is the data good?",
-    "A summary of each processed day. The pages on the left go from a single ride to the whole day.",
+    "A summary of each processed day. The pages on the left go from a single ride to the whole day. "
+    "Buses are read only inside the study area, so `stops_timed` counts only stops there.",
     "a mode or operator whose figures are far from the others, or a day far from the other days.",
 )
 
@@ -36,6 +37,7 @@ for day in reversed(available_days(RideQuality)):
         shown.select("mode", "operator", pl.exclude("mode", "operator", "operator_ref")),
         hide_index=True,
         width="stretch",
+        height="content",
         column_config={
             c: percent for c in ("with_timetable", "stops_timed", "repeated_rows", "rides_jumping_back")
         }

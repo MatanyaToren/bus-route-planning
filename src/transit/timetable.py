@@ -116,13 +116,16 @@ def read_timetable(
             continue
         pattern_id, stops = _pattern(stops_of[ride["id"]])
         pattern_rows[pattern_id] = stops
-        route = (ride[f"gtfs_route__{c}"] for c in ("operator_ref", "route_mkt", "route_direction", "route_alternative"))
+        route = [ride[f"gtfs_route__{c}"] for c in ("operator_ref", "route_mkt", "route_direction", "route_alternative")]
+        if route[1] is None:  # trains have no line number, so each train is its own line
+            route = [route[0], f"line_ref {line_ref}"]
+        short_name = ride["gtfs_route__route_short_name"]
         line_rows.append(
             {
                 "line_ref": line_ref,
                 "pattern_id": pattern_id,
                 "line_key": "|".join(map(str, route)),
-                "short_name": ride["gtfs_route__route_short_name"],
+                "short_name": None if short_name == "NaN" else short_name,
                 "long_name": ride["gtfs_route__route_long_name"],
             }
         )

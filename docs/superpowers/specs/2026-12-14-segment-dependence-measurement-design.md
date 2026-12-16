@@ -240,6 +240,55 @@ From spot checks of the archive:
 - Raw downloads are cached under `data/raw/` and never re-fetched. Derived tables go under `data/derived/`. The `data/` folder is not to be committed.
 - Pipeline code is in importable modules, so the later model can reuse it. Analysis lives in notebooks or scripts that produce the report figures.
 
+### 6.10 Data model
+
+*(Added 2026-12-16 at the user's request. Base table and its keys decided by the user; the two-copy layout is my proposal, awaiting approval.)*
+
+**Base table: `passages`.** One row per ride and stop, computed from the raw vehicle reports. Everything the statistics use is derived from it.
+
+| Column | Meaning |
+|---|---|
+| `pattern_id`, `stop_sequence`, `stop_code` | which stop of which line |
+| `ride_id`, `day` | which ride; the day is also the unit for held-out tests and the bootstrap |
+| `t_arr`, `t_dep` | arrival and departure. They differ only when the vehicle was seen standing at the stop |
+| `arr_gap_s`, `dep_gap_s` | gap between the two reports each time was interpolated from (measurement error, 6.7) |
+| `status` | whether the time is usable, and why not |
+| `day_part` | 04–06, 06–09, 09–15, 15–19, 19–24, 00–04 local |
+| `cell` | 2 km map cell of the stop |
+
+**Two copies, each sorted for one kind of question.** Both are rebuilt together from the same rows.
+
+| Copy | Partitioned by | Sorted by | Serves |
+|---|---|---|---|
+| by line | none (one sorted file) | pattern, stop, time | one line or stretch over all days; same-bus pairs |
+| by place | map cell, then part of day | stop, time | different buses on overlapping or adjacent stretches |
+
+**Why not one partition by line, place and time together.** On one real day copied 30 times (17.5 million rows) this gives about 20,000 partitions with a median of 360 rows. Two copies cost about 200 MB each. The place copy reads a 6 × 6 km area in the morning peak in 16 ms (line copy: 41 ms), and the line copy reads one line in 4 ms (place copy: 75 ms).
+
+**Partitions speed up reading; they never decide what is compared.**
+
+- Which stretches are close comes from a `neighbours` table (6.4b), not from sharing a cell: 33% of links between consecutive stops cross a 2 km cell border.
+- Which vehicles are close in time comes from their actual times, not from sharing a part of the day, so a pair at 08:55 and 09:05 is kept.
+
+**Derived tables**, cheap to rebuild:
+
+| Table | One row per | Key |
+|---|---|---|
+| `patterns` | stop in a distinct stop sequence, with distance and position | `pattern_id` is a hash of the ordered stop codes, so it is stable between days |
+| `rides` | ride: pattern, day, vehicle, operator, mode, scheduled start | defined from operator, line, journey number, vehicle and scheduled start |
+| `stretches` | distinct run of stops | hash of its stop codes, so lines serving the same stops share it |
+| `traversals` | ride over a stretch: start, end, log travel time, gaps | sorted by stretch, start time |
+| `neighbours` | pair of related stretches: overlap or adjacency, direction, overlap share | stretch pair |
+| `days` | day: ordinary, holiday, vacation or disrupted; fit or test | date |
+
+Pairs of traversals are joined when needed and not stored.
+
+**Sources.**
+
+- **Positions** come from the per-minute snapshot files Open Bus publishes (about 230 MB a day), kept unchanged as the permanent source. They stay online for about 7 days. They hold the same reports as the API.
+- **Rides** are not taken from the Open Bus database. It merges separate rides when an operator sends no journey number: on 2026-12-10 it held 41,949 rides where the files show 46,318.
+- **Timetable:** 18,400 rides checked used 922 stop sequences, one per line reference, so each sequence is fetched and stored once.
+
 ## 7. Approaches considered
 
 For the overall next step:

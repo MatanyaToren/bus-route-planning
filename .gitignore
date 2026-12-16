@@ -1,0 +1,7 @@
+data/*
+!data/reference/
+.venv/
+__pycache__/
+*.zip
+*:Zone.Identifier
+.superpowers/

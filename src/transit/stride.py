@@ -85,6 +85,23 @@ class StrideClient:
             at, size = until, window
         return list(rows.values())
 
+    def list_batched(self, path: str, params: Params, key: str, values: list[int], size: int) -> list[Row]:
+        """All rows whose `key` is one of the values, asked for in batches. A full answer is split."""
+        rows: dict[int, Row] = {}
+        batches = [values[i : i + size] for i in range(0, len(values), size)]
+        while batches:
+            batch = batches.pop(0)
+            answer = self.get(path, {**params, key: ",".join(map(str, batch)), "limit": STRIDE_MAX_ROWS})
+            if len(answer) >= STRIDE_MAX_ROWS:
+                if len(batch) == 1:
+                    raise StrideError(f"{path}: over {STRIDE_MAX_ROWS} rows for {key}={batch[0]}")
+                half = len(batch) // 2
+                batches[:0] = [batch[:half], batch[half:]]
+                continue
+            for row in answer:
+                rows.setdefault(row["id"], row)
+        return list(rows.values())
+
     def _request(self, url: str) -> bytes:
         failure = ""
         for attempt in range(MAX_ATTEMPTS):

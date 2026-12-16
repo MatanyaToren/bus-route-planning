@@ -3,9 +3,14 @@
 These are the files the API's database is built from. They are static, so fetching them is
 fast and puts no load on the database, but only about the last seven days are kept online.
 
+Saved files are the project's permanent source: whole country, every field, exactly as received.
+They are made read-only, and `checksums.txt` records each one, so any change can be detected.
+
     uv run python -m transit.snapshots 2026-12-10 2026-12-16       save files before they expire
+    cd data/raw/snapshots && sha256sum --quiet -c checksums.txt    check that nothing changed
 """
 
+import hashlib
 import http.client
 import json
 import time
@@ -21,7 +26,7 @@ import pandera.polars as pa
 import polars as pl
 from pandera.typing.polars import DataFrame
 
-from transit.config import AREA, CACHE_DIR, RAIL_MODES, SNAPSHOT_HOST, SNAPSHOT_PAUSE_S
+from transit.config import AREA, RAIL_MODES, SNAPSHOT_DIR, SNAPSHOT_HOST, SNAPSHOT_PAUSE_S
 from transit.days import days_from_command_line, service_day_bounds
 from transit.schemas import SnapshotReport
 
@@ -42,7 +47,17 @@ def snapshot_times(day: date) -> Iterator[datetime]:
 
 
 def snapshot_path(at: datetime) -> Path:
-    return CACHE_DIR / "snapshots" / f"{at:%Y/%m/%d/%H/%M}.br"
+    return SNAPSHOT_DIR / f"{at:%Y/%m/%d/%H/%M}.br"
+
+
+def _save(path: Path, body: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_suffix(".partial")
+    partial.write_bytes(body)
+    partial.chmod(0o444)
+    partial.rename(path)
+    with (SNAPSHOT_DIR / "checksums.txt").open("a") as record:
+        record.write(f"{hashlib.sha256(body).hexdigest()}  {path.relative_to(SNAPSHOT_DIR)}\n")
 
 
 def fetch_day(day: date) -> tuple[int, int]:
@@ -69,10 +84,7 @@ def fetch_day(day: date) -> tuple[int, int]:
                 missing += 1
                 break
             if response.status == 200:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                partial = path.with_suffix(".partial")
-                partial.write_bytes(body)
-                partial.rename(path)
+                _save(path, body)
                 break
         else:
             raise SnapshotError(f"no answer for {at}")

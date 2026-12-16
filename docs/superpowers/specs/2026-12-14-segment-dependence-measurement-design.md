@@ -293,6 +293,8 @@ From spot checks of the archive:
 
 Pairs of traversals are joined when needed and not stored.
 
+**Raw data is never changed.** *(Decided by the user.)* `data/raw/` holds only original downloads, exactly as received: the snapshot files for the whole country with every field, and the timetable responses. Files are read-only and have recorded checksums. Every table can be rebuilt from them, so a mistake in cleaning, a new area or a different stretch rule never needs a new download. Nothing the pipeline computes is written there.
+
 **Sources.**
 
 - **Positions** come from the per-minute snapshot files Open Bus publishes (about 230 MB a day), kept unchanged as the permanent source. They stay online for about 7 days. They hold the same reports as the API.

@@ -12,7 +12,7 @@ import pandera.polars as pa
 import polars as pl
 from pandera.typing.polars import DataFrame
 
-from transit.config import AREA, CACHE_DIR, DAY, RAIL_MODES
+from transit.config import AREA, STRIDE_DIR, DAY, RAIL_MODES
 from transit.days import days_from_command_line, service_day_bounds
 from transit.schemas import Location, PlannedRide, Ride, RideStop
 from transit.snapshots import fetch_day, read_day_of_snapshots, share_saved
@@ -190,7 +190,7 @@ def download_day(client: StrideClient, day: date) -> None:
 
 
 def main() -> None:
-    client = StrideClient(CACHE_DIR)
+    client = StrideClient(STRIDE_DIR)
     for day in days_from_command_line("Download raw tables"):
         if has_raw(day):
             print(f"{day}: already downloaded")

@@ -6,8 +6,10 @@ from pathlib import Path
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_DIR / "data"
 RAW_DIR = DATA_DIR / "raw"
+"""Original downloads only. Never edited or deleted; everything else can be rebuilt from them."""
+SNAPSHOT_DIR = RAW_DIR / "snapshots"
+STRIDE_DIR = RAW_DIR / "stride"
 DERIVED_DIR = DATA_DIR / "derived"
-CACHE_DIR = DATA_DIR / "cache"
 CALENDAR_PATH = DATA_DIR / "reference" / "calendar.csv"
 
 STRIDE_URL = "https://open-bus-stride-api.hasadna.org.il"

@@ -57,12 +57,13 @@ class StrideClient:
         if cached.exists():
             return json.loads(gzip.decompress(cached.read_bytes()))
 
-        rows = json.loads(self._request(STRIDE_URL + query))
+        body = self._request(STRIDE_URL + query)
+        rows = json.loads(body)
         if not isinstance(rows, list):  # the API reports some errors as an object with status 200
             raise StrideError(f"{query}: {str(rows)[:300]}")
         cached.parent.mkdir(parents=True, exist_ok=True)
         partial = cached.with_suffix(".partial")
-        partial.write_bytes(gzip.compress(json.dumps(rows).encode(), compresslevel=5))
+        partial.write_bytes(gzip.compress(body, compresslevel=5)  # exactly as received)
         partial.rename(cached)
         return rows
 

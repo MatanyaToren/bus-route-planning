@@ -9,7 +9,7 @@ import polars as pl
 import streamlit as st
 from pandera.typing.polars import DataFrame
 
-from transit.config import MODES, operator_name
+from transit.config import MODES, isolated, operator_name
 from transit.days import local_wall_clock
 from transit.plots import MODE_LABEL
 from transit.schemas import Ride, RideQuality
@@ -70,7 +70,7 @@ def pick_line(rides: DataFrame[Ride], key: str) -> str | None:
         st.info("No lines with a timetable here.")
         return None
     names = {
-        k: f"{short or '–'} · {operator_name(op)} · {long or ''} · {n} rides"
+        k: f"{short or '–'} · {operator_name(op)} · {isolated(long)} · {n} rides"
         for k, n, short, long, op in lines.rows()
     }
     keys = list(names)

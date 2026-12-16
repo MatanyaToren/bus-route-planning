@@ -32,6 +32,8 @@ AT_STOP_M = 25.0
 """A report this near a stop, measured along the road, is at the stop: standing vehicles cluster within about this distance."""
 MAX_CLOCK_AHEAD_S = 60.0
 """A report cannot be newer than the snapshot it arrived in; beyond this the vehicle's clock is wrong."""
+SAME_ROAD_M = 50.0
+"""Two lines with the same stops drive the same road if their road lengths differ by less than this. 99% of shared stop pairs do."""
 LONG_GAP_S = 600.0
 MAX_SILENCE_S = 1800.0
 """Reports separated by a longer silence are not the same trip along the route. On an ordinary day (15 December 2026)
@@ -67,6 +69,11 @@ OPERATOR_NAMES = {
     39: "Dan (39)",
     135: "Egged Jerusalem corridor",
 }
+
+
+def isolated(name: str | None) -> str:
+    """A Hebrew name that keeps its place among English words and numbers."""
+    return f"\u2068{name or ''}\u2069"
 
 
 def operator_name(operator_ref: int) -> str:

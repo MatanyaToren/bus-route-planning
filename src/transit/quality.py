@@ -4,11 +4,12 @@ import pandera.polars as pa
 import polars as pl
 from pandera.typing.polars import DataFrame
 
-from transit.config import AREA
+from transit.config import AREA, SAME_ROAD_M
 from transit.days import local_hour, service_day
 from transit.schemas import (
     ClassifiedLocation,
     HiddenReport,
+    LineOnStretch,
     PairSpeed,
     Passage,
     Pattern,
@@ -18,6 +19,7 @@ from transit.schemas import (
     Ride,
     RideQuality,
     StopPairTime,
+    StretchRun,
     StretchTime,
 )
 
@@ -170,17 +172,119 @@ def stop_pair_times(passages: DataFrame[Passage], patterns: DataFrame[Pattern]) 
 
 
 @pa.check_types
+def same_stretch(
+    patterns: DataFrame[Pattern], pattern_id: int, from_sequence: int, to_sequence: int
+) -> DataFrame[StretchRun]:
+    """Every pattern that drives the chosen run of stops: the same stops in the same order, over the same road.
+
+    A pattern that starts at the first of these stops is left out, unless the chosen one does too: there the time is
+    a departure, not an arrival.
+    """
+    placed = patterns.sort("pattern_id", "stop_sequence").with_columns(i=pl.int_range(pl.len()).over("pattern_id"))
+    chosen = placed.filter(
+        pl.col("pattern_id") == pattern_id, pl.col("stop_sequence").is_between(from_sequence, to_sequence)
+    ).select("stop_code", k=pl.int_range(pl.len()), starts_here=pl.col("i").first() == 0, m="along_road_m")
+    length = pl.col("m").last() - pl.col("m").first()
+    found = (
+        placed.join(chosen.with_columns(length=length), on="stop_code")
+        .with_columns(begins=pl.col("i") - pl.col("k"))
+        .sort("pattern_id", "begins", "k")
+        .group_by("pattern_id", "begins", maintain_order=True)
+        .agg(
+            pl.len(),
+            pl.col("stop_sequence").first().alias("from_sequence"),
+            pl.col("stop_sequence").last().alias("to_sequence"),
+            same_start=((pl.col("begins") == 0) == pl.col("starts_here")).first(),
+            differs=(pl.col("along_road_m").last() - pl.col("along_road_m").first() - pl.col("length").first()).abs(),
+        )
+        .filter(pl.col("len") == chosen.height, "same_start", pl.col("differs") <= SAME_ROAD_M)
+    )
+    # A loop can drive the same stops twice. The chosen pattern keeps the chosen pass, others their first.
+    mine = (pl.col("pattern_id") == pattern_id) & (pl.col("from_sequence") == from_sequence)
+    return StretchRun.validate(
+        found.sort(mine, "from_sequence", descending=[True, False])
+        .unique("pattern_id", keep="first", maintain_order=True)
+        .select("pattern_id", "from_sequence", "to_sequence")
+    )
+
+
+@pa.check_types
+def same_pairs(
+    pairs: DataFrame[StopPairTime], patterns: DataFrame[Pattern], pattern_id: int
+) -> DataFrame[StopPairTime]:
+    """Times of any line between consecutive stops of the chosen pattern, over the same road.
+
+    `from_sequence` becomes that of the chosen pattern.
+    """
+    starts = patterns.group_by("pattern_id").agg(pl.col("stop_sequence").min().alias("start"))
+    wanted = (
+        patterns.filter(pl.col("pattern_id") == pattern_id)
+        .sort("stop_sequence")
+        .select(
+            "pattern_id",
+            from_code="stop_code",
+            to_code=pl.col("stop_code").shift(-1),
+            sequence="stop_sequence",
+            length=pl.col("along_road_m").shift(-1) - pl.col("along_road_m"),
+        )
+        .drop_nulls()
+        .with_columns(starts_here=pl.col("sequence") == pl.col("sequence").min())
+    )
+    mine = (pl.col("pattern_id") != pattern_id) | (pl.col("from_sequence") == pl.col("sequence"))
+    return StopPairTime.validate(
+        pairs.join(starts, on="pattern_id")
+        .join(wanted.drop("pattern_id"), on=["from_code", "to_code"])
+        .filter(
+            mine,
+            (pl.col("from_sequence") == pl.col("start")) == pl.col("starts_here"),
+            (pl.col("road_length_m") - pl.col("length")).abs() <= SAME_ROAD_M,
+        )
+        .with_columns(from_sequence="sequence")
+        .sort("ride_id", "from_sequence")
+        .unique(["ride_id", "from_sequence"], keep="first", maintain_order=True)
+        .select(list(StopPairTime.empty().columns))
+    )
+
+
+@pa.check_types
+def lines_on_stretch(times: DataFrame[StretchTime], rides: DataFrame[Ride]) -> DataFrame[LineOnStretch]:
+    """Each line's travel time, and how it compares with the other lines in the same hour of the same day."""
+    cell = ["service_day", "local_hour"]
+    named = times.join(rides.select("ride_id", "line_key", "short_name", "long_name", "operator_ref"), on="ride_id")
+    others = (
+        named.select("line_key", *cell, "ride_id")
+        .join(named.select(*cell, other="line_key", s="travel_s"), on=cell)
+        .filter(pl.col("other") != pl.col("line_key"))
+        .group_by("ride_id")
+        .agg(others_s=pl.col("s").median())
+    )
+    return LineOnStretch.validate(
+        named.join(others, on="ride_id", how="left")
+        .group_by("line_key")
+        .agg(
+            pl.col("short_name", "operator_ref", "long_name").first(),
+            rides=pl.len().cast(pl.Int64),
+            median_min=pl.col("travel_s").median() / 60,
+            against_others=(pl.col("travel_s") / pl.col("others_s")).median(),
+        )
+        .sort("rides", "line_key", descending=[True, False])
+        .select(list(LineOnStretch.empty().columns))
+    )
+
+
+@pa.check_types
 def stretch_times(
-    passages: DataFrame[Passage], patterns: DataFrame[Pattern], from_sequence: int, to_sequence: int
+    passages: DataFrame[Passage], patterns: DataFrame[Pattern], runs: DataFrame[StretchRun]
 ) -> DataFrame[StretchTime]:
     """Travel time and speed over a run of stops, arrival to arrival. A run from the first stop starts at its departure."""
     timed = (
         passages.filter(pl.col("status") == "timed")
         .join(patterns, on=["pattern_id", "stop_sequence"])
-        .select("ride_id", "day", "stop_sequence", "stop_time", "report_gap_s", "along_road_m")
+        .join(runs, on="pattern_id")
+        .select("ride_id", "day", "stop_sequence", "from_sequence", "to_sequence", "stop_time", "report_gap_s", "along_road_m")
     )
-    start = timed.filter(pl.col("stop_sequence") == from_sequence)
-    end = timed.filter(pl.col("stop_sequence") == to_sequence)
+    start = timed.filter(pl.col("stop_sequence") == pl.col("from_sequence"))
+    end = timed.filter(pl.col("stop_sequence") == pl.col("to_sequence"))
     return StretchTime.validate(
         start.join(end, on="ride_id", suffix="_end")
         .with_columns(

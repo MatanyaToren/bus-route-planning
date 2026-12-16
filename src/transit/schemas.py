@@ -334,6 +334,28 @@ class PairSpeed(Table):
         unique = ["ride_id", "from_sequence"]
 
 
+class StretchRun(Table):
+    """Where one stop pattern drives a chosen run of stops. Computed on demand, not stored."""
+
+    pattern_id: int
+    from_sequence: int
+    to_sequence: int
+
+    class Config(Table.Config):
+        unique = ["pattern_id"]
+
+
+class LineOnStretch(Table):
+    """One line on a stretch, next to the other lines that drive it. Computed on demand, not stored."""
+
+    short_name: str = pa.Field(nullable=True)
+    operator_ref: int
+    long_name: str = pa.Field(nullable=True)
+    rides: int = pa.Field(ge=1)
+    median_min: float = pa.Field(gt=0)
+    against_others: float = pa.Field(nullable=True, gt=0, description="median of its travel times over the other lines' median in the same hour and day")
+
+
 class StretchTime(Table):
     """Travel time of one ride over a chosen run of stops. Computed on demand, not stored."""
 

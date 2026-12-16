@@ -9,6 +9,10 @@ COLUMNS: dict[str, tuple[str, str]] = {
     "mode": ("Mode", ""),
     "operator": ("Operator", ""),
     "short_name": ("Line", "The line number passengers see."),
+    "long_name": ("Route", "First and last stop of the line, from the timetable."),
+    "rides_timed": ("Rides timed", "Rides with a reliable time at both ends of the stretch."),
+    "median_min": ("Median travel time, min", "Over all its rides here, whatever the hour."),
+    "against_others": ("Against other lines", "Its travel time divided by the other lines' median in the same hour of the same day: 1.10 means 10% slower. Empty when no other line was timed in the same hours."),
     "rides": ("Rides", "Rides seen that day."),
     "start_hour": ("Start hour", "Local hour the ride was planned to start."),
     "has_timetable": ("In the timetable", "Whether the ride's line is in that day's timetable."),
@@ -61,6 +65,8 @@ def headings(table: pl.DataFrame) -> dict[str, ColumnConfig]:
         label, explanation = COLUMNS[name]
         if name in PERCENT:
             shown[name] = st.column_config.NumberColumn(label, help=explanation or None, format="percent")
+        elif name in ("median_min", "against_others"):
+            shown[name] = st.column_config.NumberColumn(label, help=explanation or None, format="%.1f" if name == "median_min" else "%.2f")
         elif dtype.is_float() and name not in ("lat", "lon"):
             shown[name] = st.column_config.NumberColumn(label, help=explanation or None, format="%.0f")
         else:

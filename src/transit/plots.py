@@ -10,7 +10,7 @@ import polars as pl
 from pandera.typing.polars import DataFrame
 from plotly.subplots import make_subplots
 
-from transit.config import MODES, ON_ROUTE_M, operator_name
+from transit.config import MODES, ON_ROUTE_M, isolated, operator_name
 from transit.days import local_wall_clock
 from transit.schemas import (
     PASSAGE_STATUSES,
@@ -416,38 +416,63 @@ def _hour_axis(fig: go.Figure, title: str) -> None:
     fig.update_xaxes(title_text=title, tickvals=ticks, ticktext=[f"{h % 24:02d}" for h in ticks], range=[3.5, 28.5])
 
 
-@pa.check_types
-def stretch_scatter(times: DataFrame[StretchTime], measure: Measure, log: bool) -> go.Figure:
-    """Every ride over the stretch by time of day, darker where it was measured over a longer gap, and the median of each hour."""
-    rows = times.with_columns(local=local_wall_clock(pl.col("started_at")), value=_measured(measure)).with_columns(
-        hour=(pl.col("local").dt.hour().cast(pl.Float64) - 4) % 24 + 4 + pl.col("local").dt.minute() / 60
-    )
-    fig = go.Figure(
-        go.Scatter(
-            x=rows["hour"], y=rows["value"], mode="markers", name="one ride",
-            marker={
-                "size": 9, "color": rows["max_stop_report_gap_s"], "cmin": 0, "cmax": 300, "colorscale": BLUES[1:],
-                "colorbar": {"title": "s between<br>reports", "thickness": 12}, "line": {"color": "#ffffff", "width": 1},
-            },
-            customdata=rows.select(
-                "ride_id", pl.col("service_day").cast(pl.String), pl.col("local").dt.strftime("%H:%M"),
-                "max_stop_report_gap_s", pl.col("travel_s") / 60, "speed_kmh",
-            ).rows(),
-            hovertemplate="%{customdata[4]:.1f} min, %{customdata[5]:.0f} km/h<br>%{customdata[1]} at %{customdata[2]}"
-            "<br>%{customdata[3]:.0f} s between the reports at its ends<br>ride %{customdata[0]}<extra></extra>",
-        )
-    )  # fmt: skip
+def _hourly_median(rows: pl.DataFrame, name: str, color: str) -> go.Scatter:
     hourly = (
         rows.group_by(h=pl.col("hour").floor().cast(pl.Int64)).agg(median=pl.col("value").median(), n=pl.len())
-        .filter(pl.col("n") >= ENOUGH_FOR_A_MEDIAN).sort("h").upsample("h", every="1i") if rows.height else None
+        .filter(pl.col("n") >= ENOUGH_FOR_A_MEDIAN).sort("h")
     )  # fmt: skip
-    if hourly is not None and hourly.height:
+    hourly = pl.DataFrame({"h": range(4, 28)}).join(hourly, on="h", how="left", maintain_order="left")  # gaps stay gaps
+    return go.Scatter(
+        x=hourly["h"] + 0.5, y=hourly["median"], mode="lines+markers", name=name,
+        line={"color": color, "width": 2}, marker={"size": 8, "line": {"color": "#ffffff", "width": 1}},
+        customdata=hourly.select(pl.col("h") % 24, "n").rows(),
+        hovertemplate=name + "<br>%{y:.1f}, from %{customdata[0]:02.0f}:00, %{customdata[1]} rides<extra></extra>",
+    )  # fmt: skip
+
+
+@pa.check_types
+def stretch_scatter(times: DataFrame[StretchTime], rides: DataFrame[Ride], line_key: str, measure: Measure, log: bool) -> go.Figure:
+    """Every ride over the stretch by time of day, and the median of each hour.
+
+    One line alone is darker where it was measured over a longer gap. Next to other lines, the chosen one stands out.
+    The customdata of a ride starts with its id; that of a median has two values only.
+    """
+    rows = (
+        times.join(rides.select("ride_id", "line_key", "short_name", "operator_ref"), on="ride_id", maintain_order="left")
+        .with_columns(local=local_wall_clock(pl.col("started_at")), value=_measured(measure))
+        .with_columns(hour=(pl.col("local").dt.hour().cast(pl.Float64) - 4) % 24 + 4 + pl.col("local").dt.minute() / 60)
+    )
+    mine = rows.filter(pl.col("line_key") == line_key)
+    others = rows.filter(pl.col("line_key") != line_key)
+    fig = go.Figure()
+
+    def add(some: pl.DataFrame, name: str, marker: dict[str, object]) -> None:
         fig.add_scatter(
-            x=hourly["h"] + 0.5, y=hourly["median"], mode="lines+markers", name="median of the hour",
-            line={"color": ORANGE, "width": 2}, marker={"size": 8, "line": {"color": "#ffffff", "width": 1}},
-            customdata=hourly.select(pl.col("h") % 24, "n").rows(),
-            hovertemplate="median %{y:.1f}, from %{customdata[0]:02.0f}:00, %{customdata[1]} rides<extra></extra>",
+            x=some["hour"], y=some["value"], mode="markers", name=name, marker=marker,
+            customdata=[
+                (ride, str(day), at, gap, s / 60, v, f"{line or '–'} · {operator_name(op)}")
+                for ride, day, at, gap, s, v, line, op in some.select(
+                    "ride_id", "service_day", pl.col("local").dt.strftime("%H:%M"),
+                    "max_stop_report_gap_s", "travel_s", "speed_kmh", "short_name", "operator_ref",
+                ).rows()
+            ],
+            hovertemplate="line %{customdata[6]}<br>%{customdata[4]:.1f} min, %{customdata[5]:.0f} km/h<br>%{customdata[1]} at %{customdata[2]}"
+            "<br>%{customdata[3]:.0f} s between the reports at its ends<br>ride %{customdata[0]}<extra></extra>",
         )  # fmt: skip
+
+    edge = {"color": "#ffffff", "width": 1}
+    if others.is_empty():
+        shade = {
+            "size": 9, "color": mine["max_stop_report_gap_s"], "cmin": 0, "cmax": 300, "colorscale": BLUES[1:], "line": edge,
+            "colorbar": {"title": "s between<br>reports", "thickness": 12},
+        }  # fmt: skip
+        add(mine, "one ride", shade)
+        fig.add_trace(_hourly_median(mine, "median of the hour", ORANGE))
+    else:
+        add(others, "other lines", {"size": 7, "color": NEUTRAL, "opacity": 0.45})
+        add(mine, "this line", {"size": 9, "color": BLUE, "line": edge})
+        fig.add_trace(_hourly_median(rows, "median of the hour, all lines", ORANGE))
+        fig.add_trace(_hourly_median(mine, "median of the hour, this line", BLUE))
     _style(fig, "", MEASURE_TITLE[measure])
     _hour_axis(fig, "local hour at the start of the stretch")
     if log:
@@ -458,7 +483,9 @@ def stretch_scatter(times: DataFrame[StretchTime], measure: Measure, log: bool) 
 
 
 @pa.check_types
-def stop_pair_heatmap(speeds: DataFrame[PairSpeed], stops: DataFrame[Pattern], measure: Measure) -> go.Figure:
+def stop_pair_heatmap(
+    speeds: DataFrame[PairSpeed], rides: DataFrame[Ride], stops: DataFrame[Pattern], measure: Measure
+) -> go.Figure:
     """Each stop to the next (rows, in driving order) through the day (columns).
 
     Speed is shown as it is. Travel time is shown against that pair's own median over the whole day, since distances differ.
@@ -473,7 +500,8 @@ def stop_pair_heatmap(speeds: DataFrame[PairSpeed], stops: DataFrame[Pattern], m
         )
         .sort("from_sequence", "hour")  # a chart that changes on every redraw would forget the click
     )  # fmt: skip
-    names = [f"{s}. {(n or '')[:32]}" for s, n in stops.sort("stop_sequence").select("stop_sequence", "stop_name").rows()]
+    lines = dict(speeds.join(rides.select("ride_id", "line_key"), on="ride_id").group_by("from_sequence").agg(pl.col("line_key").n_unique()).rows())
+    names = [f"{s}. {isolated((n or '')[:32])}" for s, n in stops.sort("stop_sequence").select("stop_sequence", "stop_name").rows()]
     order = stops.sort("stop_sequence")["stop_sequence"].to_list()
     rows, hours = {s: i for i, s in enumerate(order[:-1])}, list(range(4, 28))
     found = {(r["from_sequence"], r["hour"]): r for r in cells.iter_rows(named=True) if r["from_sequence"] in rows}
@@ -493,16 +521,17 @@ def stop_pair_heatmap(speeds: DataFrame[PairSpeed], stops: DataFrame[Pattern], m
         x=[h for _, h in found], y=[rows[s] for s, _ in found], mode="markers", showlegend=False,
         marker={"symbol": "square", "size": 20, "opacity": 0},
         customdata=[
-            (s, names[rows[s]], names[rows[s] + 1], h % 24, r["minutes"], r["speed"], r["times_usual"], r["n"])
+            (s, names[rows[s]], names[rows[s] + 1], h % 24, r["minutes"], r["speed"], r["times_usual"], r["n"], lines[s])
             for (s, h), r in found.items()
         ],
         hovertemplate="%{customdata[1]}<br>to %{customdata[2]}<br>from %{customdata[3]:02.0f}:00, median of %{customdata[7]} rides"
+        "<br>lines on this section: %{customdata[8]}"
         "<br>%{customdata[4]:.1f} min, %{customdata[5]:.0f} km/h<br>%{customdata[6]:.2f} times its usual travel time<extra></extra>",
     )  # fmt: skip
     _style(fig, "", "", height=110 + 22 * len(rows))
     _hour_axis(fig, "local hour at the first of the two stops")
     fig.update_xaxes(showgrid=False)
-    fig.update_yaxes(showgrid=False, tickvals=list(rows.values()), ticktext=names[:-1], range=[len(rows) - 0.5, -0.5])
+    fig.update_yaxes(showgrid=False, tickvals=list(rows.values()), ticktext=[f"{n} · {lines[s]} lines" if lines.get(s, 1) > 1 else n for s, n in zip(rows, names)], range=[len(rows) - 0.5, -0.5])
     return fig
 
 

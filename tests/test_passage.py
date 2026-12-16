@@ -4,6 +4,7 @@ import polars as pl
 import pytest
 from transit.config import KM_PER_DEGREE_LAT, KM_PER_DEGREE_LON
 from transit.passage import classify_locations, passage_times, positions_from
+from transit.quality import same_stretch
 from transit.schemas import Location, Pattern, Ride, RoutePoint
 
 T0 = datetime(2026, 12, 10, 6, tzinfo=timezone.utc)
@@ -60,3 +61,11 @@ def test_a_stop_has_its_arrival_and_the_first_stop_its_departure():
     first, stop, _, _ = passages(CORNER, reports, [(0, 0, 0), (0, 600, 600), (0, 1000, 1000), (1000, 1000, 2000)])
     assert first == (pytest.approx(30), "timed")
     assert stop == (pytest.approx(100), "timed")       # known, although 13 minutes of silence follow
+
+def test_a_stretch_is_shared_only_by_lines_with_the_same_stops_and_road():
+    lines = {1: ([10, 11, 12, 13], [0, 500, 900, 1500]), 2: ([9, 11, 12, 13, 14], [0, 300, 700, 1300, 1800]),   # same stops and road
+             3: ([9, 11, 13], [0, 300, 1300]), 4: ([9, 11, 12, 13], [0, 300, 700, 2300]),                        # skips a stop; a longer road
+             5: ([11, 12, 13], [0, 400, 1000])}                                                                   # starts here, so it leaves instead of arriving
+    rows = [(p, i, c, "s", 32.0, 34.8, float(d)) for p, (codes, at) in lines.items() for i, (c, d) in enumerate(zip(codes, at), 1)]
+    patterns = Pattern.validate(pl.DataFrame(rows, schema=Pattern.empty().schema, orient="row"))
+    assert sorted(same_stretch(patterns, 1, 2, 4).rows()) == [(1, 2, 4), (2, 2, 4)]

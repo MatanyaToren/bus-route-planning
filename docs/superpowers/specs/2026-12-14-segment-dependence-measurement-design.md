@@ -257,6 +257,10 @@ From spot checks of the archive:
 - Interpolation error is measured directly: hide a real report, estimate it from its neighbours, compare. At a gap of about two minutes the median error is 15 s and the 90th percentile 46 s. Real stop times use about half that gap.
 - **One time per stop, and travel times run arrival to arrival.** *(Decided by the user, 2026-12-16.)* A stop's time is the arrival, estimated between the last report before the stop and the first at it. At the first stop it is the departure, because vehicles wait there before setting off. Reports a minute apart cannot tell waiting from driving, so there is no departure time at other stops, and a travel time includes the wait at the stop it starts from. Consecutive stretches therefore add up exactly to the whole ride. It also keeps slow trips that were lost when a bus went silent after reaching a stop: stop-to-stop times over 10 minutes rose by about 9%.
 - A vehicle that is first seen already standing at a stop arrived up to one gap earlier than the time given. Stage 2 must include this in the measurement error (6.7).
+- **A stretch is shared by every line that drives the same stops in the same order over the same road** (lengths within 50 m). *(Added 2026-12-16 after the user asked about shared stretches.)* A line that skips one of the stops is left out. So is a line that starts at the first of them, because its time there is a departure and not an arrival.
+  - Sharing is the normal case for buses on 10 and 15 December: 65% of stop-to-next-stop sections are used by two or more lines, and they carry 91% of the trips. Pooling the lines raises the median number of rides per section and day from 17.5 to 57.5.
+  - Lines on the same section in the same hour take similar times: a line's median is 0.98–1.02 of the pooled median for the middle half, and 0.90–1.08 for 90% of cases. The line is part of its own comparison here, so the true differences are slightly larger.
+  - 1.1% of shared sections have the same two stops but clearly different roads, so the stop codes alone do not identify a stretch.
 - Trains have no road in the file, only station positions, and the feed often places a train at its last station while it is on its way. Their stop times are not usable yet.
 
 **Base table: `passages`.** One row per ride and stop, computed from the raw vehicle reports. Everything the statistics use is derived from it.
@@ -302,7 +306,7 @@ From spot checks of the archive:
 | `patterns` | stop in a distinct stop sequence, with distance and position | `pattern_id` is a hash of the ordered stop codes and their distances along the road rounded to the metre, so it is stable between days |
 | `roads` | corner of the road a pattern follows | pattern and point number |
 | `rides` | ride: pattern, day, vehicle, operator, mode, scheduled start | defined from operator, line, journey number, vehicle and scheduled start |
-| `stretches` | distinct run of stops, with its map cell | hash of its stop codes, so lines serving the same stops share it |
+| `stretches` | distinct run of stops, with its map cell | hash of its stop codes, split where the roads differ by over 50 m, so lines serving the same stops over the same road share it |
 | `traversals` | ride over a stretch: start, end, log travel time, gaps | map cell, part of day, then stretch and start time |
 | `neighbours` | pair of related stretches: overlap or adjacency, direction, overlap share | stretch pair |
 | `days` | day: ordinary, holiday, vacation or disrupted; fit or test | date |

@@ -12,6 +12,31 @@
 
 **Scope.** Stage 1 of 3. Stage 2 (stretches, neighbourhood, pairs, measurement error, descriptive distributions) and stage 3 (models and their comparison) get their own plans once the user has inspected this stage's data.
 
+## Revision of 2026-12-16: data model
+
+This section overrides anything below that contradicts it. The reasons and measurements are in spec section 6.10.
+
+**Raw data** (`data/raw/`, never changed by the pipeline): `snapshots/YYYY/MM/DD/HH/MM.br`, the whole country as received, with `checksums.txt`; and `stride/`, the timetable responses as received.
+
+**Derived data** (`data/derived/`, can always be deleted and rebuilt):
+
+| Table | Layout | Replaces |
+|---|---|---|
+| `patterns` | one file. `pattern_id` is a hash of the ordered stop codes | `RideStop` (one row per ride and stop) |
+| `rides/<day>` | one file per day. A ride is operator, line, journey number, vehicle and scheduled start; `ride_id` is a hash of these; it carries its `pattern_id` | `Ride` taken from the Open Bus database, which merges rides without a journey number |
+| `positions/<day>`, quality tables | one file per day. Used by the viewer only | unchanged |
+| `passages/by_line/<day>` | one file per day, sorted by pattern, stop, time | `Passage`, plus `pattern_id`, `day`, `day_part`, `cell_y`, `cell_x` |
+| `passages/by_place/cell_y=/cell_x=/day_part=` | Parquet folder partitions, sorted by stop and time; rebuilt from `by_line` | new |
+
+**Task changes**
+
+- **Task 2:** positions come from the snapshot files (`transit.snapshots`). The API is used only for the timetable: planned rides by line and date, and the stops of one ride per line. Pilot days are 2026-12-10 and 2026-12-15.
+- **Task 3:** `passage_times` takes positions, rides and patterns. A new command, `uv run python -m transit.index`, rebuilds the by-place copy.
+- **Task 4:** `StopPairTime` is keyed by `pattern_id` instead of `line_key`.
+- **Task 6:** the study period starts on 2026-12-10, because snapshot files stay online for about 7 days. The earlier weeks proposed below are dropped unless the user asks for them.
+- Stretches, traversals and neighbours remain in stage 2 and use the layout in spec 6.10.
+- Pages 7 to 9 of the viewer (cleaning, passage check, speeds) stay as approved.
+
 ## How quality is checked
 
 1. **By eye, in the viewer.** This is the main check. Every processing task ends with something to look at, on real data. The full download waits until the user has inspected the pilot days (Task 5).

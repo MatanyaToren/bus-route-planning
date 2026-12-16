@@ -256,14 +256,14 @@ From spot checks of the archive:
 | `day_part` | 04–06, 06–09, 09–15, 15–19, 19–24, 00–04 local |
 | `cell` | 2 km map cell of the stop |
 
-**Two copies, each sorted for one kind of question.** Data is duplicated only to make queries faster. Both are rebuilt together from the same rows.
+**Two copies, each sorted for one kind of question.** Data is duplicated only to make queries faster. The by-place copy is rebuilt from the by-line files whenever days are added.
 
 | Copy | Partitioned by | Sorted by | Serves |
 |---|---|---|---|
-| by line | none (one sorted file) | pattern, stop, time | one line or stretch over all days; same-bus pairs |
+| by line | one file per day, so a new day never rewrites old ones | pattern, stop, time | one line or stretch over all days; same-bus pairs |
 | by place | map cell, then part of day | stop, time | different buses on overlapping or adjacent stretches |
 
-**Why not one partition by line, place and time together.** On one real day copied 30 times (17.5 million rows) this gives about 20,000 partitions with a median of 360 rows. Two copies cost about 200 MB each. The place copy reads a 6 × 6 km area in the morning peak in 16 ms (line copy: 41 ms), and the line copy reads one line in 4 ms (place copy: 75 ms).
+**Why not one partition by line, place and time together.** On one real day copied 30 times (17.5 million rows) this gives about 20,000 partitions with a median of 360 rows. Two copies cost about 200 MB each. The place copy reads a 6 × 6 km area in the morning peak in 16 ms (line copy: 41 ms), and the line copy reads one line in 4 ms as a single sorted file (place copy: 75 ms). Split into one file per day, one stretch over 30 days takes 36 ms.
 
 **`traversals`, the table the statistics read, uses the by-place layout too:** Parquet's own folder partitioning by map cell (of the stretch's first stop) and part of day, sorted by stretch and start time inside each file. `stretches` records each stretch's cell, so a stretch lookup opens only its own folder. Measured on 15.2 million simulated traversals (1,110 files, 194 MB), every result equal to a full scan:
 

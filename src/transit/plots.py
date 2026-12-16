@@ -401,6 +401,8 @@ def off_route_map(actions: DataFrame[CleaningAction], rides: DataFrame[Ride]) ->
 
 type Measure = Literal["travel_time", "speed"]
 MEASURE_TITLE: dict[Measure, str] = {"travel_time": "travel time, min", "speed": "speed, km/h"}
+UNIT: dict[Measure, str] = {"travel_time": "minute", "speed": "km/h"}
+DENSITY_TITLE: dict[Measure, str] = {"travel_time": "share of rides per minute of travel time", "speed": "share of rides per km/h"}
 ENOUGH_FOR_A_MEDIAN = 3
 
 
@@ -570,6 +572,21 @@ def _resolution_edges(shown: Shown, resolution: float) -> np.ndarray:
     return np.maximum(edges, shown[0] / 2)  # zero has no place on a log scale
 
 
+def _density(values: np.ndarray, at: np.ndarray, width: float) -> np.ndarray:
+    """Probability density of the values, per unit of the axis. Every value counts as a bell curve with this standard deviation."""
+    return np.exp(-0.5 * ((at[:, None] - values) / width) ** 2).mean(1) / (width * math.sqrt(2 * math.pi))
+
+
+def smoothing_rule(times: DataFrame[StretchTime], measure: Measure) -> float:
+    """Silverman's rule, in the unit of the axis: the median of the widths it gives the days. Too wide where there are two peaks."""
+    v = pl.col("value")
+    spread = pl.min_horizontal(v.std(), (v.quantile(0.75) - v.quantile(0.25)) / 1.34)
+    rows = times.select("service_day", value=_measured(measure)).filter(v > 0)
+    days = rows.group_by("service_day").agg(n=pl.len(), width=0.9 * spread * pl.len().cast(pl.Float64) ** -0.2)
+    widths = days.filter(pl.col("n") >= ENOUGH_FOR_A_BOX)["width"].to_list()
+    return float(np.median(widths)) if widths else 0.0
+
+
 def _clock(hour: float) -> str:
     minutes = round(hour * 60)
     return f"{minutes // 60 % 24:02d}:{minutes % 60:02d}"
@@ -640,7 +657,7 @@ def stretch_swarm(
 
 @pa.check_types
 def stretch_height_map(times: DataFrame[StretchTime], measure: Measure, step_min: int, resolution: float, shown: Shown, log: bool) -> go.Figure:
-    """A histogram in every column: the share of the rides of that time step that took each time. Steps with few rides stay empty."""
+    """A histogram in every column: the share of the rides of that time step that took each time."""
     rows = times.select(hour=HOUR_OF_DAY, value=_measured(measure)).filter(pl.col("value") > 0)
     fig = go.Figure()
     if rows.height:
@@ -649,10 +666,10 @@ def stretch_height_map(times: DataFrame[StretchTime], measure: Measure, step_min
         up = _resolution_edges(shown, resolution)
         n, _, _ = np.histogram2d(values, hours + 1e-9, bins=[up, across])
         total = n.sum(0)
-        share = np.where((n > 0) & (total >= ENOUGH_FOR_A_BOX), n / np.maximum(total, 1), np.nan)
+        share = np.where(n > 0, n / np.maximum(total, 1), np.nan)
         if np.isfinite(share).any():
             fig.add_heatmap(
-                x=across, y=up, z=share, colorscale=BLUES[1:], zmin=0, zmax=np.nanquantile(share, 0.98),
+                x=across, y=up, z=share, colorscale="Jet", zmin=0, zmax=np.nanquantile(share, 0.98),
                 colorbar={  # above the chart, so that its columns line up with the box plots
                     "title": {"text": "share of the step's rides ", "side": "top"}, "orientation": "h", "thickness": 10, "len": 0.3, "x": 0, "xanchor": "left",
                     "y": 1.02, "yanchor": "bottom", "tickformat": ".0%",
@@ -673,12 +690,13 @@ def stretch_height_map(times: DataFrame[StretchTime], measure: Measure, step_min
 
 @pa.check_types
 def stretch_bands(times: DataFrame[StretchTime], measure: Measure, window_min: int, log: bool) -> go.Figure:
-    """Median and spread of the rides within a window that slides through the day, every ten minutes."""
+    """Median and spread of the rides within a window that slides through the day, every ten minutes. The spread needs more rides."""
     rows = times.select(hour=HOUR_OF_DAY, value=_measured(measure))
     hours, values = rows["hour"].to_numpy(), rows["value"].to_numpy()
     centres = np.arange(4, 28 + 1e-9, 1 / 6)
     near = [values[np.abs(hours - c) <= window_min / 120] for c in centres]
-    marks = np.array([np.quantile(v, [0.1, 0.25, 0.5, 0.75, 0.9]) if len(v) >= ENOUGH_FOR_A_SPREAD else [np.nan] * 5 for v in near])
+    marks = np.array([np.quantile(v, [0.1, 0.25, 0.5, 0.75, 0.9]) if len(v) else [np.nan] * 5 for v in near])
+    marks[np.ix_([len(v) < ENOUGH_FOR_A_SPREAD for v in near], [0, 1, 3, 4])] = np.nan
     fig = go.Figure()
     # A band is drawn per unbroken run of windows, so hours without enough rides stay empty.
     known = ~np.isnan(marks[:, 0])
@@ -691,8 +709,11 @@ def stretch_bands(times: DataFrame[StretchTime], measure: Measure, window_min: i
             )  # fmt: skip
     fig.add_scatter(
         x=centres, y=marks[:, 2], mode="lines", connectgaps=True, name="median", line={"color": BLUE, "width": 2},
-        customdata=[(_clock(c), len(v), m[0], m[4]) for c, v, m in zip(centres, near, marks)],
-        hovertemplate="around %{customdata[0]}, %{customdata[1]} rides<br>median %{y:.1f}<br>8 of 10 rides: %{customdata[2]:.1f}–%{customdata[3]:.1f}<extra></extra>",
+        customdata=[
+            (_clock(c), len(v), f"8 of 10 rides: {m[0]:.1f}–{m[4]:.1f}" if len(v) >= ENOUGH_FOR_A_SPREAD else "too few rides for a band")
+            for c, v, m in zip(centres, near, marks)
+        ],
+        hovertemplate="around %{customdata[0]}, %{customdata[1]} rides<br>median %{y:.1f}<br>%{customdata[2]}<extra></extra>",
     )  # fmt: skip
     _style(fig, "", MEASURE_TITLE[measure])
     _hour_axis(fig, "local hour at the start of the stretch")
@@ -736,23 +757,22 @@ def stretch_medians_by_day(times: DataFrame[StretchTime], measure: Measure, step
 
 
 @pa.check_types
-def stretch_histograms_by_day(
-    times: DataFrame[StretchTime], measure: Measure, resolution: float, all_days: list[date], shown: Shown, log: bool
+def stretch_densities_by_day(
+    times: DataFrame[StretchTime], measure: Measure, width: float, all_days: list[date], shown: Shown, log: bool
 ) -> go.Figure:
-    """The distribution of the given rides, one line per day, with a point at the middle of each bin."""
+    """The distribution of the given rides, one curve per day, smoothed with a Gaussian kernel."""
     rows = times.select("service_day", value=_measured(measure)).filter(pl.col("value") > 0)
-    edges = _resolution_edges(shown, resolution)
+    at = np.geomspace(*shown, 400) if log else np.linspace(*shown, 400)
     fig = go.Figure()
     for day in rows["service_day"].unique().sort():
         values = rows.filter(pl.col("service_day") == day)["value"].to_numpy()
-        n, _ = np.histogram(values, edges)
         fig.add_scatter(
-            x=(edges[1:] + edges[:-1]) / 2, y=n / len(values), mode="lines+markers", marker={"size": 5}, line=_day_look(day, all_days),
-            name=f"{day:%a %d %b}", showlegend=True, customdata=list(zip(edges, edges[1:], n)),
+            x=at, y=_density(values, at, width), mode="lines", line=_day_look(day, all_days), name=f"{day:%a %d %b}", showlegend=True,
             hovertemplate=f"<b>{day:%a %d %b}</b>, {len(values)} rides, median {np.median(values):.1f}<br>"
-            + "%{customdata[0]:.1f}–%{customdata[1]:.1f}: %{customdata[2]} rides<extra></extra>",
+            + "%{x:.1f}: %{y:.1%} of them per "
+            + f"{UNIT[measure]}<extra></extra>",
         )  # fmt: skip
-    _style(fig, MEASURE_TITLE[measure], "share of the day's rides", height=500)
+    _style(fig, MEASURE_TITLE[measure], DENSITY_TITLE[measure], height=500)
     _day_legend(fig)
     _share_axis(fig)
     _value_axis(fig, log, shown, "x")

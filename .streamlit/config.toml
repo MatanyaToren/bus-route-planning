@@ -8,3 +8,6 @@ gatherUsageStats = false
 [server]
 address = "localhost"
 headless = true
+
+[client]
+toolbarMode = "minimal"

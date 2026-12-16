@@ -1,10 +1,10 @@
 import streamlit as st
 
-from transit.plots import HOUR_OF_DAY, stretch_histograms_by_day, stretch_medians_by_day
+from transit.plots import HOUR_OF_DAY, smoothing_rule, stretch_densities_by_day, stretch_medians_by_day
 from transit.schemas import RideQuality, StretchTime
 from transit.store import available_days
 from transit.viewer.common import figure, page, show
-from transit.viewer.stretch import StretchChoice, pick_log, pick_resolution, pick_shown, pick_step, pick_stretch
+from transit.viewer.stretch import StretchChoice, pick_log, pick_shown, pick_smoothing, pick_step, pick_stretch
 
 page(
     "Day by day",
@@ -31,12 +31,12 @@ def medians(stretch: StretchChoice) -> None:
 
 
 @st.fragment
-def histograms(stretch: StretchChoice) -> None:
+def distribution(stretch: StretchChoice) -> None:
     measure = stretch.of.measure
-    with figure("Distribution within a period", "One line per day, of the rides that start within the period. Each point is the share of rides in one step of the resolution."):
+    with figure("Distribution within a period", "One curve per day, of the rides that start within the period."):
         clock = [4 + i / 6 for i in range(24 * 6 + 1)]
         first, last = st.select_slider(
-            "Period", clock, value=(clock[66], clock[90]), key="histograms_period",
+            "Period", clock, value=(clock[66], clock[90]), key="distribution_period",
             format_func=lambda h: f"{int(h + 1e-6) % 24:02d}:{round(h * 60) % 60:02d}",
         )  # fmt: skip
         times = StretchTime.validate(stretch.times.filter(HOUR_OF_DAY.is_between(first - 1e-6, last - 1e-6, closed="left")))
@@ -45,13 +45,13 @@ def histograms(stretch: StretchChoice) -> None:
             return
         left, middle, right = st.columns([2, 2, 1])
         with left:
-            shown = pick_shown(times, measure, "histograms")
+            shown = pick_shown(times, measure, "distribution")
         with middle:
-            resolution = pick_resolution(shown, measure, f"histograms_{stretch.key}")
+            width = pick_smoothing(smoothing_rule(times, measure), measure, f"distribution_{stretch.key}")
         with right:
-            log = pick_log("histograms")
-        show(stretch_histograms_by_day(times, measure, resolution, all_days, shown, log), "histograms")
+            log = pick_log("distribution")
+        show(stretch_densities_by_day(times, measure, width, all_days, shown, log), "distribution")
 
 
 medians(stretch)
-histograms(stretch)
+distribution(stretch)

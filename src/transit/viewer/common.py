@@ -89,10 +89,15 @@ def pick_line(rides: DataFrame[Ride], key: str) -> str | None:
         for k, n, short, long, op in lines.rows()
     }
     keys = list(names)
-    wanted = st.session_state.get("line")
-    line = st.selectbox("Line", keys, index=keys.index(wanted) if wanted in names else 0, format_func=names.__getitem__, key=key)
-    st.session_state["line"] = line
-    return line
+
+    def remember() -> None:
+        st.session_state["line"] = st.session_state[key]
+
+    # "line" may have been set elsewhere, by a link or a random ride, so the list follows it.
+    if st.session_state.get("line") not in names:
+        st.session_state["line"] = keys[0]
+    st.session_state[key] = st.session_state["line"]
+    return st.selectbox("Line", keys, format_func=names.__getitem__, key=key, on_change=remember)
 
 
 def open_ride(day: date, ride_id: int) -> None:

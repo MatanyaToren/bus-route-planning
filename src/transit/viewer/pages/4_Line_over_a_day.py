@@ -4,7 +4,7 @@ import streamlit as st
 from transit.plots import line_diagram
 from transit.schemas import Pattern, PlannedRide, Position, Ride
 from transit.store import read_patterns, read_rows
-from transit.viewer.common import load, open_ride, page, pick_day, pick_line, pick_modes
+from transit.viewer.common import load, open_ride, page, pick_day, pick_line
 
 page(
     "One line, one day",
@@ -13,8 +13,7 @@ page(
 )
 with st.sidebar:
     day = pick_day()
-    modes = pick_modes()
-    line = pick_line(Ride.validate(load(Ride, day).filter(pl.col("mode").is_in(modes))), key="line_day")
+    line = pick_line(load(Ride, day), key="line_day")
 if line is None:
     st.stop()
 rides = Ride.validate(load(Ride, day).filter(pl.col("line_key") == line))

@@ -11,7 +11,7 @@ from transit.plots import ACTION_LABEL, STATUS_LABEL, ride_diagram, ride_map
 from transit.schemas import Location, Passage, Pattern, Ride, RideQuality, RoutePoint
 from transit.store import available_days, read_patterns, read_road, read_rows
 from transit.viewer.columns import headings
-from transit.viewer.common import figure, load, page, pick_day, pick_line, pick_modes, show
+from transit.viewer.common import figure, load, page, pick_day, pick_line, show
 
 page(
     "One ride",
@@ -34,14 +34,12 @@ if linked and linked[0] in available_days(Ride):
 with st.sidebar:
     day = pick_day()
     rides = load(Ride, day)
-    modes = pick_modes()
-    among = Ride.validate(rides.filter(pl.col("mode").is_in(modes)))
-    if st.button("Random ride", width="stretch") and among.height:
-        chosen = among.sample(1)
+    if st.button("Random ride", width="stretch"):
+        chosen = rides.drop_nulls("line_key").sample(1)
         st.session_state["ride_id"], st.session_state["line"] = chosen["ride_id"][0], chosen["line_key"][0]
-    line = pick_line(among, key="ride_line")
+    line = pick_line(rides, key="ride_line")
     current = st.session_state.get("ride_id")
-    of_line = among.filter(pl.col("line_key") == line) if line else among.head(0)
+    of_line = rides.filter(pl.col("line_key") == line) if line else rides.head(0)
     options = of_line.sort("scheduled_start").with_columns(at=local_wall_clock(pl.col("scheduled_start")).dt.strftime("%H:%M"))
     names = dict(options.select("ride_id", "at").rows())
     if current is not None and current not in names and rides.filter(pl.col("ride_id") == current, pl.col("line_key").is_null()).height:

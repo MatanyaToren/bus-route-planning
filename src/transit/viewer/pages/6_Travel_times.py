@@ -51,7 +51,7 @@ def box_plots(stretch: StretchChoice) -> None:
     measure = stretch.of.measure
     with figure(
         "Box plots by time of day",
-        "Each ride is a point, spread sideways where many took about the same time. The box holds the middle half of the rides. Click a point to open its ride." + mixed,
+        "Each ride is a point, spread sideways where many took about the same time. The box holds the middle half of the rides, and needs 5 of them. Click a point to open its ride." + mixed,
     ):
         step = pick_step("box")
         left, right = st.columns([3, 1])
@@ -66,7 +66,7 @@ def box_plots(stretch: StretchChoice) -> None:
 @st.fragment
 def height_map(stretch: StretchChoice) -> None:
     measure = stretch.of.measure
-    with figure("Height map", "Each column is a histogram of one time step. Darker means more of its rides took that long." + mixed):
+    with figure("Height map", "Each column is a histogram of one time step. Red means more of its rides took that long. A step with few rides is less certain: hover to see how many it has." + mixed):
         step = pick_step("map")
         left, middle, right = st.columns([2, 2, 1])
         with left:
@@ -82,7 +82,7 @@ def height_map(stretch: StretchChoice) -> None:
 def spread(stretch: StretchChoice) -> None:
     with figure(
         "Median and spread around each moment",
-        "From the rides within a window that slides through the day. If a narrower window makes the band thinner, part of the spread was the change over time." + mixed,
+        "From the rides within a window that slides through the day. If a narrower window makes the band thinner, part of the spread was the change over time. The band needs 8 rides in the window." + mixed,
     ):
         left, right = st.columns([3, 1])
         with left:

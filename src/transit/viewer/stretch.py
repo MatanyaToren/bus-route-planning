@@ -12,10 +12,10 @@ from transit.plots import Measure, Shown, shown_range
 from transit.quality import same_stretch, stretch_times
 from transit.schemas import Passage, Pattern, Ride, RideQuality, StretchTime
 from transit.store import available_days, read_days, read_patterns, read_rows
-from transit.viewer.common import pick_line, pick_modes
+from transit.viewer.common import pick_line
 
 MEASURES: dict[str, Measure] = {"Travel time": "travel_time", "Speed": "speed"}
-STEPS = [10, 15, 20, 30, 60, 120, 240]
+STEPS = [10, 15, 20, 30, 45, 60, 90, 120]
 
 
 @dataclass
@@ -25,7 +25,7 @@ class LineChoice:
     pattern_id: int
     stops: DataFrame[Pattern]
     rides: DataFrame[Ride]
-    """Of this line, or of every line when others are included."""
+    """Of every line. Without trains: their stop times are not usable yet."""
     measure: Measure
 
     @property
@@ -68,7 +68,6 @@ def _follow_link(all_days: list[date]) -> None:
         return
     line = asked["line"]
     st.session_state["line"] = line
-    st.session_state.pop("stretch_line", None)
     for key, name in zip(stretch_keys(line), ("from", "to")):
         st.session_state[key] = int(asked[name])
     st.session_state["shared_days"] = [d for d in all_days if "day" not in asked or d == date.fromisoformat(asked["day"])]
@@ -84,20 +83,26 @@ def pick_line_choice() -> LineChoice:
     days = st.multiselect("Days", all_days, key="shared_days", format_func=lambda d: f"{d:%a %d %b}")
     if not days:
         st.stop()
-    modes = pick_modes()
-    every = Ride.validate(read_days(Ride, days).filter(pl.col("mode").is_in(modes)))
-    line = pick_line(every, key="stretch_line")
+    rides = Ride.validate(read_days(Ride, days).filter(pl.col("mode") != "train"))
+    line = pick_line(rides, key="stretch_line")
     if line is None:
         st.stop()
-    of_line = Ride.validate(every.filter(pl.col("line_key") == line))
-    pattern_id = of_line.sort("scheduled_start")["pattern_id"][-1]
+    pattern_id = rides.filter(pl.col("line_key") == line).sort("scheduled_start")["pattern_id"][-1]
     stops = Pattern.validate(read_patterns().filter(pl.col("pattern_id") == pattern_id).sort("stop_sequence"))
+    measure = MEASURES[st.radio("Show", list(MEASURES), key="shared_measure", horizontal=True)]
+    return LineChoice(days, line, pattern_id, stops, rides, measure)
+
+
+def pick_lines(of: LineChoice, rides: DataFrame[Ride]) -> DataFrame[Ride]:
+    """Offers to leave out the other lines among these rides, if there are any."""
+    alone = Ride.validate(rides.filter(pl.col("line_key") == of.line))
+    if alone.height == rides.height:
+        return rides
     together = st.toggle(
         "Include other lines", key="shared_together",
         help="Every line that drives the same stops in the same order, over the same road. A line that skips one of the stops, or starts at the first of them, is left out.",
     )  # fmt: skip
-    measure = MEASURES[st.radio("Show", list(MEASURES), key="shared_measure", horizontal=True)]
-    return LineChoice(days, line, pattern_id, stops, every if together else of_line, measure)
+    return rides if together else alone
 
 
 def pick_stretch() -> StretchChoice:
@@ -115,7 +120,7 @@ def pick_stretch() -> StretchChoice:
 
     patterns = read_patterns()
     runs = same_stretch(patterns, of.pattern_id, start, end)
-    rides = Ride.validate(of.rides.filter(pl.col("pattern_id").is_in(runs["pattern_id"].implode())))
+    rides = pick_lines(of, Ride.validate(of.rides.filter(pl.col("pattern_id").is_in(runs["pattern_id"].implode()))))
     ends = pl.any_horizontal(pl.col("stop_sequence").is_in(runs[c].unique().implode()) for c in ("from_sequence", "to_sequence"))
     times = stretch_times(read_rows(Passage, of.days, pl.col("ride_id").is_in(rides["ride_id"].implode()) & ends), patterns, runs)
     return StretchChoice(of, start, end, rides, times)
@@ -125,7 +130,7 @@ def pick_stretch() -> StretchChoice:
 
 
 def pick_step(key: str, label: str = "Time step") -> int:
-    return st.radio(label, STEPS, index=3, horizontal=True, key=f"{key}_step", format_func=lambda m: f"{m} min" if m < 60 else f"{m // 60} h")
+    return st.radio(label, STEPS, index=3, horizontal=True, key=f"{key}_step", format_func=lambda m: f"{m} min")
 
 
 def pick_log(key: str) -> bool:
@@ -145,11 +150,29 @@ def pick_shown(times: DataFrame[StretchTime], measure: Measure, key: str) -> Sho
 
 def pick_resolution(shown: Shown, measure: Measure, key: str) -> float:
     """In the unit of the axis. Starts near 30 steps over the axis, whatever the length of the stretch."""
-    choices = [5, 10, 15, 20, 30, 60, 120, 300] if measure == "travel_time" else [0.5, 1, 2, 5, 10]
+    choices = list(range(5, 181, 5)) if measure == "travel_time" else [k / 2 for k in range(1, 21)]
     per_unit = 60 if measure == "travel_time" else 1  # seconds to the minutes of the axis
     usual = min(choices, key=lambda r: abs(r - (shown[1] - shown[0]) * per_unit / 30))
     chosen = st.select_slider(
         "Travel time resolution" if measure == "travel_time" else "Speed resolution", choices, value=usual, key=f"{key}_{measure}_resolution",
-        format_func=lambda r: f"{r:g} km/h" if measure == "speed" else f"{r} s" if r < 60 else f"{r // 60} min",
+        format_func=lambda r: f"{r:g} km/h" if measure == "speed" else f"{r} s",
     )  # fmt: skip
+    return chosen / per_unit
+
+
+def pick_smoothing(rule: float, measure: Measure, key: str) -> float:
+    """Width of the Gaussian kernel, in the unit of the axis. Follows the rule until it is moved by hand."""
+    choices = list(range(5, 181, 5)) if measure == "travel_time" else [k / 4 for k in range(1, 21)]
+    per_unit, unit = (60, "s") if measure == "travel_time" else (1, "km/h")  # seconds to the minutes of the axis
+    slider, moved = f"{key}_smoothing", f"{key}_smoothing_moved"
+    if slider not in st.session_state:
+        st.session_state[moved] = False
+    if not st.session_state[moved]:
+        st.session_state[slider] = min(choices, key=lambda w: abs(w - rule * per_unit))
+    chosen = st.select_slider(
+        "Smoothing", choices, key=slider, format_func=lambda w: f"{w:g} {unit}", on_change=lambda: st.session_state.update({moved: True}),
+        help="Each ride counts as a small bell curve around its value, and the curves are added up. This is the standard deviation of that bell. "
+        "Too narrow shows every single ride as a bump; too wide merges separate groups of rides.",
+    )  # fmt: skip
+    st.caption(f"Silverman's rule gives {rule * per_unit:.{0 if unit == 's' else 1}f} {unit}. It smooths too much where there are two peaks.")
     return chosen / per_unit

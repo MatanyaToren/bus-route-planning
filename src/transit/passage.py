@@ -200,7 +200,8 @@ def passage_times(
 ) -> DataFrame[Passage]:
     """One row per ride and stop of its pattern. Rides without a pattern give no rows.
 
-    A stop the vehicle may have skipped on a detour is marked, not timed as if it had been passed.
+    Arrival and departure are judged separately: a vehicle seen reaching a stop and then silent for long has a
+    good arrival and a doubtful departure. A stop the vehicle may have skipped on a detour is not timed.
     """
     stop_rows = (
         rides.select("ride_id", "pattern_id", day="service_day")
@@ -219,8 +220,6 @@ def passage_times(
 
     n = stop_rows.height
     at = stop_rows["along_road_m"].to_numpy()
-    needs_arrival = ~stop_rows["is_first"].to_numpy()
-    needs_departure = ~stop_rows["is_last"].to_numpy()
     arr, dep, arr_gap, dep_gap, arr_away, dep_away = (np.full(n, np.nan) for _ in range(6))
     for ride, here in _slices(stop_rows["ride_id"].to_numpy()):
         rows = reports_of.get(ride)
@@ -230,16 +229,15 @@ def passage_times(
         arr[here], arr_gap[here], arr_away[here] = _crossing(distance, report_t[rows], report_detour[rows], at[here], "left")
         dep[here], dep_gap[here], dep_away[here] = _crossing(distance, report_t[rows], report_detour[rows], at[here], "right")
 
-    def worse(of_arrival: Floats, of_departure: Floats) -> Floats:
-        return np.fmax(np.where(needs_arrival, of_arrival, np.nan), np.where(needs_departure, of_departure, np.nan))
-
     arr[arr_away == 1], dep[dep_away == 1] = np.nan, np.nan
-    missing = (needs_arrival & np.isnan(arr)) | (needs_departure & np.isnan(dep))
-    status = np.select(
-        [worse(arr_away, dep_away) == 1, missing, worse(arr_gap, dep_gap) > LONG_GAP_S * US_PER_S],
-        ["detour", "no_report_on_one_side", "long_report_gap"],
-        default="timed",
-    )
+
+    def verdict(time: Floats, gap: Floats, away: Floats, has_one: NDArray[np.bool_]) -> pl.Series:
+        why = np.select(
+            [away == 1, np.isnan(time), gap > LONG_GAP_S * US_PER_S],
+            ["detour", "no_report_on_one_side", "long_report_gap"],
+            default="timed",
+        )
+        return pl.select(pl.when(pl.Series(has_one)).then(pl.Series(why, dtype=pl.String))).to_series()
 
     def moment(values: Floats) -> pl.Series:
         us = pl.Series(values).fill_nan(None).round().cast(pl.Int64)
@@ -253,7 +251,8 @@ def passage_times(
             t_dep=moment(dep),
             arr_report_gap_s=seconds(arr_gap),
             dep_report_gap_s=seconds(dep_gap),
-            status=pl.Series(status, dtype=pl.String),
+            arr_status=verdict(arr, arr_gap, arr_away, ~stop_rows["is_first"].to_numpy()),
+            dep_status=verdict(dep, dep_gap, dep_away, ~stop_rows["is_last"].to_numpy()),
             cell_y=(pl.col("stop_lat") * KM_PER_DEGREE_LAT / CELL_KM).floor().cast(pl.Int32),
             cell_x=(pl.col("stop_lon") * KM_PER_DEGREE_LON / CELL_KM).floor().cast(pl.Int32),
     ).with_columns(day_part=day_part(pl.coalesce("t_arr", "t_dep")))

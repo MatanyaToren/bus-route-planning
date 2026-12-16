@@ -34,7 +34,7 @@ EXPLAIN = {
     "Longest time between two reports": "The longest time from one report of the ride to its next. This is between reports, not between stops. "
     "A bus that leaves the study area and comes back also shows a long time here.",
     "Most reports off the route": "Reports over 50 m from the official route.",
-    "Fewest stops timed": "Share of the ride's timetable stops that got a reliable time.",
+    "Fewest stops timed": "Share of the ride's timetable stops that got a reliable arrival.",
     "Most rows unusable": "Rows removed for a wrong clock, bad coordinates, being far in time from the rest of the ride, or a line that is not in the timetable.",
     "Line not in the timetable": "These rides have no official route, so no stop can be timed.",
 }

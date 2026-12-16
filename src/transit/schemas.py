@@ -16,6 +16,9 @@ from transit.config import DAY_PARTS, MODES
 UTC = Annotated[pl.Datetime, "us", "UTC"]
 
 PASSAGE_STATUSES = ["timed", "long_report_gap", "detour", "no_report_on_one_side"]
+"""Verdict on one arrival or one departure."""
+STOP_RESULTS = ["timed", "one_side_timed", "long_report_gap", "detour", "no_report_on_one_side"]
+"""Summary of a stop, for display: `one_side_timed` means a good arrival or departure, but not both."""
 CLEANING_ACTIONS = ["repeated", "bad_clock", "bad_coordinates", "line_not_in_timetable", "far_in_time", "off_route"]
 CALENDAR_KINDS = ["holiday", "school_vacation", "disruption"]
 
@@ -215,7 +218,8 @@ class Passage(Table):
     t_dep: UTC = pa.Field(nullable=True)
     arr_report_gap_s: float = pa.Field(nullable=True, ge=0)
     dep_report_gap_s: float = pa.Field(nullable=True, ge=0)
-    status: str = pa.Field(isin=PASSAGE_STATUSES)
+    arr_status: str = pa.Field(isin=PASSAGE_STATUSES, nullable=True, description="null at the first stop, which has no arrival")
+    dep_status: str = pa.Field(isin=PASSAGE_STATUSES, nullable=True, description="null at the last stop, which has no departure")
 
     class Config(Table.Config):
         unique = ["ride_id", "stop_sequence"]
@@ -226,8 +230,9 @@ class Passage(Table):
 
     @pa.dataframe_check
     def timed_has_a_time(cls, data: PolarsData) -> pl.LazyFrame:
-        has_time = pl.col("t_arr").is_not_null() | pl.col("t_dep").is_not_null()
-        return _check(data, (pl.col("status") != "timed") | has_time)
+        good_arrival = (pl.col("arr_status") != "timed") | pl.col("t_arr").is_not_null()
+        good_departure = (pl.col("dep_status") != "timed") | pl.col("t_dep").is_not_null()
+        return _check(data, (good_arrival & good_departure).fill_null(True))
 
 
 class HiddenReport(Table):

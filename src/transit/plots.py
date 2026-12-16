@@ -11,8 +11,8 @@ from plotly.subplots import make_subplots
 
 from transit.config import MODES, ON_ROUTE_M, operator_name
 from transit.days import local_wall_clock
+from transit.quality import stop_result
 from transit.schemas import (
-    PASSAGE_STATUSES,
     ClassifiedLocation,
     CleaningAction,
     HiddenReport,
@@ -24,24 +24,26 @@ from transit.schemas import (
     Position,
     Ride,
     RoutePoint,
+    STOP_RESULTS,
     StretchTime,
 )
 
 BLUE, ORANGE, AQUA, VIOLET = "#257de0", "#f47230", "#00b894", "#6a4ce2"
 INK, INK_2, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
-GOOD, WARNING, CRITICAL, NEUTRAL = "#0aac23", "#fbb315", "#dc3c3d", "#9c9c9c"
+GOOD, LIGHT_GOOD, WARNING, CRITICAL, NEUTRAL = "#0aac23", "#93dba0", "#fbb315", "#dc3c3d", "#9c9c9c"
 BLUES = ["#f4f9ff", "#cce3fd", "#84b9f3", "#338ced", "#1b64be", "#0e3d7e"]
 
 MODE_COLOR = {"bus": BLUE, "light_rail": ORANGE, "train": AQUA}
 MODE_LABEL = {"bus": "Bus", "light_rail": "Light rail", "train": "Train"}
-STATUS_COLOR = {"timed": GOOD, "long_report_gap": WARNING, "detour": VIOLET, "no_report_on_one_side": CRITICAL}
+STATUS_COLOR = {"timed": GOOD, "one_side_timed": LIGHT_GOOD, "long_report_gap": WARNING, "detour": VIOLET, "no_report_on_one_side": CRITICAL}
 STATUS_LABEL = {
     "timed": "timed",
+    "one_side_timed": "only arrival or only departure timed",
     "long_report_gap": "unreliable, over 10 min between reports",
     "detour": "not timed, vehicle off its route",
     "no_report_on_one_side": "not timed, no report before or after it",
 }
-STATUS_SYMBOL = {"timed": "circle", "long_report_gap": "diamond", "detour": "square", "no_report_on_one_side": "x"}
+STATUS_SYMBOL = {"timed": "circle", "one_side_timed": "circle", "long_report_gap": "diamond", "detour": "square", "no_report_on_one_side": "x"}
 ACTION_LABEL = {
     "repeated": "Repeated report, removed",
     "bad_clock": "Vehicle clock wrong, removed",
@@ -142,7 +144,7 @@ def ride_diagram(
             )  # fmt: skip
     # A wrong counter can claim 100 km on a 10 km route. The axis follows the route.
     top = max([*stops["along_road_m"], *used["along_road_m"], 1.0]) * 1.05
-    named = passages.join(stops.select("stop_sequence", "stop_name", at_m="along_road_m"), on="stop_sequence")
+    named = passages.with_columns(status=stop_result()).join(stops.select("stop_sequence", "stop_name", at_m="along_road_m"), on="stop_sequence")
 
     bracket = _brackets(used, passages).join(stops.select("stop_sequence", at_m="along_road_m"), on="stop_sequence")
     bracket = bracket.with_columns(
@@ -155,7 +157,7 @@ def ride_diagram(
         x=xs, y=ys, mode="lines+markers", name="from the report before to the report after", hoverinfo="skip",
         line={"color": AXIS, "width": 1.5}, marker={"symbol": "line-ns-open", "size": 6, "color": AXIS},
     )  # fmt: skip
-    for status in PASSAGE_STATUSES:
+    for status in STOP_RESULTS:
         some = named.filter(pl.col("status") == status).with_columns(
             arr=local_wall_clock(pl.col("t_arr")), dep=local_wall_clock(pl.col("t_dep"))
         )
@@ -170,13 +172,17 @@ def ride_diagram(
             marker={"size": 9, "color": STATUS_COLOR[status], "symbol": STATUS_SYMBOL[status]},
             customdata=[
                 v
-                for seq, name, code, gap in some.select(
-                    "stop_sequence", "stop_name", "stop_code", pl.max_horizontal("arr_report_gap_s", "dep_report_gap_s")
+                for seq, name, code, arr_gap, dep_gap in some.select(
+                    "stop_sequence", "stop_name", "stop_code", "arr_report_gap_s", "dep_report_gap_s"
                 ).rows()
-                for v in ((seq, name, code, gap), (seq, name, code, gap), (None,) * 4)
+                for v in (
+                    (seq, name, code, f"arrival between reports {arr_gap or 0:.0f} s apart"),
+                    (seq, name, code, f"departure between reports {dep_gap or 0:.0f} s apart"),
+                    (None,) * 4,
+                )
             ],
             hovertemplate="estimated %{x|%H:%M:%S}<br>stop %{customdata[0]} %{customdata[1]} (%{customdata[2]})"
-            "<br>%{customdata[3]:.0f} s between the reports around it<extra></extra>",
+            "<br>%{customdata[3]}<extra></extra>",
         )  # fmt: skip
     _style(fig, "local time", "distance along the route, m", height=620)
     fig.update_yaxes(range=[-0.04 * top, top])
@@ -197,8 +203,8 @@ def ride_map(
     )  # fmt: skip
     reports = classified.filter(pl.col("action").is_in(["used", "off_route"])).sort("t")
     reports = reports.with_columns(local=local_wall_clock(pl.col("t")))
-    placed = stops.join(passages.select("stop_sequence", "status", "t_arr"), on="stop_sequence", how="left")
-    for status in PASSAGE_STATUSES:
+    placed = stops.join(passages.select("stop_sequence", status=stop_result()), on="stop_sequence", how="left")
+    for status in STOP_RESULTS:
         some = placed.filter(pl.col("status") == status)
         if some.height:
             fig.add_scattermap(
@@ -315,14 +321,14 @@ def _share_bars(counts: pl.DataFrame, kinds: list[str], labels: dict[str, str], 
 
 @pa.check_types
 def status_bars(passages: DataFrame[Passage], rides: DataFrame[Ride]) -> go.Figure:
-    """Share of timetable stops by passage status, per operator."""
+    """Share of timetable stops by result, per operator."""
     counts = (
         passages.join(rides.select("ride_id", "operator_ref"), on="ride_id")
-        .group_by("operator_ref", kind="status")
+        .group_by("operator_ref", kind=stop_result())
         .agg(n=pl.len())
         .with_columns(total=pl.col("n").sum().over("operator_ref"))
     )
-    return _share_bars(counts, PASSAGE_STATUSES, STATUS_LABEL, STATUS_COLOR)
+    return _share_bars(counts, STOP_RESULTS, STATUS_LABEL, STATUS_COLOR)
 
 
 # --- one line on one day ----------------------------------------------------------------

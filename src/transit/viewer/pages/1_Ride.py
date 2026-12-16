@@ -69,7 +69,7 @@ EXPLAIN = {
     "Reports used": "Different reports within 50 m of the official route.",
     "Typical report gap": "Median time from one report to the next.",
     "Longest report gap": "Longest time from one report to the next, on or off the route.",
-    "Stops timed": "Stops with a reliable time. For buses, only stops inside the study area count.",
+    "Stops timed": "Stops with a reliable arrival (for the first stop, departure). For buses, only stops inside the study area count.",
     "Off the route": "Reports over 50 m from the official route. Not used for stop times.",
 }
 figures = {
@@ -93,7 +93,7 @@ st.subheader("Stops")
 table = passages.join(stops.select("stop_sequence", "stop_name", "along_road_m"), on="stop_sequence")
 clock = [local_wall_clock(pl.col(c)).dt.strftime("%H:%M:%S").alias(n) for c, n in (("t_arr", "arrival"), ("t_dep", "departure"))]
 shown = table.sort("stop_sequence").select(
-    "stop_sequence", "stop_code", "stop_name", "along_road_m", *clock, "arr_report_gap_s", "dep_report_gap_s", pl.col("status").replace(STATUS_LABEL)
+    "stop_sequence", "stop_code", "stop_name", "along_road_m", *clock, "arr_report_gap_s", pl.col("arr_status").replace(STATUS_LABEL), "dep_report_gap_s", pl.col("dep_status").replace(STATUS_LABEL)
 )
 st.dataframe(shown, hide_index=True, width="stretch", column_config=headings(shown))
 with st.expander("Raw rows and what cleaning decided"):

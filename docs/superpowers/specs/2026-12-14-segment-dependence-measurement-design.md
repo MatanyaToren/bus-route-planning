@@ -252,7 +252,9 @@ From spot checks of the archive:
 - **Reports far in time from their ride are removed, and the stops around them count as missing.** *(Decided by the user, 2026-12-16.)* A ride is cut wherever it is silent for over 30 minutes. The part that drove the most of the route is kept. The rest is garbage of two kinds: an old stored position sent at the start of a ride, and a vehicle that keeps a ride's number for hours after it. The number of reports does not tell the parts apart, because a parked vehicle can report more than a driving one.
   - The limit comes from 15 December. Silences of 10–15, 15–20, 20–25, 25–30 and 30–35 minutes number 1,773, 592, 293, 91 and 37; from about 35 minutes the count levels off into a tail that lasts for hours. On 10 December (Hanukkah, weaker coverage) the fall is slower, with no clear break before about an hour.
   - It removes 1,157 reports from 177 rides on 15 December and 9,165 from 1,012 rides on 10 December (bus and light rail). Some of it is probably genuine driving: 8 and 77 of the removed parts covered more than 2 km on their route.
-  - Silences of 10 to 30 minutes stay in the data, but a stop time estimated across one is marked `long_report_gap` and not used.
+  - Silences of 10 to 30 minutes stay in the data, but an arrival or departure estimated across one is marked `long_report_gap` and not used.
+- **Arrival and departure are judged separately.** *(After the user's review, 2026-12-16.)* A bus seen reaching a stop and then silent for 13 minutes has a good arrival and an unknown departure. One verdict per stop threw away both.
+- **The error depends on the time between the two reports, and hardly on how near they are to the stop.** Measured by hiding reports of moving vehicles more than 300 m from the ends of their line: 90% of errors are under 37 s at 90–150 s between reports, 63 s at 200–300 s, 97 s at 300–450 s, 142 s at 450–600 s and 194 s at 10–20 minutes. With a report 50–100 m away it is still 171 s at 10–20 minutes, since a vehicle just before a stop may wait there. There is no natural break at 10 minutes, so stage 2 should use this error as a function of the gap, not rely on the cut-off.
 - Interpolation error is measured directly: hide a real report, estimate it from its neighbours, compare. At a gap of about two minutes the median error is 15 s and the 90th percentile 46 s. Real stop times use about half that gap.
 - When a vehicle is seen standing at a stop, its arrival is the first report there and its departure the last. The true arrival is earlier and the true departure later, each by up to one gap. So dwell is underestimated and the travel time around it overestimated. Stage 2 must account for this in the measurement error (6.7).
 - Trains have no road in the file, only station positions, and the feed often places a train at its last station while it is on its way. Their stop times are not usable yet.
@@ -265,7 +267,7 @@ From spot checks of the archive:
 | `ride_id`, `day` | which ride; the day is also the unit for held-out tests and the bootstrap |
 | `t_arr`, `t_dep` | arrival and departure. They differ only when the vehicle was seen standing at the stop |
 | `arr_report_gap_s`, `dep_report_gap_s` | time between the two reports each time was interpolated from: the last before it and the first after it (measurement error, 6.7) |
-| `status` | `timed`, or why the time is not usable: `long_report_gap` (reports over 10 minutes apart), `detour`, `no_report_on_one_side` |
+| `arr_status`, `dep_status` | separate verdicts on the arrival and the departure: `timed`, or why not usable: `long_report_gap` (the reports around it are over 10 minutes apart), `detour`, `no_report_on_one_side` |
 | `day_part` | 04–06, 06–09, 09–15, 15–19, 19–24, 00–04 local |
 | `cell` | 2 km map cell of the stop |
 

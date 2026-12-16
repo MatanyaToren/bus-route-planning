@@ -63,7 +63,7 @@ class StrideClient:
             raise StrideError(f"{query}: {str(rows)[:300]}")
         cached.parent.mkdir(parents=True, exist_ok=True)
         partial = cached.with_suffix(".partial")
-        partial.write_bytes(gzip.compress(body, compresslevel=5)  # exactly as received)
+        partial.write_bytes(gzip.compress(body, compresslevel=5))  # kept exactly as received
         partial.rename(cached)
         return rows
 

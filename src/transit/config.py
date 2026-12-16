@@ -9,6 +9,7 @@ RAW_DIR = DATA_DIR / "raw"
 """Original downloads only. Never edited or deleted; everything else can be rebuilt from them."""
 SNAPSHOT_DIR = RAW_DIR / "snapshots"
 GTFS_DIR = RAW_DIR / "gtfs"
+HISTORY_DIR = RAW_DIR / "history"
 DERIVED_DIR = DATA_DIR / "derived"
 CALENDAR_PATH = DATA_DIR / "reference" / "calendar.csv"
 
@@ -16,6 +17,9 @@ GTFS_URL = "https://openbus-stride-public.s3.eu-west-1.amazonaws.com/gtfs_archiv
 
 SNAPSHOT_HOST = "open-bus-siri-requester.hasadna.org.il"
 SNAPSHOT_PAUSE_S = 0.1  # small static files, fetched one at a time
+
+HISTORY_HOST = "open-bus-stride-api.hasadna.org.il"
+HISTORY_PAUSE_S = 2.0  # each request is a database query on a volunteer-run service
 
 LOCAL_TZ = "Asia/Jerusalem"
 SERVICE_DAY_START_HOUR = 4

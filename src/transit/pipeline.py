@@ -10,6 +10,7 @@ from datetime import date
 from transit import schemas as s
 from transit.days import days_from_command_line
 from transit.gtfs import read_timetable
+from transit.history import has_history, read_day_of_history
 from transit.index import build_by_place
 from transit.passage import classify_locations, cleaning_actions, passage_times, positions_from
 from transit.quality import hidden_reports, planned_coverage, ride_quality, stop_pair_times
@@ -20,7 +21,7 @@ from transit.store import add_patterns, add_roads, available_days, write_day
 
 def process_day(day: date) -> None:
     began = time.monotonic()
-    reports = read_day_of_snapshots(day)
+    reports = read_day_of_history(day) if has_history(day) else read_day_of_snapshots(day)
     seen = observed_rides(reports, day)
     lines, patterns, roads, planned = read_timetable(day, seen["line_ref"].unique().sort().to_list())
     rides = with_lines(seen, lines)

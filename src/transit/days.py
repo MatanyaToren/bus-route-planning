@@ -1,5 +1,6 @@
 """Service days and local hours. A service day runs from 04:00 to 04:00 local time."""
 
+import argparse
 from datetime import date, datetime, time, timezone
 from zoneinfo import ZoneInfo
 
@@ -34,3 +35,16 @@ def study_days(start: date, end: date) -> list[date]:
     """Sunday to Thursday between start and end, both included."""
     days = [start + i * DAY for i in range((end - start).days + 1)]
     return [d for d in days if d.isoweekday() not in (5, 6)]
+
+
+def days_from_command_line(description: str) -> list[date]:
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument("start", nargs="?", type=date.fromisoformat)
+    parser.add_argument("end", nargs="?", type=date.fromisoformat)
+    parser.add_argument("--days", nargs="+", type=date.fromisoformat)
+    args = parser.parse_args()
+    if args.days:
+        return args.days
+    if args.start is None or args.end is None:
+        parser.error("give START and END, or --days")
+    return study_days(args.start, args.end)

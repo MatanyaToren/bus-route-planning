@@ -16,7 +16,7 @@ from transit.config import MAX_GPS_TO_STOP_M, MODES
 UTC = Annotated[pl.Datetime, "us", "UTC"]
 
 PASSAGE_STATUSES = ["ok", "long_gap", "not_bracketed", "no_distance"]
-CLEANING_ACTIONS = ["duplicate", "no_distance", "bad_coordinates", "clamped", "new_run"]
+CLEANING_ACTIONS = ["duplicate", "bad_clock", "no_distance", "bad_coordinates", "clamped", "new_run"]
 CALENDAR_KINDS = ["holiday", "school_vacation", "disruption"]
 
 
@@ -37,14 +37,34 @@ class Location(Table):
 
     id: int
     ride_id: int
-    recorded_at: UTC
+    snapshot_at: UTC = pa.Field(description="when Open Bus received it")
+    recorded_at: UTC = pa.Field(description="when the vehicle says it was measured")
     lat: float = pa.Field(nullable=True)
     lon: float = pa.Field(nullable=True)
     distance_m: float = pa.Field(nullable=True, description="distance from journey start")
     velocity: float = pa.Field(nullable=True)
     operator_ref: int
     line_ref: int
-    gtfs_ride_id: int = pa.Field(nullable=True)
+
+    class Config(Table.Config):
+        unique = ["id"]
+
+
+class SnapshotReport(Table):
+    """One row of a snapshot file, before it is matched to a ride."""
+
+    id: int
+    snapshot_at: UTC
+    recorded_at: UTC
+    operator_ref: int
+    line_ref: int
+    journey_ref: str
+    vehicle_ref: str
+    scheduled_start: UTC
+    lat: float = pa.Field(nullable=True)
+    lon: float = pa.Field(nullable=True)
+    distance_m: float = pa.Field(nullable=True)
+    velocity: float = pa.Field(nullable=True)
 
     class Config(Table.Config):
         unique = ["id"]
@@ -55,6 +75,7 @@ class Ride(Table):
 
     ride_id: int
     gtfs_ride_id: int = pa.Field(nullable=True)
+    journey_ref: str
     vehicle_ref: str = pa.Field(nullable=True)
     scheduled_start: UTC
     operator_ref: int
@@ -118,6 +139,24 @@ class Position(Table):
     def distance_never_decreases_within_run(cls, data: PolarsData) -> pl.LazyFrame:
         step = pl.col("distance_m").diff().over("ride_id", "run_id", order_by="t")
         return _check(data, step.fill_null(0) >= 0)
+
+
+class ClassifiedLocation(Table):
+    """Every raw row with what cleaning decided about it. Positions and actions both come from this."""
+
+    location_id: int
+    ride_id: int
+    t: UTC
+    lat: float = pa.Field(nullable=True)
+    lon: float = pa.Field(nullable=True)
+    velocity: float = pa.Field(nullable=True)
+    raw_distance_m: float = pa.Field(nullable=True)
+    clean_distance_m: float = pa.Field(nullable=True)
+    run_id: pl.Int32 = pa.Field(nullable=True)
+    action: str = pa.Field(isin=["kept", *CLEANING_ACTIONS])
+
+    class Config(Table.Config):
+        unique = ["location_id"]
 
 
 class CleaningAction(Table):
@@ -257,6 +296,39 @@ class StopPairTime(Table):
 
     class Config(Table.Config):
         unique = ["ride_id", "from_sequence"]
+
+
+class PairSpeed(Table):
+    """Speed between two consecutive stops. Computed on demand, not stored."""
+
+    ride_id: int
+    mode: str = pa.Field(isin=MODES)
+    operator_ref: int
+    local_hour: pl.Int8 = pa.Field(ge=0, le=23)
+    from_sequence: int
+    from_code: int
+    to_code: int
+    distance_m: float = pa.Field(ge=0)
+    travel_s: float = pa.Field(gt=0)
+    max_gap_s: float = pa.Field(ge=0)
+    speed_kmh: float = pa.Field(ge=0)
+
+    class Config(Table.Config):
+        unique = ["ride_id", "from_sequence"]
+
+
+class StretchTime(Table):
+    """Travel time of one ride over a chosen run of stops. Computed on demand, not stored."""
+
+    ride_id: int
+    service_day: pl.Date
+    t_dep: UTC
+    local_hour: pl.Int8 = pa.Field(ge=0, le=23)
+    travel_s: float = pa.Field(ge=0)
+    max_gap_s: float = pa.Field(ge=0, description="the longer of the gaps at the two ends")
+
+    class Config(Table.Config):
+        unique = ["ride_id"]
 
 
 class Slowdown(Table):

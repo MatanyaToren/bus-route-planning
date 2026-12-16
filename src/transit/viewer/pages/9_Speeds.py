@@ -1,0 +1,39 @@
+import polars as pl
+import streamlit as st
+
+from transit.config import operator_name
+from transit.plots import speed_by_hour, speed_histogram
+from transit.quality import pair_speeds
+from transit.schemas import PairSpeed, Ride, StopPairTime
+from transit.viewer.common import load, page, pick_day, pick_modes, ride_table, show
+
+IMPOSSIBLE_KMH = {"bus": 120, "light_rail": 180, "train": 180}
+
+page(
+    "Speeds",
+    "Speed between consecutive stops, from leaving one to reaching the next.",
+    "buses that do not slow down in the morning and afternoon peaks, or speeds no vehicle can reach.",
+)
+with st.sidebar:
+    day = pick_day()
+    modes = pick_modes()
+rides = load(Ride, day)
+speeds = PairSpeed.validate(pair_speeds(load(StopPairTime, day), rides).filter(pl.col("mode").is_in(modes)))
+
+st.subheader("By hour")
+st.caption("Line: median. Band: the middle 80% of traversals.")
+show(speed_by_hour(speeds), "hour")
+st.subheader("Distribution")
+show(speed_histogram(speeds), "histogram")
+
+limit = pl.col("mode").replace_strict(IMPOSSIBLE_KMH, return_dtype=pl.Float64)
+too_fast = speeds.filter(pl.col("speed_kmh") > limit)
+st.subheader("Impossible speeds")
+st.caption(f"{too_fast.height:,} of {speeds.height:,} traversals ({too_fast.height / max(1, speeds.height):.2%}): buses over 120 km/h, rail over 180 km/h.")
+worst = too_fast.sort("speed_kmh", descending=True).head(200).join(rides.select("ride_id", "short_name"), on="ride_id", maintain_order="left")
+worst = worst.with_columns(operator=pl.col("operator_ref").map_elements(operator_name, return_dtype=pl.String))
+ride_table(
+    worst.select("ride_id", "mode", "operator", "short_name", "from_sequence", "from_code", "to_code", pl.col("distance_m", "travel_s", "max_gap_s", "speed_kmh").round()),
+    day,
+    key="fast",
+)

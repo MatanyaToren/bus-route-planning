@@ -2,6 +2,7 @@
 
 import gzip
 import hashlib
+import http.client
 import json
 import time
 import urllib.error
@@ -32,7 +33,7 @@ def _http_get(url: str) -> tuple[int, bytes]:
             return response.status, response.read()
     except urllib.error.HTTPError as error:
         return error.code, error.read()
-    except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+    except (OSError, http.client.HTTPException) as error:
         return 599, str(error).encode()  # treated like a server error, so retried
 
 

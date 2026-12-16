@@ -4,9 +4,8 @@
     uv run python -m transit.download --days 2026-12-02 2026-12-10
 """
 
-import argparse
 import time
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 import pandera.polars as pa
@@ -14,12 +13,14 @@ import polars as pl
 from pandera.typing.polars import DataFrame
 
 from transit.config import AREA, CACHE_DIR, DAY, RAIL_MODES
-from transit.days import service_day_bounds, study_days
+from transit.days import days_from_command_line, service_day_bounds
 from transit.schemas import Location, PlannedRide, Ride, RideStop
+from transit.snapshots import fetch_day, read_day_of_snapshots, share_saved
 from transit.store import has_raw, write_day
 from transit.stride import Params, Row, StrideClient
 
 HOUR = timedelta(hours=1)
+ENOUGH_SNAPSHOTS = 0.95
 STOP_BATCH_RIDES = 200
 PLANNED_BATCH_LINES = 100
 
@@ -50,6 +51,7 @@ def _location(r: Row) -> Row:
     return {
         "id": r["id"],
         "ride_id": r["siri_ride__id"],
+        "snapshot_at": datetime.strptime(r["siri_snapshot__snapshot_id"], "%Y/%m/%d/%H/%M").replace(tzinfo=timezone.utc),
         "recorded_at": r["recorded_at_time"],
         "lat": r["lat"],
         "lon": r["lon"],
@@ -57,7 +59,6 @@ def _location(r: Row) -> Row:
         "velocity": r["velocity"],
         "operator_ref": r["siri_route__operator_ref"],
         "line_ref": r["siri_route__line_ref"],
-        "gtfs_ride_id": r["siri_ride__gtfs_ride_id"],
     }
 
 
@@ -67,6 +68,7 @@ def _ride(r: Row) -> Row:
     return {
         "ride_id": r["id"],
         "gtfs_ride_id": r["gtfs_ride_id"],
+        "journey_ref": r["journey_ref"],
         "vehicle_ref": r["vehicle_ref"],
         "scheduled_start": r["scheduled_start_time"],
         "operator_ref": r["siri_route__operator_ref"],
@@ -101,7 +103,7 @@ def _planned_ride(r: Row) -> Row:
     }
 
 
-def download_locations(client: StrideClient, start: datetime, end: datetime) -> DataFrame[Location]:
+def locations_from_api(client: StrideClient, start: datetime, end: datetime) -> DataFrame[Location]:
     """Buses inside the area, and rail everywhere."""
     path = "/siri_vehicle_locations/list"
     parts: list[pl.DataFrame] = []
@@ -120,15 +122,35 @@ def download_locations(client: StrideClient, start: datetime, end: datetime) -> 
     return Location.validate(pl.concat(parts).unique("id", keep="first", maintain_order=True))
 
 
+def locations_from_snapshots(day: date, rides: DataFrame[Ride]) -> DataFrame[Location]:
+    """Same content as the API gives, from the snapshot files, matched to rides by journey."""
+    reports = read_day_of_snapshots(day)
+    key = ["operator_ref", "line_ref", "journey_ref", "vehicle_ref", "scheduled_start"]
+    starts_today = reports.filter(pl.col("scheduled_start").is_between(*service_day_bounds(day), closed="left"))
+    matched = starts_today.join(
+        rides.with_columns(pl.col("vehicle_ref").fill_null("")).select("ride_id", *key), on=key, maintain_order="left"
+    )
+    inside = pl.col("operator_ref").is_in(list(RAIL_MODES)) | pl.col("lat").is_between(AREA["lat_min"], AREA["lat_max"])
+    seen_inside = matched.filter(inside)["ride_id"].unique().implode()
+    print(f"  {reports.height:,} reports; {starts_today.height - matched.height:,} of today's matched no ride", flush=True)
+    return Location.validate(
+        matched.filter(pl.col("ride_id").is_in(seen_inside)).select(list(Location.empty().columns))
+    )
+
+
 def download_day(client: StrideClient, day: date) -> None:
     start, end = service_day_bounds(day)
     began, sent = time.monotonic(), client.requests_sent
-    locations = download_locations(client, start, end)
-
     # A window's end is inclusive in the API, so the first moment of the next day is cut off here.
-    all_rides = to_table(
-        Ride, [_ride(r) for r in client.list_window("/siri_rides/list", {}, "scheduled_start_time", start, end, HOUR)]
-    ).filter(pl.col("scheduled_start") < end)
+    ride_rows = client.list_window("/siri_rides/list", {}, "scheduled_start_time", start, end, HOUR)
+    all_rides = Ride.validate(to_table(Ride, [_ride(r) for r in ride_rows]).filter(pl.col("scheduled_start") < end))
+    if share_saved(day) < ENOUGH_SNAPSHOTS:
+        fetch_day(day)
+    if share_saved(day) >= ENOUGH_SNAPSHOTS:
+        locations = locations_from_snapshots(day, all_rides)
+    else:
+        print(f"  {day}: only {share_saved(day):.0%} of snapshot files available, using the slow API", flush=True)
+        locations = locations_from_api(client, start, end)
     rides = Ride.validate(all_rides.filter(pl.col("ride_id").is_in(locations["ride_id"].unique().implode())))
     kept = Location.validate(locations.filter(pl.col("ride_id").is_in(rides["ride_id"].implode())))
 
@@ -165,19 +187,6 @@ def download_day(client: StrideClient, day: date) -> None:
         f"{client.requests_sent - sent} requests, {(time.monotonic() - began) / 60:.0f} minutes",
         flush=True,
     )
-
-
-def days_from_command_line(description: str) -> list[date]:
-    parser = argparse.ArgumentParser(description=description)
-    parser.add_argument("start", nargs="?", type=date.fromisoformat)
-    parser.add_argument("end", nargs="?", type=date.fromisoformat)
-    parser.add_argument("--days", nargs="+", type=date.fromisoformat)
-    args = parser.parse_args()
-    if args.days:
-        return args.days
-    if args.start is None or args.end is None:
-        parser.error("give START and END, or --days")
-    return study_days(args.start, args.end)
 
 
 def main() -> None:

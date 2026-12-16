@@ -62,5 +62,11 @@ def read_days[S: pa.DataFrameModel](schema: type[S], days: Iterable[date]) -> Da
     return schema.validate(pl.concat([pl.read_parquet(day_path(schema, d)) for d in days]))
 
 
+def read_rows[S: pa.DataFrameModel](schema: type[S], days: Iterable[date], condition: pl.Expr) -> DataFrame[S]:
+    """Only the rows that match, without loading the whole tables."""
+    found = [pl.scan_parquet(day_path(schema, d)).filter(condition) for d in days]
+    return schema.validate(pl.concat(found).collect()) if found else schema.empty()
+
+
 def write_day[S: pa.DataFrameModel](schema: type[S], day: date, df: DataFrame[S]) -> None:
     write_table(schema, day_path(schema, day), df)

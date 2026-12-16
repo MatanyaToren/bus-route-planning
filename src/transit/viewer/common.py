@@ -1,0 +1,92 @@
+"""Pieces shared by the viewer pages."""
+
+from datetime import date
+from pathlib import Path
+
+import pandera.polars as pa
+import plotly.graph_objects as go
+import polars as pl
+import streamlit as st
+from pandera.typing.polars import DataFrame
+
+from transit.config import MODES, operator_name
+from transit.days import local_wall_clock
+from transit.plots import MODE_LABEL
+from transit.schemas import Ride, RideQuality
+from transit.store import available_days, read_day
+
+RIDE_PAGE = str(Path(__file__).parent / "pages" / "1_Ride.py")
+
+
+def page(title: str, shows: str, trouble: str) -> None:
+    """Page header: what is shown, and what a problem would look like."""
+    st.set_page_config(page_title=title, layout="wide")
+    st.title(title)
+    st.markdown(f"{shows}\n\n**A problem would look like:** {trouble}")
+    if not available_days(RideQuality):
+        st.warning("No processed days yet. Run `uv run python -m transit.pipeline --days ...` first.")
+        st.stop()
+
+
+@st.cache_resource(max_entries=24, show_spinner="Reading…")
+def load[S: pa.DataFrameModel](schema: type[S], day: date) -> DataFrame[S]:
+    return read_day(schema, day)
+
+
+def show(fig: go.Figure, key: str) -> None:
+    st.plotly_chart(fig, width="stretch", key=key)
+
+
+def pick_day() -> date:
+    days = available_days(RideQuality)
+    if st.session_state.get("day") not in days:
+        st.session_state["day"] = days[-1]
+    # A widget's own key is cleared when the page changes, so the choice is kept separately.
+    day = st.selectbox("Day", days, index=days.index(st.session_state["day"]), format_func=lambda d: f"{d:%a %d %b %Y}")
+    st.session_state["day"] = day
+    return day
+
+
+def pick_modes() -> list[str]:
+    return st.multiselect("Mode", MODES, default=MODES, format_func=lambda m: MODE_LABEL[m])
+
+
+def pick_line(rides: DataFrame[Ride], key: str) -> str | None:
+    """Choose a line by its number, operator and route. Busiest first."""
+    lines = (
+        rides.drop_nulls("line_key")
+        .group_by("line_key")
+        .agg(pl.len().alias("n"), pl.col("short_name", "long_name", "operator_ref").first())
+        .sort("n", "line_key", descending=[True, False])
+    )
+    if lines.is_empty():
+        st.info("No lines with a timetable here.")
+        return None
+    names = {
+        k: f"{short or '–'} · {operator_name(op)} · {long or ''} · {n} rides"
+        for k, n, short, long, op in lines.rows()
+    }
+    keys = list(names)
+    wanted = st.session_state.get("line")
+    line = st.selectbox("Line", keys, index=keys.index(wanted) if wanted in names else 0, format_func=names.__getitem__, key=key)
+    st.session_state["line"] = line
+    return line
+
+
+def open_ride(day: date, ride_id: int) -> None:
+    st.session_state["open_ride"] = (day, ride_id)
+    st.switch_page(RIDE_PAGE)
+
+
+def ride_table(rows: pl.DataFrame, day: date, key: str) -> None:
+    """A sortable table. Selecting a row offers to open its ride. Needs a `ride_id` column."""
+    times = [c for c, t in rows.schema.items() if t == pl.Datetime("us", "UTC")]
+    shown = rows.with_columns(local_wall_clock(pl.col(c)) for c in times)
+    picked = st.dataframe(shown, hide_index=True, on_select="rerun", selection_mode="single-row", key=key, width="stretch")
+    chosen = picked["selection"]["rows"]
+    if chosen:
+        ride_id = int(rows["ride_id"][chosen[0]])
+        if st.button(f"Open ride {ride_id}", type="primary", key=f"{key}_open"):
+            open_ride(day, ride_id)
+    else:
+        st.caption("Select a row to open the ride.")

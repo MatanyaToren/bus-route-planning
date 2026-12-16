@@ -1,3 +1,5 @@
+from datetime import date
+
 import polars as pl
 import streamlit as st
 
@@ -18,7 +20,16 @@ page(
 MEASURES: dict[str, Measure] = {"Travel time": "travel_time", "Speed": "speed"}
 with st.sidebar:
     all_days = available_days(RideQuality)
-    days = st.multiselect("Days", all_days, default=all_days, format_func=lambda d: f"{d:%a %d %b}")
+    if {"line", "from", "to", "day"} <= set(st.query_params):  # a link to one stretch on one day
+        linked = st.query_params["line"]
+        st.session_state["line"] = st.session_state["times_line"] = linked
+        st.session_state[f"from_{linked}"] = int(st.query_params["from"])
+        st.session_state[f"to_{linked}"] = int(st.query_params["to"])
+        st.session_state["times_days"] = [d for d in all_days if d == date.fromisoformat(st.query_params["day"])]
+        st.query_params.clear()
+    elif "times_days" not in st.session_state:
+        st.session_state["times_days"] = all_days
+    days = st.multiselect("Days", all_days, key="times_days", format_func=lambda d: f"{d:%a %d %b}")
     if not days:
         st.stop()
     modes = pick_modes()

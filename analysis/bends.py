@@ -211,7 +211,7 @@ def examples(t, how, data, rides, shown=6):
     if how == "queue":
         t = t.filter(pl.col("one_sign"), pl.col("z") > 3, pl.col("bend") > 0.6, pl.col("slope_slow") > RISE, pl.col("high") > 1.6).sort("z", descending=True)
     elif how == "flatter":
-        t = t.filter(pl.col("one_sign"), pl.col("z") < -3, pl.col("bend") < -0.6).sort("z")
+        t = t.filter(pl.col("one_sign"), pl.col("z") < -3, pl.col("bend") < -0.6, pl.col("slope_slow") < pl.col("slope_clear") / 2).sort("z")
     else:
         t = t.filter(pl.col("z").abs() < 0.5, pl.col("slope") > 0.5, pl.col("bend_error") < 0.15).sort("spread", descending=True)
     names = dict(data.patterns.unique("stop_code", keep="first").select("stop_code", "stop_name").rows())

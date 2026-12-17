@@ -10,7 +10,7 @@
 
 **Result.** {{bends:plain_behind/queues|d}} of {{bends:plain_behind/pairs|,d}} sections behind (luck: {{bends:plain_behind/queues_by_luck|d}}), in {{bends:places|d}} places. Ahead: {{bends:plain_ahead/queues|d}} (luck: {{bends:plain_ahead/queues_by_luck|d}}). Far away: {{bends:plain_far/queues|d}} (luck: {{bends:plain_far/queues_by_luck|d}}).
 
-![[queue-examples]] The clearest six. Each title: the stops before, between, and after the two sections.
+![[queue-examples]] The clearest six. Titles: the stops before, between, and after the two sections. The fit is drawn over the middle 80% of the half hours.
 
 {{holds:queues}}
 
@@ -36,4 +36,4 @@
 
 ![[straight-examples]] A link without a bend.
 
-![[flatter-examples]] A link that flattens.
+![[flatter-examples]] Links that flatten: the slope at least halves.

@@ -2,9 +2,9 @@
 
 **Question.** Are sections linked because their roads meet, or because the same buses drive both?
 
-![[kinds-drawing]] One real pair of each kind. Circle: start.
+![[kinds-drawing]] One real pair of each kind. Blue and orange: the two sections. Circle: start; arrow: end.
 
-![[meet]] Left: link by kind, at 200–400 m. Right: neighbours on a line, by the share of buses that drive both.
+![[meet]] Left: link by kind, at 200–400 m. Right: neighbours on a line, by the share of buses that drive both. Clear and congested: both sections are; "all" includes mixed pairs.
 
 **Result.** On the same line {{roads_that_meet:kinds/the same line/fixed|pm}}; following without a common line {{roads_that_meet:kinds/follows/fixed|pm}}; near but not touching {{roads_that_meet:kinds/near/fixed|pm}}. Neighbours that share under a quarter of their buses have {{roads_that_meet:in_common/0/link/0/0|.2f}}, and those that share nearly all {{roads_that_meet:in_common/4/link/0/0|.2f}}.
 

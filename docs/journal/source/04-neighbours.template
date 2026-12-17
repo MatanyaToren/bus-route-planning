@@ -6,7 +6,9 @@ Part A of the hypothesis: the link depends on congestion, not on the hour.
 
 ![[road-link]] How much of one stretch's slowness another shows, through different buses. Dots: days.
 
-**Result.** Stretches 8 km apart look nearly as linked as touching ones. Most of this is the whole city filling and emptying, so below the usual of each place and hour is taken off first.
+**Result.** On clear roads the next stretch shows {{=pilot_touching_clear}} of the slowness and one 8 km away {{=pilot_far_clear}}; on jammed ones {{=pilot_touching_jam}} and {{=pilot_far_jam}}. What far stretches share is the whole city filling and emptying, so below the usual of each place and hour is taken off first.
+
+**Limits.** Only the one stretch is in the named state, and the hour is still in. The fall to the right is therefore not how the link changes with congestion; 4.2 measures that.
 
 ## 4.2 Does the link grow with congestion?
 

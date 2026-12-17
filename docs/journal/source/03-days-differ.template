@@ -36,7 +36,7 @@
 
 ## 3.4 How long does a departure last?
 
-![[lasting]] Correlation of a departure with itself, later that day.
+![[lasting]] Correlation of a departure with itself, later that day. "All" includes hours between which the road goes from clear to congested, so it can lie below both.
 
 **Result.** {{neighbours:lasting/0/all/0|.2f}} after half an hour, {{neighbours:lasting/1/all/0|.2f}} after one, {{neighbours:lasting/3/all/0|.2f}} after two, {{neighbours:lasting/5/all/0|.2f}} after four.
 

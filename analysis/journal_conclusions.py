@@ -162,7 +162,7 @@ NUMBERS = {
     "jam_condition_1": percent(lambda r: 1 - bus_share(r, 1, "over 1.8")), "clear_condition_1": percent(lambda r: 1 - bus_share(r, 1, "under 1.1")),
     "jam_condition_8": percent(lambda r: 1 - bus_share(r, 8, "over 1.8")), "clear_condition_8": percent(lambda r: 1 - bus_share(r, 8, "under 1.1")),
     "gap_5": plain(lambda r: over_days(r, lambda v: v["spread"]["by_gap"][0])), "gap_120": plain(lambda r: over_days(r, lambda v: v["spread"]["by_gap"][7])),
-    "pilot_touching": plain(lambda r: over_days(r, lambda v: v["road_link"]["touching, downstream"][0][3])), "pilot_far": plain(lambda r: over_days(r, lambda v: v["road_link"]["over 8 km apart"][0][3])),
+    **{f"pilot_{n}_{w}": plain(lambda r, k=k, i=i: over_days(r, lambda v: v["road_link"][k][0][i])) for n, k in (("touching", "touching, downstream"), ("far", "over 8 km apart")) for w, i in (("clear", 0), ("jam", 3))},
     "same_bus_clear": plain(lambda r: over_days(r, lambda v: v["same_bus"]["estimate"][0])), "same_bus_slow": plain(lambda r: over_days(r, lambda v: v["same_bus"]["estimate"][8])),
     "again_found": lambda r: str(sum(v["found"] for v in R(r, "bends")["plain_behind"]["again"])), "again_again": lambda r: str(sum(v["again"] for v in R(r, "bends")["plain_behind"]["again"])),
     "day_again_found": lambda r: str(sum(v["found"] for v in R(r, "bends")["departures_behind"]["again"])), "day_again_again": lambda r: str(sum(v["again"] for v in R(r, "bends")["departures_behind"]["again"])),

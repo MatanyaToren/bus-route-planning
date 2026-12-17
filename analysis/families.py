@@ -2,7 +2,7 @@
 
 The passages of one section are split by how congested it is at that moment, as the other buses of the same half hour show (at least five).
 Each family is fitted by greatest likelihood on every other day, and judged on the days between: the average log score of a bus,
-and how often buses exceed the family's own limits. Every family gets the same small background (0.3%, spread evenly in log time), so that
+how far the share of buses under a time is from the real one, and how often buses exceed the family's own limits, early and late. Every family gets the same small background (0.3%, spread evenly in log time), so that
 single wrong records do not decide. For reference: a smoothed histogram of the same passages, which has no family at all.
 
 Done for single sections and for runs of three.
@@ -23,7 +23,7 @@ from scipy import optimize, special
 STATES = [1.1, 1.25, 1.5, 1.8, 2.5]
 NAMES = ["under 1.1", "1.1–1.25", "1.25–1.5", "1.5–1.8", "1.8–2.5", "over 2.5"]
 OTHERS, LEAST, MOST_STRETCHES, BACKGROUND = 5, 250, 700, 0.003
-LIMITS = (0.5, 0.8, 0.9, 0.95, 0.99)
+LIMITS = (0.5, 0.8, 0.9, 0.95, 0.99, 0.05, 0.01)  # the last two for buses that are early: what is not over them is under
 LENGTHS = [300, 500, 800]
 CLEARLY = 0.05  # gain per bus from which two groups of buses are plain to see in a histogram
 
@@ -106,7 +106,8 @@ def judge(task):
     many = np.bincount(place(train), minlength=len(grid))
     seen = np.flatnonzero(many)
     tested = place(test)
-    out, whole = {}, []
+    real = np.cumsum(np.bincount(tested, minlength=len(grid))) / len(tested)
+    out, whole, each = {}, [], []
 
     def score(pdf):
         pdf = np.nan_to_num(pdf, nan=0, posinf=0)
@@ -115,25 +116,29 @@ def judge(task):
         cdf = np.cumsum(pdf) * step
         cdf /= cdf[-1]
         middle = cdf - np.diff(cdf, prepend=0) / 2  # a whole second is half below
-        return float(np.log(np.maximum(pdf[tested], 1e-12)).mean()), [float((middle[tested] > q).mean()) for q in LIMITS]
+        each.append(np.log(np.maximum(pdf[tested], 1e-12)))
+        # Against the buses themselves: the largest difference in the share of buses under a time, and how many seconds the early, middle and late times are off.
+        off = float(np.abs(cdf - real).max())
+        seconds = [float((grid[np.searchsorted(cdf, q)] - grid[np.searchsorted(real, q)]) * unit) for q in (0.05, 0.5, 0.95)]
+        return {"score": float(each[-1].mean()), "over": [float((middle[tested] > q).mean()) for q in LIMITS], "off": off, "seconds_off": seconds}
 
     with np.errstate(all="ignore"):
         for name, (density, starts, readable) in FAMILIES.items():
             loss = lambda p: -float(many[seen] @ np.log(np.maximum((1 - BACKGROUND) * np.nan_to_num(density(grid[seen], p)) + BACKGROUND * back[seen], 1e-300)))
             found = min((optimize.minimize(loss, s, method="Nelder-Mead", options={"maxiter": 250 * len(s), "xatol": 1e-3, "fatol": 1e-2}) for s in starts), key=lambda r: r.fun)
-            value, over = score(density(grid, found.x))
-            out[name] = {"score": value, "over": over, "parameters": {k: float(f(found.x)) for k, f in readable.items()}}
+            out[name] = {**score(density(grid, found.x)), "parameters": {k: float(f(found.x)) for k, f in readable.items()}}
         x, width = np.log(grid), 1.06 * np.std(np.log(train)) * len(train) ** -0.2
         smooth = np.zeros(len(grid))
         for i in seen:
             smooth += many[i] * _norm((x - x[i]) / width)
-        value, over = score(smooth / (width * len(train) * grid))
-        out[SMOOTH] = {"score": value, "over": over, "parameters": {}}
+        out[SMOOTH] = {**score(smooth / (width * len(train) * grid)), "parameters": {}}
+    names = list(FAMILIES)
+    gain = each[names.index("two lognormals")] - each[names.index("lognormal")]
     x = np.log(np.concatenate([train, test]))
     q05, q50, q95 = np.quantile(x, (0.05, 0.5, 0.95))
     core = x[np.abs(x - q50) < 1.5]
     z = (core - core.mean()) / core.std()
-    return {**info, "seconds": unit, "train": len(train), "test": len(test), "families": out, "log_spread": float(core.std()), "log_skew": float((z**3).mean()), "log_kurtosis": float((z**4).mean() - 3), "lean": float((q95 + q05 - 2 * q50) / (q95 - q05)), "area": [min(whole), max(whole)]}
+    return {**info, "seconds": unit, "train": len(train), "test": len(test), "families": out, "log_spread": float(core.std()), "log_skew": float((z**3).mean()), "log_kurtosis": float((z**4).mean() - 3), "lean": float((q95 + q05 - 2 * q50) / (q95 - q05)), "area": [min(whole), max(whole)], "two_errors": float(gain.mean() / (gain.std() / np.sqrt(len(gain))))}
 
 
 def tasks(k):
@@ -172,8 +177,8 @@ def summary(cells, which=lambda c: True):
         rng = np.random.default_rng(0)
         again = np.array([(w[i] @ gain[i]) / w[i].sum() for i in rng.integers(0, len(here), (200, len(here)))])
         two = names.index("two lognormals")
-        out[state] = {"cells": len(here), "two_groups": float((gain[:, two] > CLEARLY).mean()), "buses": int(w.sum()), **{k: np.quantile([c[k] for c in here], (0.25, 0.5, 0.75)) for k in ("log_spread", "log_skew", "log_kurtosis", "lean", "now")},
-            "families": {n: {"gain": float(mean[i]), "gain_error": float(again[:, i].std()), "best": float((best == i).mean()) if n != SMOOTH else None, "over": w @ np.array([c["families"][n]["over"] for c in here]) / w.sum(),
+        out[state] = {"cells": len(here), "two_groups": float((gain[:, two] > CLEARLY).mean()), "two_better": float(np.mean([c["two_errors"] > 2 for c in here])), "buses": int(w.sum()), **{k: np.quantile([c[k] for c in here], (0.25, 0.5, 0.75)) for k in ("log_spread", "log_skew", "log_kurtosis", "lean", "now")},
+            "families": {n: {"gain": float(mean[i]), "gain_error": float(again[:, i].std()), "best": float((best == i).mean()) if n != SMOOTH else None, "over": w @ np.array([c["families"][n]["over"] for c in here]) / w.sum(), "off": np.quantile([c["families"][n]["off"] for c in here], (0.1, 0.25, 0.5, 0.75, 0.9)), "seconds_off": np.quantile(np.abs([c["families"][n]["seconds_off"] for c in here]), (0.25, 0.5, 0.75), axis=0), "over_by_cell": np.quantile([c["families"][n]["over"] for c in here], (0.1, 0.25, 0.5, 0.75, 0.9), axis=0),
                              "parameters": {p: np.quantile([c["families"][n]["parameters"][p] for c in here], (0.25, 0.5, 0.75)) for p in here[0]["families"][n]["parameters"]}} for i, n in enumerate(names)}}  # fmt: skip
     return out
 
@@ -213,7 +218,7 @@ def main():
             print(f"\n  now {state}: {r['cells']} cells, {r['buses']:,} buses; spread of the log {r['log_spread'][1]:.2f}, skew {r['log_skew'][1]:+.2f}, lean {r['lean'][1]:+.2f}, kurtosis {r['log_kurtosis'][1]:+.1f}; two groups in {r['two_groups']:.0%}")
             for n, f in sorted(r["families"].items(), key=lambda v: -v[1]["gain"]):
                 p = "  ".join(f"{a} {v[1]:.2f}" for a, v in f["parameters"].items())
-                print(f"    {n:28s} {f['gain']:+.4f} ±{f['gain_error']:.4f}  best {f['best'] or 0:4.0%}  over 95%: {f['over'][3]:.1%}, 99%: {f['over'][4]:.1%}   {p}")
+                print(f"    {n:28s} {f['gain']:+.4f} ±{f['gain_error']:.4f}  best {f['best'] or 0:4.0%}  off {f['off'][2]:.1%}, seconds {np.round(f['seconds_off'][1], 1)}  over 95%: {f['over'][3]:.1%}, 99%: {f['over'][4]:.1%}, under 5%: {1 - f['over'][5]:.1%}, 1%: {1 - f['over'][6]:.1%}   {p}")
         # The same stretch, clear and jammed.
         by = {}
         for c in cells:

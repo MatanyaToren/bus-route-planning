@@ -18,7 +18,7 @@ So for every two sections in a row we drew the time on one against the time on t
 
 *How many pairs look like a queue, and how many we'd get by chance.*
 
-<sub>Data: [bends](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code e050ef127534</sub>
+<sub>Data: [bends](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code da0af6b5b80f</sub>
 
 We found 142 pairs where the section behind acts like this, out of 6,016. By chance we'd get 12. They are in 113 different places.
 
@@ -26,7 +26,7 @@ We found 142 pairs where the section behind acts like this, out of 6,016. By cha
 
 *The six clearest ones. The titles give the stops before, between and after the two sections.*
 
-<sub>Data: [bends](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code e050ef127534</sub>
+<sub>Data: [bends](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code da0af6b5b80f</sub>
 
 > **In over a hundred pairs, the section behind is fine until the one ahead gets really slow, and then it gets slow too, as if a queue backed up into it.** ✓ holds
 
@@ -56,10 +56,10 @@ The bend itself is less clear. We still find 53 pairs with one (by chance 5), bu
 
 *Most pairs are like this. The slower one section is, the slower the other, with no bend.*
 
-<sub>Data: [bends](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code e050ef127534</sub>
+<sub>Data: [bends](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code da0af6b5b80f</sub>
 
 ![A few go the other way: the curve starts steep and then flattens.](figures/flatter-examples.png)
 
 *A few go the other way: the curve starts steep and then flattens.*
 
-<sub>Data: [bends](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code e050ef127534</sub>
+<sub>Data: [bends](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code da0af6b5b80f</sub>

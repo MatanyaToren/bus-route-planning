@@ -4,7 +4,7 @@
 
 ## 1.1 How do we know when a bus was at a stop?
 
-We don't, exactly. Buses report where they are about once a minute, not when they reach a stop. So we take the report just before the stop and the one just after it, and assume the bus drove at a steady speed in between. That gives us a time for 88% of the planned stops.
+We don't, exactly. Buses report where they are about once a minute, not when they reach a stop. So we take the report just before the stop and the one just after it, and assume the bus drove at a steady speed in between. If it was already standing at the stop when it reported, we take the time of that report, which can be too late ([2.7](02-one-section.md#is-it-our-own-stop-times)). That gives us a time for 88% of the planned stops.
 
 ![One ride](figures/ride.png)
 
@@ -24,7 +24,9 @@ To find out, we play a trick. We hide one report, work out from its two neighbou
 
 Around a real stop, the two reports are about a minute apart. In that case (45–75 s) we are off by less than 7 seconds half of the time, and by less than 21 seconds nine times out of ten.
 
-> **Nine out of ten stop times are less than about 20 seconds off.** ✓ holds
+> **For a bus that drives past, nine out of ten stop times are less than about 20 seconds off.** ✓ holds
+
+This only tells us about buses that were moving, because only then does a report give the exact time at a place. In 41% of the cases the bus reported while standing at the stop. Then we only know that it arrived before that, up to a minute earlier, and our time is too late. We can't say yet by how much.
 
 That's not nothing, since a section only takes about 80 seconds to drive. We come back to this in [2.6](02-one-section.md#26-are-we-just-seeing-our-own-timing-errors).
 

@@ -17,7 +17,7 @@ CLEAR, MIDDLE, JAM = "#86b6ef", "#3987e5", "#0d366b"
 GREEN, ORANGE, PURPLE, RED, GREY = "#1baf7a", "#eda100", "#4a3aa7", "#e34948", "#b6bcc6"
 PERIOD_COLORS = [GREY, GREEN, ORANGE, PURPLE, RED]
 USUAL = ["under 1.1", "1.1–1.25", "1.25–1.5", "1.5–1.8", "over 1.8"]
-NOW, USUAL_NAME = "the other buses' time ÷ time on a free road", "usual time ÷ time on a free road"  # congestion on the day, and what is normal for that half hour
+NOW, USUAL_NAME = "congestion (1 = free road)", "usual congestion (1 = free road)"  # on the day, and what is normal for that half hour
 DEPTH = LinearSegmentedColormap.from_list("blue", [PAPER, *BLUES[1:]])
 CONGESTION = LinearSegmentedColormap.from_list("congestion", ["#cfe3fa", "#86b6ef", "#3987e5", "#1f5fb0", "#0d366b"])
 FIGURES = {}
@@ -56,7 +56,10 @@ def finish(fig, path, made):
     """Stamps the data on the picture itself, so that it stays with it when the picture is copied. Refuses a panel without names."""
     if wrong := lacking(fig):
         raise ValueError(f"{path.stem}: {'; '.join(wrong)}")
-    stamp = "   |   ".join(f"{m['script'].split('/')[-1]}: {len(m['days'])} days, {m['days'][0]} to {m['days'][-1]}, code {m['code']}" for _, m in made) or "illustration, no data"
+    by_days = {}
+    for _, m in made:
+        by_days.setdefault(f"{len(m['days'])} days, {m['days'][0]} to {m['days'][-1]}", {})[f"{m['script'].split('/')[-1]} {m['code']}"] = None
+    stamp = "   |   ".join(f"{days}: {', '.join(code)}" for days, code in by_days.items()) or "illustration, no data"
     low = 0.24 / fig.get_figheight()  # the same room for the stamp, in inches, on every figure
     if shared := fig.get_supxlabel():  # the layout would put it on the stamp
         fig.supxlabel("")
@@ -286,7 +289,7 @@ def lines(o):
 @figure("parts", "one_section")
 def parts(o):
     fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 4.2), gridspec_kw={"width_ratios": [1, 1.25]})
-    kinds = (("hour", "time of day", CLEAR), ("day", "today is different", MIDDLE), ("within", "changes within the half hour", JAM), ("bus", "the bus itself", GREY))
+    kinds = (("hour", "time of day", CLEAR), ("day", "today is different", MIDDLE), ("within", "changes within the half hour", JAM), ("bus", "differs from bus to bus", GREY))
     runs = [("1", "1 section"), ("3", "3 sections"), ("8", "8 sections")]
     left = np.zeros(3)
     for k, name, c in kinds:
@@ -336,14 +339,30 @@ def families(m):
     fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.8), sharey=True)
     for ax, k, title in ((axes[0], "1", "One section"), (axes[1], "3", "Three sections in a row")):
         rows = m[k]["by_state"]
-        names = sorted(next(iter(rows.values()))["families"], key=lambda n: np.mean([r["families"][n]["gain"] for r in rows.values()]))
         if k == "1":
-            order = names
+            order = sorted(next(iter(rows.values()))["families"], key=lambda n: -np.mean([r["families"][n]["off"][2] for r in rows.values()]))
         for i, (state, r) in enumerate(rows.items()):
-            ax.plot([max(1000 * r["families"][n]["gain"], -100) for n in order], np.arange(len(order)) + (i - 2.5) * 0.11, "o", ms=5, color=CONGESTION(i / max(len(rows) - 1, 1)), mec=PAPER, mew=0.5, label=state)
-        ax.axvline(0, color=INK, lw=0.9), ax.set_yticks(range(len(order)), order), named(ax, title, "score per bus above the lognormal's, × 1000 (right: better)", "family"), ax.set_xlim(-104, None)
+            ax.plot([100 * r["families"][n]["off"][2] for n in order], np.arange(len(order)) + (i - 2.5) * 0.11, "o", ms=5, color=CONGESTION(i / max(len(rows) - 1, 1)), mec=PAPER, mew=0.5, label=state)
+        ax.set_yticks(range(len(order)), order), named(ax, title, "largest error in the share of buses (points of %; 0 is perfect)", "distribution"), ax.set_xlim(0, None)
     axes[1].set_ylabel(" ")
     fig.legend(*axes[0].get_legend_handles_labels(), loc="outside upper center", ncols=6, title=NOW)
+    return fig
+
+
+@figure("family-limits", "families")
+def family_limits(m):
+    fig, axes = plt.subplots(2, 2, figsize=(10.5, 6), sharey="row", sharex=True)
+    rows = m["1"]["by_state"]
+    x = np.arange(len(rows))
+    for line, share, early, late, top in ((axes[0], 5, 5, 3, 16), (axes[1], 1, 6, 4, 6)):
+        for ax, i, title in ((line[0], early, f"Faster than the limit for the fastest {share}%"), (line[1], late, f"Slower than the limit for the slowest {share}%")):
+            for j, n in enumerate(("lognormal", "two lognormals", "normal")):
+                of = lambda v: 100 * (1 - v if i >= 5 else v)
+                mean = np.array([of(r["families"][n]["over"][i]) for r in rows.values()])
+                q = np.sort([[of(r["families"][n]["over_by_cell"][e][i]) for e in (0, 4)] for r in rows.values()], axis=1)
+                ax.vlines(x + (j - 1) * 0.2, q[:, 0], np.minimum(q[:, 1], top), color=SHOWN[n], lw=2, alpha=0.5), ax.plot(x + (j - 1) * 0.2, mean, "o", color=SHOWN[n], mec=PAPER, label=n)
+            ax.axhline(share, color=INK, lw=1, ls="--"), named(ax, title, NOW, "% of the buses"), ax.set_ylim(0, top), ax.set_xticks(x, list(rows)), ax.tick_params(labelbottom=True)
+    axes[0, 0].legend(fontsize=8.5)
     return fig
 
 
@@ -370,10 +389,87 @@ def family_example(m):
     return fig
 
 
+@figure("two-groups", "two_groups")
+def two_groups(m):
+    fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.6))
+    for ax, kind, title in ((axes[0], "typical", "A typical section, all lines"), (axes[1], "busiest, one line", "The busiest section, one line")):
+        e = m["examples"][kind]
+        n, t = np.array(e["times"], float), (np.arange(len(e["times"])) + 0.5) * e["step"]
+        ax.bar(t, 100 * n / n.sum() / e["step"], width=e["step"], color=BLUES[0], lw=0, label="from our stop times"), ax.plot(t, 100 * np.array(e["intervals"]), color=RED, lw=2, label="without stop times")
+        named(ax, title, "seconds on the section", "% of the buses per second"), ax.set_xlim(0, 250), ax.text(0.98, 0.55, f"{e['buses']:,} buses", transform=ax.transAxes, ha="right", fontsize=8.5, color=MUTED)
+    axes[0].legend(fontsize=8.5)
+    return fig
+
+
+@figure("two-groups-count", "two_groups")
+def two_groups_count(m):
+    fig, (a, b) = panels(2, w=10, h=3.5)
+    rows = m["by_state"]
+    x = np.arange(len(rows))
+    for i, (kind, color, name) in enumerate((("times", BLUES[1], "from our stop times"), ("intervals", RED, "without stop times"), ("made_up", GREY, "simulated, one lognormal"))):
+        a.bar(x + (i - 1) * 0.27, [100 * r[kind] for r in rows.values()], width=0.25, color=color, label=name)
+    a.set_xticks(x, list(rows), rotation=30, ha="right"), a.legend(fontsize=8.5), named(a, "Where two lognormals are clearly better", NOW, "% of the sections")
+    apart, _, share = np.array(m["apart_and_share"]).T
+    b.plot(apart, 100 * share, "o", ms=4, color=RED, alpha=0.5, lw=0, mec="none"), named(b, "The two groups, where there are two", "seconds between their medians", "% of the buses in the slow one"), b.set_ylim(0, 100), b.set_xlim(0, np.quantile(apart, 0.98))
+    return fig
+
+
+@figure("two-groups-congestion", "two_groups")
+def two_groups_congestion(m):
+    rows = m["by_congestion"]
+    fig, axes = plt.subplots(1, len(rows), figsize=(10.5, 3.4), sharex=True, sharey=True)
+    for i, (ax, r) in enumerate(zip(axes, rows)):
+        n, t = np.array(r["times"], float), (np.arange(len(r["times"])) + 0.5) * 5
+        ax.bar(t, 100 * n / n.sum() / 5, width=5, color=BLUES[0], lw=0, label="from our stop times"), ax.plot(t, 100 * np.array(r["intervals"]), color=RED, lw=2, label="without stop times")
+        named(ax, f"Congestion {r['state']}", "seconds on the section", "% of the buses per second" if i == 0 else " "), ax.set_xlim(20, 250), ax.text(0.97, 0.6, f"{r['buses']:,} buses", transform=ax.transAxes, ha="right", fontsize=8.5, color=MUTED)
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="outside upper center", ncols=2, fontsize=8.5)
+    return fig
+
+
+@figure("lights", "lights")
+def lights(m):
+    fig, (a, b) = panels(2, w=10.5, h=3.7)
+    x = (np.arange(len(m["all"]["correlation"])) + 0.5) * m["step"]
+    for k, color, name in (("all", JAM, "all pairs of buses"), ("out_of_step", ORANGE, "only if their reports are out of step")):
+        a.errorbar(x, m[k]["correlation"], 2 * np.array(m[k]["error"]), fmt="o-", color=color, mec=PAPER, label=name)
+    for k, color in zip(m["by_period"], (GREEN, ORANGE, PURPLE, RED)):
+        b.plot(x, m["by_period"][k]["correlation"], "o-", ms=4, color=color, mec=PAPER, label=k)
+    for ax, title in ((a, "Do two buses have the same luck?"), (b, "The same, by time of day")):
+        ax.axhline(0, color=INK, lw=0.8), ax.set_xticks(range(0, 301, 30)), named(ax, title, "seconds between the two buses", "correlation"), ax.legend(fontsize=8.5)
+    return fig
+
+
+@figure("lights-sections", "lights")
+def lights_sections(m):
+    fig, (a, b) = panels(2, w=10, h=3.4)
+    v = np.array(m["by_section"], float)
+    edges = np.arange(-0.4, 0.81, 0.05)
+    sure = v[:, 3] > 2 * v[:, 4]
+    a.hist([v[sure, 3], v[~sure, 3]], edges, stacked=True, color=[JAM, GREY], label=["clearly above 0", "not clear"]), a.axvline(0, color=INK, lw=0.9), a.legend(fontsize=8.5)
+    named(a, "How strong the pattern is, by section", "correlation one cycle apart, less half a cycle off", "number of sections")
+    n = np.array(m["cycles"])
+    b.bar(np.arange(len(n)) * m["step"], n, width=8, color=JAM), b.set_xlim(60, 160), named(b, "How long the cycle is", "seconds that fit best", "number of sections")
+    return fig
+
+
+@figure("which-bus", "which_bus")
+def which_bus(m):
+    fig, ax = panels(1, w=8.5, h=2.9)
+    y, left = np.arange(len(m))[::-1], np.zeros(len(m))
+    for k, color, name in (("line", GREEN, "its line (known in advance)"), ("ride", ORANGE, "how its ride went so far (known once it drives)"), ("pass", GREY, "not predictable from these")):
+        v = np.array([100 * r[k][0] for r in m.values()])
+        ax.barh(y, v, left=left, color=color, height=0.6, edgecolor=PAPER, label=name)
+        left += v
+    for i, r in enumerate(m.values()):
+        ax.text(left[i] - 100 * r["pass"][0] + 2, y[i], f"line {100 * r['line'][0]:.1f}%, ride {100 * r['ride'][0]:.1f}%, the rest {100 * r['pass'][0]:.0f}%", va="center", fontsize=8.5, color=INK)
+    ax.set_yticks(y, [f"{k} section{'s' if k != '1' else ''}" for k in m]), ax.grid(axis="y", visible=False), ax.set_xlim(0, 100)
+    named(ax, "What could we have known about this bus?", "% of the variance between buses on the same road at the same time", "length of the ride"), ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.28), ncols=3, fontsize=8.5)
+    return fig
+
+
 @figure("family-parameters", "families")
 def family_parameters(m):
-    fig, axes = plt.subplots(2, 2, figsize=(10, 6.2))
-    axes = axes.flat
+    fig, axes = plt.subplots(1, 3, figsize=(10.5, 3.6))
     items = (("log_spread", "Spread", "spread of the log travel time"), ("log_skew", "Which side is longer", "skew of the log (above 0: the slow side)"), ("log_kurtosis", "How heavy the ends are", "excess kurtosis of the log (normal: 0)"))
     for k, color, name in (("1", MIDDLE, "one section"), ("3", PURPLE, "three sections")):
         rows = m[k]["by_state"]
@@ -381,11 +477,8 @@ def family_parameters(m):
         for ax, (c, title, y) in zip(axes, items):
             q = np.array([r[c] for r in rows.values()])
             ax.fill_between(x, q[:, 0], q[:, 2], color=color, alpha=0.15, lw=0), ax.plot(x, q[:, 1], "o-", color=color, mec=PAPER, label=name), named(ax, title, NOW, y)
-        axes[3].plot(x, [100 * r["families"]["lognormal"]["over"][3] for r in rows.values()], "o-", color=color, mec=PAPER), axes[3].plot(x, [100 * r["families"]["lognormal"]["over"][4] for r in rows.values()], "o--", color=color, mec=PAPER)
     for ax in axes:
-        ax.set_xticks(range(len(m["1"]["by_state"])), m["1"]["by_state"], rotation=0)
-    axes[3].axhline(5, color=INK, lw=0.9, ls=":"), axes[3].axhline(1, color=INK, lw=0.9, ls=":"), axes[3].set_ylim(0, 6), named(axes[3], "Buses beyond the lognormal's limits", NOW, "% of the buses")
-    axes[3].text(0, 5.1, "promised by the 95% limit: 5%", fontsize=8, color=MUTED, va="bottom"), axes[3].text(0, 1.1, "promised by the 99% limit: 1%", fontsize=8, color=MUTED, va="bottom")
+        ax.set_xticks(range(len(m["1"]["by_state"])), m["1"]["by_state"], rotation=30, ha="right")
     axes[1].axhline(0, color=INK, lw=0.8), axes[2].axhline(0, color=INK, lw=0.8), axes[0].set_ylim(0), axes[0].legend(fontsize=8.5)
     return fig
 
@@ -418,7 +511,7 @@ def congestion(f):
     t = 6 + 0.5 * np.arange(len(c["now"])) + 0.25
     ax.stackplot(t, 100 * np.array(c["now"]).T, colors=BLUES, labels=["under 1.1", "1.1–1.25", "1.25–1.5", "1.5–1.8", "over 1.8"], edgecolor=PAPER, lw=0.6)
     ax.set_ylim(0, 100), ax.set_xlim(t[0], t[-1]), named(ax, "Congestion that buses meet through the day", "hour of the day", "% of the bus passages"), ax.grid(visible=False), ax.set_xticks(range(7, 23, 2))
-    ax.legend(loc="center left", bbox_to_anchor=(1, 0.5), reverse=True, title="their average time\n÷ time on a free road")
+    ax.legend(loc="center left", bbox_to_anchor=(1, 0.5), reverse=True, title="congestion\n(1 = free road)")
     return fig
 
 
@@ -751,15 +844,17 @@ def ahead(s):
 
 @figure("ahead-limit", "spread_ahead")
 def ahead_limit(s):
-    fig, (a, b) = panels(2, w=10, h=3.4)
+    fig, axes = plt.subplots(1, 3, figsize=(10.5, 3.7))
     for where, c in WHERE:
         rows = [r for r in s["rows"] if r["when"] == "the next half hour" and r["where"] == where]
         x = np.arange(len(rows))
-        a.plot(x, [100 * r["over"] for r in rows], "o-", color=c, mec=PAPER, label=where), b.plot(x, [r["against_own"] for r in rows], "o-", color=c, mec=PAPER)
-    a.axhline(5, color=RED, lw=1.2, ls="--"), a.text(3.5, 5.3, "promised: 5%", color=RED, fontsize=8.5, va="bottom", ha="center"), b.axhline(1, color=RED, lw=1.2, ls="--")
-    a.set_ylim(0), named(a, "Buses that exceed a fixed margin", "how slow the last buses were (log)", "% of the next buses"), named(b, "How wide it should have been", "how slow the last buses were (log)", "width ÷ the usual width"), a.legend(title="the road is")
-    for ax in (a, b):
-        ax.set_xticks(x, [r["seen"].replace(" to ", "…") for r in rows], rotation=45, ha="right", fontsize=8)
+        for ax, y in zip(axes, ([100 * r["over"] for r in rows], [100 * r["under"] for r in rows], [r["against_own"] for r in rows])):
+            ax.plot(x, y, "o-", color=c, mec=PAPER, label=where)
+    for ax, title, y in zip(axes, ("Slower than the margin allows", "Faster than the margin allows", "How wide it should have been"), ("% of the next buses", "% of the next buses", "width ÷ the usual width")):
+        named(ax, title, "how slow the last buses were (log)", y), ax.set_ylim(0), ax.set_xticks(x, [r["seen"].replace(" to ", "…") for r in rows], rotation=45, ha="right", fontsize=8)
+    for ax in axes[:2]:
+        ax.axhline(5, color=RED, lw=1.2, ls="--"), ax.set_ylim(0, 19), ax.text(3.5, 5.5, "promised: 5%", color=RED, fontsize=8.5, va="bottom", ha="center")
+    axes[2].axhline(1, color=RED, lw=1.2, ls="--"), axes[0].legend(title="the road is", fontsize=8)
     return fig
 
 

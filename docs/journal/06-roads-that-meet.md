@@ -8,13 +8,13 @@ Two sections in a row are mostly driven by the same buses. So maybe they're slow
 
 *The ways in which two sections can meet, with a real example of each. A circle is where a section starts, an arrow where it ends.*
 
-<sub>Data: [roads_that_meet](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 8d0bfa440f91</sub>
+<sub>Data: [roads_that_meet](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code fc7a5379244a</sub>
 
 ![Left: the correlation for each kind, for sections 200–400 m apart](figures/meet.png)
 
 *Left: the correlation for each kind, for sections 200–400 m apart. Right: neighbours on the same line, by how many of their buses drive both.*
 
-<sub>Data: [roads_that_meet](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 8d0bfa440f91</sub>
+<sub>Data: [roads_that_meet](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code fc7a5379244a</sub>
 
 Sections that follow each other without sharing a line still go together (0.21 ±0.01), but less than sections on the same line (0.40 ±0.01). Sections that are just close, without touching, go together even less (0.12 ±0.01).
 
@@ -34,12 +34,12 @@ We looked for queues as in [chapter 5](05-queues.md).
 
 *How many pairs look like a queue, out of every thousand, for each way of meeting.*
 
-<sub>Data: [roads_that_meet](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 8d0bfa440f91</sub>
+<sub>Data: [roads_that_meet](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code fc7a5379244a</sub>
 
 ![Six that look like a queue, where no line drives both sections.](figures/meet-examples.png)
 
 *Six that look like a queue, where no line drives both sections.*
 
-<sub>Data: [roads_that_meet](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 8d0bfa440f91</sub>
+<sub>Data: [roads_that_meet](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code fc7a5379244a</sub>
 
 Maybe, but there isn't much to see. Among sections that follow each other without a common line we found 12 out of 2,068, and we'd get 6 by chance.

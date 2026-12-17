@@ -1,6 +1,6 @@
 # Research journal
 
-We want to plan bus routes that are quick but don't leave you late more often than you can accept. For that, knowing the average travel time isn't enough. You need to know how much it varies, and what makes it vary. This journal collects what we've measured about that so far, on buses in the Tel Aviv area.
+We want to plan bus routes that are quick but don't leave you late more often than you can accept. You can be late because your bus is slow. You can also be late because a bus came early and you missed it. So knowing the average travel time isn't enough. You need to know how much it varies, and what makes it vary. This journal collects what we've measured about that so far, on buses in the Tel Aviv area.
 
 We started from a guess in two parts:
 
@@ -10,8 +10,10 @@ We started from a guess in two parts:
 ## What we found so far
 
 - The time of day matters only because it brings traffic. Two equally congested roads give almost the same travel times at 8:00 and at noon ([2.2](02-one-section.md#22-is-it-the-hour-or-the-traffic)).
-- However congested the road is, travel times follow a lognormal distribution quite closely ([2.4](02-one-section.md#24-what-distribution-do-travel-times-follow)).
-- On a short piece of road, most of the uncertainty is about the bus itself: the road explains only {{=condition_1}} of the variance. On a longer ride the road matters more, {{=condition_8}} over eight sections ([2.5](02-one-section.md#25-how-much-would-it-help-to-know-the-road)).
+- On many sections, travel times come in two groups, a quick one and a slow one. Two lognormals mixed together describe them about as well as anything could. A single one is only a rough description, and in a jam it's too optimistic about not missing an early bus ([2.4](02-one-section.md#24-what-distribution-do-travel-times-follow)).
+- The traffic lights are part of the reason: two buses have similar luck if they come one light cycle apart ([2.7](02-one-section.md#27-why-are-there-two-groups-of-buses)).
+- On a short piece of road, most of the uncertainty is about how one bus differs from the next. The road explains only {{=condition_1}} of the variance. On a longer ride the road matters more, {{=condition_8}} over eight sections ([2.5](02-one-section.md#25-how-much-would-it-help-to-know-the-road)).
+- We can hardly predict which bus will be the slow one. Knowing its line and how its ride went so far takes away only a few percent ([2.8](02-one-section.md#28-what-makes-one-bus-slower-than-the-next)).
 - If a piece of road is slower than usual today, the next one probably is too, and more so where it's congested ([chapter 4](04-neighbours.md)).
 - When the last few buses were unusually slow, the next one is not just likely to be slow, it's also harder to predict ([chapter 7](07-next-bus.md)).
 
@@ -21,14 +23,11 @@ We started from a guess in two parts:
 
 **Usual time**: how long a section takes on average at a given half hour of the day.
 
-**Congestion**: how long a section takes compared with a free road. A congestion of 1.5 means it takes one and a half times as long. The time on a free road is the section's usual time in its quietest hours: we sort the half hours of the day from quick to slow, and take the one that only a tenth of them beat.
+**Congestion**: how much longer a section takes than on a free road. 1 is a free road, and 2 means it takes twice as long. Nothing measures this directly, so we read it from the buses that drove there in the same half hour. When we study one bus, we judge the road by the other buses only. Otherwise a bus that just waited at a red light would count as a congested road.
 
-We need congestion in two versions:
+**Usual congestion**: how congested a section normally is at that time of day, over all our days.
 
-- **Congestion at the moment** is about one half hour on one day. For every bus, we look at the other buses on the same section in the same half hour, and divide their average time by the time on a free road. The bus itself is left out, or its own delay would count as congestion.
-- **Usual congestion** is about a normal day. It's the section's usual time at that half hour, divided by the time on a free road.
-
-So a road can have a usual congestion of 1.2 at 8:00, and still be at 2 this morning.
+**Free road**: how long the section usually takes in its quietest hours.
 
 **Day deviation**: how much slower or faster than usual a section is today. Every bus that drives it in that half hour feels it.
 

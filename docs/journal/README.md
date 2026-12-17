@@ -2,7 +2,7 @@
 
 # Research journal
 
-We want to plan bus routes that are quick but don't leave you late more often than you can accept. For that, knowing the average travel time isn't enough. You need to know how much it varies, and what makes it vary. This journal collects what we've measured about that so far, on buses in the Tel Aviv area.
+We want to plan bus routes that are quick but don't leave you late more often than you can accept. You can be late because your bus is slow. You can also be late because a bus came early and you missed it. So knowing the average travel time isn't enough. You need to know how much it varies, and what makes it vary. This journal collects what we've measured about that so far, on buses in the Tel Aviv area.
 
 We started from a guess in two parts:
 
@@ -12,8 +12,10 @@ We started from a guess in two parts:
 ## What we found so far
 
 - The time of day matters only because it brings traffic. Two equally congested roads give almost the same travel times at 8:00 and at noon ([2.2](02-one-section.md#22-is-it-the-hour-or-the-traffic)).
-- However congested the road is, travel times follow a lognormal distribution quite closely ([2.4](02-one-section.md#24-what-distribution-do-travel-times-follow)).
-- On a short piece of road, most of the uncertainty is about the bus itself: the road explains only 37% of the variance. On a longer ride the road matters more, 59% over eight sections ([2.5](02-one-section.md#25-how-much-would-it-help-to-know-the-road)).
+- On many sections, travel times come in two groups, a quick one and a slow one. Two lognormals mixed together describe them about as well as anything could. A single one is only a rough description, and in a jam it's too optimistic about not missing an early bus ([2.4](02-one-section.md#24-what-distribution-do-travel-times-follow)).
+- The traffic lights are part of the reason: two buses have similar luck if they come one light cycle apart ([2.7](02-one-section.md#27-why-are-there-two-groups-of-buses)).
+- On a short piece of road, most of the uncertainty is about how one bus differs from the next. The road explains only 37% of the variance. On a longer ride the road matters more, 59% over eight sections ([2.5](02-one-section.md#25-how-much-would-it-help-to-know-the-road)).
+- We can hardly predict which bus will be the slow one. Knowing its line and how its ride went so far takes away only a few percent ([2.8](02-one-section.md#28-what-makes-one-bus-slower-than-the-next)).
 - If a piece of road is slower than usual today, the next one probably is too, and more so where it's congested ([chapter 4](04-neighbours.md)).
 - When the last few buses were unusually slow, the next one is not just likely to be slow, it's also harder to predict ([chapter 7](07-next-bus.md)).
 
@@ -23,14 +25,11 @@ We started from a guess in two parts:
 
 **Usual time**: how long a section takes on average at a given half hour of the day.
 
-**Congestion**: how long a section takes compared with a free road. A congestion of 1.5 means it takes one and a half times as long. The time on a free road is the section's usual time in its quietest hours: we sort the half hours of the day from quick to slow, and take the one that only a tenth of them beat.
+**Congestion**: how much longer a section takes than on a free road. 1 is a free road, and 2 means it takes twice as long. Nothing measures this directly, so we read it from the buses that drove there in the same half hour. When we study one bus, we judge the road by the other buses only. Otherwise a bus that just waited at a red light would count as a congested road.
 
-We need congestion in two versions:
+**Usual congestion**: how congested a section normally is at that time of day, over all our days.
 
-- **Congestion at the moment** is about one half hour on one day. For every bus, we look at the other buses on the same section in the same half hour, and divide their average time by the time on a free road. The bus itself is left out, or its own delay would count as congestion.
-- **Usual congestion** is about a normal day. It's the section's usual time at that half hour, divided by the time on a free road.
-
-So a road can have a usual congestion of 1.2 at 8:00, and still be at 2 this morning.
+**Free road**: how long the section usually takes in its quietest hours.
 
 **Day deviation**: how much slower or faster than usual a section is today. Every bus that drives it in that half hour feels it.
 
@@ -57,18 +56,24 @@ Every conclusion comes with a test that the code runs each time the journal is b
 
 | Conclusion | State | Condition checked by the code | Entry |
 |---|---|---|---|
-| Nine out of ten stop times are less than about 20 seconds off | ✓ | with reports 45–75 s apart, nine in ten estimates are less than 25 s off | [1](01-data.md) |
+| For a bus that drives past, nine out of ten stop times are less than about 20 seconds off | ✓ | with reports 45–75 s apart, nine in ten estimates are less than 25 s off | [1](01-data.md) |
 | Our timing errors spread delays over neighbouring sections, but don't make equal buses look different | ✓ | with reports under 25 s apart, a bus's delay goes along with the next section no more than with the one after it; with 55–70 s, over 1.5 times as much; and never clearly less | [2](02-one-section.md) |
 | Most sections, and nearly all buses, are on roads that several lines share | ✓ | over half of the sections and over 85% of the buses are on sections with two lines or more | [2](02-one-section.md) |
 | Some lines really are a bit slower or faster than others on the same section | ✓ | measured on two halves of the days, the differences have a correlation over 0.8, and are typically between 3% and 10% | [2](02-one-section.md) |
 | During the day, it's the traffic that makes buses slow, not the hour | ✓ | from 7:00 to 19:00, on equally congested roads (1.1 to 1.8), the medians of the three parts of the day are less than 8% apart | [2](02-one-section.md) |
 | Relative to their travel time, buses are about equally predictable until the road is badly jammed | ✓ | the range that holds 90% of the buses (in logs) varies by less than 17% for a congestion of 1 to 1.8, and is over 1.3 times as wide above 2.5 | [2](02-one-section.md) |
-| Travel times on a section are close to lognormal, with or without traffic | ✓ | on days not used for the fit, for one section and for three, at every level of congestion: 4–6% of the buses exceed the 95% limit, 0.5–1.5% exceed the 99% limit, and a smoothed histogram is less than 0.05 per bus better | [2](02-one-section.md) |
-| The normal distribution makes very slow buses look rarer than they are | ✓ | at every level of congestion it fits worse than the lognormal, and on one section over 2% of the buses exceed its 99% limit | [2](02-one-section.md) |
-| Two lognormals mixed together fit slightly better than one | ✓ | better at every level of congestion, but by less than 0.05 per bus | [2](02-one-section.md) |
+| Two lognormals mixed together describe the travel times about as well as anything could | ✓ | on one section and on three, at every level of congestion, their largest error is at most 0.5 points above that of a smoothed histogram of the other days | [2](02-one-section.md) |
+| A single lognormal is a rough description | ✓ | on one section, at every level of congestion, its largest error is over 0.8 points above that of two lognormals | [2](02-one-section.md) |
+| In a heavy jam, more buses are early than a single lognormal says | ✓ | above a congestion of 2.5, over 1.8% of the buses are faster than its limit for the fastest 1%; with two lognormals under 1.5% | [2](02-one-section.md) |
+| The normal distribution makes very slow buses look rarer than they are | ✓ | at every level of congestion, over 2% of the buses on one section are slower than its limit for the slowest 1% | [2](02-one-section.md) |
+| On many sections there really are two groups of buses | ✓ | without using our stop times, two lognormals are clearly better in over 30% of the cases, against under 5% for simulated buses with one lognormal | [2](02-one-section.md) |
+| The two groups are not simply different lines | ✓ | two groups show up in single lines at least 0.7 times as often as in as many buses of all lines | [2](02-one-section.md) |
+| At the same congestion, the groups are not a road that is jammed one moment and clear the next | ✓ | a bus that comes up to 10 minutes after a slow one of its line is less than 20 points more likely to be slow than after a quick one, and roads with a congestion under 1.1 show two groups in over 30% of the cases | [2](02-one-section.md) |
+| Where a bus falls in the traffic-light cycle is part of why it's slower or faster than the next | ✓ | the correlation between two buses 100–120 s apart is over 0.05 and five standard errors above that at 50–60 s and at 160–170 s, also for buses that report out of step; over half of the sections show it clearly, and under 5% the opposite | [2](02-one-section.md) |
+| Knowing the line and how the ride went so far hardly helps to predict a bus | ✓ | on other days than those learnt from, they explain less than 10% of the differences between buses of the same half hour, for 1, 3 and 8 sections | [2](02-one-section.md) |
 | In a jam travel times spread out more, and the odd ones out are more often fast than slow | ✓ | on one section, from clear to jammed, the standard deviation of the log grows by over 15%, and its skewness goes from about zero to below -0.15 | [2](02-one-section.md) |
-| On one section most of the uncertainty is about the bus; the longer the ride, the more it's about the road | ✓ | the bus itself makes up 50–70% of the variance on one section, less on three, and less again on eight | [2](02-one-section.md) |
-| Knowing how the road is today helps a lot where there's usually traffic, and hardly at all where there isn't | ✓ | once place and time are known, the bus itself makes up less than half of the variance where the usual congestion is over 1.8, and over 80% where it's under 1.1 | [2](02-one-section.md) |
+| On one section most of the uncertainty is about the bus; the longer the ride, the more it's about the road | ✓ | the differences between buses make up 50–70% of the variance on one section, less on three, and less again on eight | [2](02-one-section.md) |
+| Knowing how the road is today helps a lot where there's usually traffic, and hardly at all where there isn't | ✓ | once place and time are known, the differences between buses make up less than half of the variance where the usual congestion is over 1.8, and over 80% where it's under 1.1 | [2](02-one-section.md) |
 | The more congested a road usually is, the more it differs from day to day | ✓ | the size of the differences grows through all five levels of congestion | [3](03-days-differ.md) |
 | It's the traffic and not the hour that makes days differ | ✓ | at a usual congestion of 1.25 to 1.8, the three parts of the day from 7:00 to 19:00 are less than 40% apart | [3](03-days-differ.md) |
 | Days really do differ; it's not just that we have few buses | ✓ | after throwing away three quarters of the buses, the size and the correlation change by less than 10%, while with averages the size changes by more than 20% | [3](03-days-differ.md) |
@@ -88,6 +93,7 @@ Every conclusion comes with a test that the code runs each time the journal is b
 | As a percentage, buses differ about as much in traffic as on a clear road, so in minutes they differ more | ✓ | from a clear road to three times slower, the difference in logs varies by less than 20%, while in time it more than doubles | [7](07-next-bus.md) |
 | A jam where there usually isn't one makes buses less predictable; a jam where it's normal doesn't | ✓ | compared with what's normal for the section, buses differ over 1.1 times as much in unusual jams on clear roads, and less than 1.05 times on congested ones | [7](07-next-bus.md) |
 | A fixed margin fails just when the road is slow | ✓ | after buses that were over 0.4 (log) slower than usual, over 10% exceed a limit meant for 5% | [7](07-next-bus.md) |
+| After very slow buses, the next one is also more often much faster than expected | ✓ | after buses that were over 0.4 (log) slower than usual, over 7% are faster than a limit that 5% should beat | [7](07-next-bus.md) |
 
 ## Where the numbers come from
 
@@ -95,11 +101,16 @@ All figures and numbers are made by code from these files. To redo everything, r
 
 | Result | Script | Days | Settings | Code | Run |
 |---|---|---|---|---|---|
-| [bends](results/bends.json) | [bends.py](../../analysis/bends.py) | 38 days, 11 October to 16 December 2026 | cap 15.0, least buses 4, least cells 120, least days 15, least spread 0.08, rise 0.3 | e050ef127534 | 2026-12-17 21:40 |
-| [families](results/families.json) | [families.py](../../analysis/families.py) | 38 days, 11 October to 16 December 2026 | cap 15.0, least others 5, least buses per half 250, most stretches 700, background 0.003, two groups from 0.05 | e59c73516941 | 2026-12-17 22:16 |
+| [bends](results/bends.json) | [bends.py](../../analysis/bends.py) | 38 days, 11 October to 16 December 2026 | cap 15.0, least buses 4, least cells 120, least days 15, least spread 0.08, rise 0.3 | da0af6b5b80f | 2026-12-17 22:19 |
+| [bends_cap4](results/bends_cap4.json) | [bends.py](../../analysis/bends.py) | 38 days, 11 October to 16 December 2026 | cap 4.0, least buses 4, least cells 120, least days 15, least spread 0.08, rise 0.3 | da0af6b5b80f | 2026-12-17 22:24 |
+| [families](results/families.json) | [families.py](../../analysis/families.py) | 38 days, 11 October to 16 December 2026 | cap 15.0, least others 5, least buses per half 250, most stretches 700, background 0.003, two groups from 0.05 | 5fd238de1b4c | 2026-12-17 22:49 |
 | [foundations](results/foundations.json) | [foundations.py](../../analysis/foundations.py) | 38 days, 11 October to 16 December 2026 | cap 15.0 | 7922d0830266 | 2026-12-17 22:14 |
+| [lights](results/lights.json) | [lights.py](../../analysis/lights.py) | 38 days, 11 October to 16 December 2026 | cap 15.0, sections sampled 200, least others 5, out of step s 15, least pairs 2000 | 8ec7283f4fdf | 2026-12-17 22:53 |
 | [luck](results/luck.json) | [luck.py](../../analysis/luck.py) | 38 days, 11 October to 16 December 2026 | cap 15.0, minutes apart [2, 10], least others 4 | 204fda962364 | 2026-12-17 22:11 |
 | [neighbours](results/neighbours.json) | [neighbours.py](../../analysis/neighbours.py) | 38 days, 11 October to 16 December 2026 | cap 15.0 | 151e9b1adc43 | 2026-12-17 21:35 |
+| [neighbours_cap4](results/neighbours_cap4.json) | [neighbours.py](../../analysis/neighbours.py) | 38 days, 11 October to 16 December 2026 | cap 4.0 | 151e9b1adc43 | 2026-12-17 22:42 |
 | [one_section](results/one_section.json) | [one_section.py](../../analysis/one_section.py) | 38 days, 11 October to 16 December 2026 | cap 15.0, least buses in cell 4, least days 10, near minutes 5, least others for hour against state 8 | 59437a847343 | 2026-12-17 22:03 |
-| [roads_that_meet](results/roads_that_meet.json) | [roads_that_meet.py](../../analysis/roads_that_meet.py) | 38 days, 11 October to 16 December 2026 | cap 15.0, same place m 50, on road m 15, most pairs 8000 | 8d0bfa440f91 | 2026-12-17 21:47 |
+| [roads_that_meet](results/roads_that_meet.json) | [roads_that_meet.py](../../analysis/roads_that_meet.py) | 38 days, 11 October to 16 December 2026 | cap 15.0, same place m 50, on road m 15, most pairs 8000 | fc7a5379244a | 2026-12-17 22:21 |
 | [spread_ahead](results/spread_ahead.json) | [spread_ahead.py](../../analysis/spread_ahead.py) | 38 days, 11 October to 16 December 2026 | cap 15.0, least buses 4 | 3bd695ae4fb5 | 2026-12-17 22:10 |
+| [two_groups](results/two_groups.json) | [two_groups.py](../../analysis/two_groups.py) | 38 days, 11 October to 16 December 2026 | cap 15.0, sections sampled 200, least buses a day 200, least others 5, least buses per half 250, most buses per half 1500, longest gap s 150, sure from errors 2, soon s 600, groups apart 1.4, background 0.003 | 522f985f5f43 | 2026-12-17 22:53 |
+| [which_bus](results/which_bus.json) | [which_bus.py](../../analysis/which_bus.py) | 38 days, 11 October to 16 December 2026 | cap 15.0, least others 4, steady 20, sections before [2, 6] | 5a6f6ec4887d | 2026-12-17 22:47 |

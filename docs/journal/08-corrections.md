@@ -6,7 +6,9 @@ Things we said earlier that turned out to be wrong.
 
 | Date | What we said | What's true | What went wrong |
 |---|---|---|---|
-| 17 Dec 2026 | 7% to 21% of the sections have two clear groups of buses | It's 8% to 21% ([2.4](02-one-section.md#24-what-distribution-do-travel-times-follow)) | The search for the best two lognormals sometimes stopped too early, so now it starts from more places. The choice of the lognormal didn't change |
+| 17 Dec 2026 | Nine out of ten stop times are less than about 20 seconds off | That's only for buses that were moving. For 41% of them, which reported while standing at the stop, our time is too late by an unknown amount ([1.2](01-data.md#12-how-far-off-are-these-times)) | Our test leaves out standing buses, and we forgot to say so |
+| 17 Dec 2026 | Travel times follow a lognormal distribution quite closely | Two lognormals fit clearly better, and one is wrong about early buses in a jam ([2.4](02-one-section.md#24-what-distribution-do-travel-times-follow)) | We compared all the others with the lognormal, so it couldn't look bad. And we only checked the slow end, on average over all sections |
+| 17 Dec 2026 | 7% to 21% of the sections have two clear groups of buses | It's at least 37% ([2.7](02-one-section.md#27-why-are-there-two-groups-of-buses)) | We had picked a limit for "clear" ourselves, and it was far too strict |
 | 17 Dec 2026 | Lines on the same section don't differ more than by chance | They do, by a few percent ([2.3](02-one-section.md#23-are-some-lines-slower-than-others)) | We only looked at one day, and a line has too few buses in a day |
 | 17 Dec 2026 | Buses look different mostly because our stop times are off | Our errors make them look more alike, if anything ([2.6](02-one-section.md#26-are-we-just-seeing-our-own-timing-errors)) | We assumed this and never measured it |
 | 17 Dec 2026 | In a jam, buses differ less from each other, as a percentage | They differ about as much as on a clear road ([7.3](07-next-bus.md#73-are-buses-less-predictable-in-traffic)) | We cut off very long times, and in a jam those are real. We now cut much later |
@@ -21,6 +23,10 @@ Things we said earlier that turned out to be wrong.
 
 A wrong record can give a bus a far too long time, and a few of those would ruin an average. So we cut times at some multiple of the section's median. At first that was 4 times, and it turned out to cut real jams. Now it's 15 times.
 
-*(Figure to come: the measurement neighbours_cap4, bends_cap4 has not run yet.)*
+![The same measurements with both limits.](figures/cap.png)
 
-On jammed roads, days typically differ by 31%, and with the old limit we got ⚠ MISSING. The correlation between neighbours there is 0.56, and was ⚠ MISSING. We find 142 pairs that look like a queue, and found ⚠ MISSING.
+*The same measurements with both limits.*
+
+<sub>Data: [neighbours](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 151e9b1adc43 · [neighbours_cap4](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 151e9b1adc43 · [bends](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code da0af6b5b80f · [bends_cap4](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code da0af6b5b80f</sub>
+
+On jammed roads, days typically differ by 31%, and with the old limit we got 28%. The correlation between neighbours there is 0.56, and was 0.56. We find 142 pairs that look like a queue, and found 165.

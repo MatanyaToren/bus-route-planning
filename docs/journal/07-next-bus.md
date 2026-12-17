@@ -20,17 +20,23 @@ So the jam has usually cleared, but if it hasn't, it's bad. An average would hid
 
 ## 7.2 Can we just add a fixed margin?
 
-The simplest forecast would be a best guess plus a margin that's always the same. We made the best one we could, with a margin that only 5% of the buses should exceed.
+The simplest forecast would be a best guess plus a margin that's always the same. We made the best one we could, with a margin on both sides: 5% of the buses should be slower than it allows, and 5% faster.
 
-![Left: how many buses really exceed it](figures/ahead-limit.png)
+Both sides matter. If the bus is slow, you arrive late. If it's faster than you thought, it may leave your stop before you get there, and you wait for the next one.
 
-*Left: how many buses really exceed it. Right: how wide the margin should have been, compared with usual.*
+![Left: how many buses are slower than the margin allows](figures/ahead-limit.png)
+
+*Left: how many buses are slower than the margin allows. Middle: how many are faster. Right: how wide the margin should have been, compared with usual.*
 
 <sub>Data: [spread_ahead](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 3bd695ae4fb5</sub>
 
-Most of the time it's fine. But after unusually slow buses, 16% of the next ones exceed it on clear roads, 18% on average ones and 12% on congested ones. That's two to four times as many as promised, and just when you'd want to rely on it. So the margin has to depend on what's going on.
+Most of the time it's fine. But after unusually slow buses, 16% of the next ones are too slow for it on clear roads, 18% on average ones and 12% on congested ones. That's two to four times as many as promised, and just when you'd want to rely on it.
 
 > **A fixed margin fails just when the road is slow.** ✓ holds
+
+The fast side goes wrong too, though less: 8%, 9% and 10% are faster than it allows. Probably the jam had cleared sooner than we thought. So the margin has to depend on what's going on, on both sides.
+
+> **After very slow buses, the next one is also more often much faster than expected.** ✓ holds
 
 We tested this on the same days that we used to make the forecast. On new days it would do a bit worse.
 

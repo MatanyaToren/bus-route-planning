@@ -88,7 +88,7 @@ def rides_of(day, sections):
         .join(sections.select("pattern_id", "from_sequence", "section_id"), on=["pattern_id", "from_sequence"])
         .join(read_day(Passage, day).select("ride_id", "stop_time", from_sequence="stop_sequence"), on=["ride_id", "from_sequence"])
         .with_columns(minute=minute).filter(pl.col("minute").is_between(FIRST_MIN, LAST_MIN, closed="left"))
-        .select("section_id", "ride_id", bin=(pl.col("minute") - FIRST_MIN) // BIN_MIN, x=pl.col("travel_s").cast(pl.Float64).log())
+        .select("section_id", "ride_id", "minute", bin=(pl.col("minute") - FIRST_MIN) // BIN_MIN, x=pl.col("travel_s").cast(pl.Float64).log())
     )  # fmt: skip
 
 

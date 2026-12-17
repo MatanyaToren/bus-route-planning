@@ -193,15 +193,34 @@ For risk, the spread of the coming travel times matters as much as their average
 | On a usually clear road, the last buses were | 10% | Half | 90% | 95% | Luck | Unknown state | Width against the same sections' usual |
 |---|---|---|---|---|---|---|---|
 | as usual (within 0.03) | -0.36 | 0.00 | 0.36 | 0.48 | 0.29 | 0.06 | 0.99 |
-| slower by 0.2–0.4 | -0.39 | 0.04 | 0.48 | 0.61 | 0.33 | 0.11 | 1.03 |
-| slower by over 0.4 | -0.35 | 0.14 | 0.81 | 1.10 | 0.36 | 0.30 | **1.30** |
+| slower by 0.2–0.4 | -0.39 | 0.04 | 0.48 | 0.61 | 0.34 | 0.11 | 1.03 |
+| slower by over 0.4 | -0.35 | 0.13 | 0.80 | 1.08 | 0.38 | 0.32 | **1.33** |
 
-- **Luck is the larger part and nearly constant,** 0.29–0.36 everywhere. No measurement of other buses can remove it.
+- **Luck is the larger part.** No measurement of other buses can remove it. How it depends on congestion is in the next part.
 - **Sections differ in how erratic they are.** Most of the growth in spread down such a table is this: erratic sections are the ones often found far from their usual. The last column removes it, by comparing each section and half hour with its own spread on the other days.
-- **What remains is the rare jam on a road that is usually clear.** The spread is then 1.3 times the section's own usual, and lopsided: half of the buses are nearly back to normal while one in twenty takes three times as long. The jam has either cleared or it has not. It is about 1% of the buses there. Where roads are usually congested, the same slowness widens the spread by only 4%.
-- **A fixed width fails exactly there.** We took the best straight-line forecast, with the width that is right on average for that level of usual congestion. Its 95% limit is exceeded by 5% of all buses, but by **17%** of those that follow such a jam (19% in between, 11% on usually congested roads).
+- **What remains is the rare jam on a road that is not usually congested.** The spread is then 1.33 times the section's own usual, and lopsided: half of the buses are nearly back to normal while one in twenty takes three times as long. The jam has either cleared or it has not. It is about 1% of the buses there. Where roads are usually congested, the same slowness widens the spread by 8%.
+- **A fixed width fails exactly there.** We took the best straight-line forecast, with the width that is right on average for that level of usual congestion. Its 95% limit is exceeded by 5% of all buses, but by **16%** of those that follow such a jam (18% in between, 12% on usually congested roads).
 
 The forecast and its limits were fitted on the same days they were tested on.
+
+### Does luck depend on congestion?
+
+*11 million pairs of buses that followed each other on a section 2–10 minutes apart. Luck is half their squared difference. Congestion at that moment comes from the other buses of the half hour. "Against own" compares each section with its own average.*
+
+| Congestion now | Luck, × free travel time | Luck, as a share (log) | Against own |
+|---|---|---|---|
+| 0.9–1.1 | 0.37 | 0.30 | 1.00 |
+| 1.25–1.5 | 0.44 | 0.30 | 0.99 |
+| 1.8–2.2 | 0.63 | 0.32 | 1.00 |
+| 2.2–3 | 0.77 | 0.31 | 0.99 |
+| over 3 | 1.11 | 0.29 | 0.96 |
+
+- **In minutes, yes, strongly.** Luck triples from a free road to one over three times slower.
+- **As a share of the travel time, hardly, on average.** Luck grows in proportion to the travel time, so the log scale takes care of it.
+- **An exception.** A jam on a road that is usually clear has 1.16 times the section's usual luck (1.10 in between, 0.98 where congestion is usual). So unusual congestion adds luck and usual congestion does not.
+- **Sections differ.** For 993 sections seen often both clear and jammed, the share when jammed is 0.96 of that when clear for the middle section, but 0.77 for the lowest tenth and 1.27 for the highest. Part of this range is chance.
+
+We have not settled whether the *shape* of luck changes, only its size.
 
 ## What this does and does not show
 
@@ -223,6 +242,7 @@ The forecast and its limits were fitted on the same days they were tested on.
 
 ## Mistakes to avoid
 
+- **Do not cap travel times at four times the section's median when studying jams.** It cuts off the slow buses, and made luck seem to shrink to 0.85 of the usual on roads over three times slower. With a cap at fifteen times it is 0.96. The correlations above still use the tighter cap and should be repeated with the looser one.
 - **Do not take "no common line" to mean two different roads.** An express line and a local one can have different stops on the same street. An earlier version gave 0.28 for sections under 300 m apart with no common line; it included such pairs, whose correlation is 0.60.
 - **Do not count every steepening curve as a queue.** Some only fall less steeply, as two roads with opposite rush hours do.
 - **Do not compare a bus with a usual level that it helped to make.** An earlier version of the "bend" table did, and the largest slowdowns came out at 0.4–0.5 at every level of congestion. Taking the usual from other days changed this to 0.29, 0.37 and 0.46.
@@ -250,6 +270,7 @@ uv run python analysis/bends.py                                         pairs th
 uv run python analysis/bends_figures.py docs/findings/figures           their histograms
 uv run python analysis/roads_that_meet.py                               pairs by how their roads meet, about 4 minutes and 11 GB of memory
 uv run python analysis/spread_ahead.py                                  how uncertain the next bus is, about 2 minutes
+uv run python analysis/luck.py                                          the luck of single buses by congestion, about 2 minutes
 uv run python analysis/queues.py                                        the count of queues, from the last two runs
 ```
 

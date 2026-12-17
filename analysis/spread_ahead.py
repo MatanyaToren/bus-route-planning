@@ -15,15 +15,17 @@ import json
 
 import numpy as np
 import polars as pl
-from departures import CLIP, load, ordinary_days, rides_of, usual
+import departures
+from departures import load, ordinary_days, rides_of, usual
 
 from transit.config import DATA_DIR
 
+CLIP = departures.CLIP = np.log(15)  # looser than elsewhere: a cap at four times the median cuts off the slow buses of a jam
 LAGS = {1: "the next half hour", 4: "two hours later"}
 STATES = ["usually clear (under 1.25)", "in between", "usually congested (over 1.5)"]
 SEEN = np.array([-0.2, -0.1, -0.03, 0.03, 0.1, 0.2, 0.4])
 LEAST = 4  # buses that show the state
-GRID = np.linspace(-2.5, 2.5, 2001)
+GRID = np.linspace(-4, 4, 3201)
 
 
 def quantile(h, q):

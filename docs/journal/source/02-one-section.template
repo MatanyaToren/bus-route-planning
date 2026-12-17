@@ -126,25 +126,58 @@ A bus can be slow because the road is slow, or for its own reasons: a red light,
 
 Take two buses that drove the same section at any two times, and see how much they differ. Now take two from the same half hour of the day, then from the same day as well, and finally two that came within five minutes of each other. Each time they have more in common, and each time they differ less. How much less tells us how much that thing mattered. Whatever is left at the end is how two buses differ on the same road at the same time. What that's made of is the question of [2.8](#28-what-makes-one-bus-slower-than-the-next).
 
-![[parts]] Left: what the variance is made of, for 1, 3 and 8 sections in a row. Right: what's left once you know the place and the time of day, by how congested the place usually is. The number on each bar says how many sections.
+We do this for every section by itself, from its own buses only, and in seconds, because seconds are what a passenger loses. We trust a section's result when its part that differs from bus to bus has a standard error of at most {{=known_error}} points. That holds for {{in_seconds:1/seconds/known|,}} of the {{in_seconds:1/seconds/sections|,}} sections; the others have too few buses. Over 3 and 8 sections in a row it's {{in_seconds:3/seconds/known|,}} and {{in_seconds:8/seconds/known|,}} stretches.
 
-| Where the variance comes from | 1 section | 3 sections | 8 sections |
+![[each-section]] Left: on one section, the part of the variance that differs from bus to bus, measured in seconds and in logs (percent). Each section counts once. Right: all four parts, in seconds. The white dot is the typical (median) section, the thick bar holds the middle half of the sections, and the thin line 90% of them.
+
+On the typical section, {{in_seconds:1/seconds/quantiles/bus/2|.0%}} of the variance is how buses differ, and the road explains the other {{=condition_1}}. But sections are very different. On a quarter of them the bus is less than {{in_seconds:1/seconds/quantiles/bus/1|.0%}} of the variance, and on another quarter more than {{in_seconds:1/seconds/quantiles/bus/3|.0%}}. So there's no single answer for "a section", and a model will need each section's own.
+
+{{holds:sections_differ}}
+
+| The typical section, in seconds (in brackets: the middle half of the sections) | 1 section | 3 sections | 8 sections |
 |---|---|---|---|
-| Time of day | {{one_section:runs/1/all/hour_share/0|.0%}} | {{one_section:runs/3/all/hour_share/0|.0%}} | {{one_section:runs/8/all/hour_share/0|.0%}} |
-| Today is different from other days | {{one_section:runs/1/all/day_share/0|.0%}} | {{one_section:runs/3/all/day_share/0|.0%}} | {{one_section:runs/8/all/day_share/0|.0%}} |
-| The road changes within the half hour | {{one_section:runs/1/all/within_share/0|.0%}} | {{one_section:runs/3/all/within_share/0|.0%}} | {{one_section:runs/8/all/within_share/0|.0%}} |
-| **The road, all together** | **{{=condition_1}}** | **{{=condition_3}}** | **{{=condition_8}}** |
-| Differs from bus to bus | {{one_section:runs/1/all/bus_share/0|.0%}} | {{one_section:runs/3/all/bus_share/0|.0%}} | {{one_section:runs/8/all/bus_share/0|.0%}} |
+| Time of day | {{=part_1_hour}} | {{=part_3_hour}} | {{=part_8_hour}} |
+| Today is different from other days | {{=part_1_day}} | {{=part_3_day}} | {{=part_8_day}} |
+| The road changes within the half hour | {{=part_1_within}} | {{=part_3_within}} | {{=part_8_within}} |
+| Differs from bus to bus | {{=part_1_bus}} | {{=part_3_bus}} | {{=part_8_bus}} |
 
-On one section it's mostly the bus. On a longer ride the differences between buses partly even out, and the road matters more.
+On a longer ride the differences between buses partly even out, and the road matters more: on the typical stretch of eight sections, the bus is {{in_seconds:8/seconds/quantiles/bus/2|.0%}} of the variance.
 
 {{holds:explained}}
 
-When you plan a trip you already know the place and the time of day. What would it add to know how the road is today? On roads that are usually clear, very little: {{=clear_condition_1}} of the variance that's left. On roads that are usually jammed, a lot: {{=jam_condition_1}}. So live data is worth having where there's traffic.
+Leaving out the sections with too few buses doesn't change the picture much. Over all {{in_seconds:1/seconds/sections|,}} sections, noisy ones included, the typical bus part is {{in_seconds:1/seconds/all_sections/bus/1|.0%}} instead of {{in_seconds:1/seconds/quantiles/bus/2|.0%}}.
+
+### Where there's traffic
+
+When you plan a trip you already know the place and the time of day. What would it add to know how the road is today? To answer that without mixing sections, we compare each section with itself: its half hours that are usually clear (usual congestion under {{=clear_below}}) against those that are usually jammed (over {{=jammed_from}}).
+
+![[same-section-jam]] Each dot is one section, or one stretch of 3 or 8 sections, that has both kinds of half hours. It shows how much of the variance that's left once the place and the time of day are known comes from the road today, in seconds. Above the dashed line, the road matters more in the jammed hours.
+
+On the typical section, the road today is {{=road_clear_1}} of what's left in its clear hours, and {{=road_jam_1}} in its jammed hours. That's true of nearly every section: the road matters more when it's jammed on {{=jam_more_1}} of them. So live data is worth having where there's traffic, and hardly where there isn't.
 
 {{holds:explained_jam}}
 
-One warning for later. If being slow on one section said nothing about the next, the scatter would shrink from {{=luck_1}} on one section to {{=luck_8_alone}} over eight. It only shrinks to {{=luck_8}}, because a slow bus tends to stay a bit slow. If we just added up sections as if they were unrelated, we'd think a long ride is safer than it is.
+### Percent or seconds?
+
+You asked whether we measure the variance in time or in some normalized quantity. Until now it was the logarithm of the travel time, which counts percentages: a bus 10% slower than another counts the same on a section of one minute and on one of five. That's a fair unit only if buses differ by a fixed percentage. Then a section that takes twice as long in the rush hour would have buses that differ by twice as many seconds.
+
+We checked that on each section by itself. For every half hour of the day we took the average travel time, and how much buses that come within five minutes of each other differ, in seconds. Then we fit a straight line on a log scale. Its slope says how the differences grow: 1 means in proportion to the time (a fixed percentage), and 0 means a fixed number of seconds. We use half hours with at least {{=least_pairs}} such pairs, and sections whose slowest half hour takes at least {{=slowest_over_quickest}} times as long as their quickest.
+
+![[fair-percent]] Left: three sections, each dot one half hour of the day. Solid: the line that fits; dotted: what a fixed percentage would give. The sections are {{in_seconds:1/seconds/examples/0/stops/0|s}} to {{in_seconds:1/seconds/examples/0/stops/1|s}} (green), {{in_seconds:1/seconds/examples/1/stops/0|s}} to {{in_seconds:1/seconds/examples/1/stops/1|s}} (blue) and {{in_seconds:1/seconds/examples/2/stops/0|s}} to {{in_seconds:1/seconds/examples/2/stops/1|s}} (purple). Right: the slope of every section whose slope we know to within 0.2.
+
+Neither unit is right. On the typical section the slope is {{in_seconds:1/seconds/slopes/quantiles/2|.2f}}: when the section takes twice as long, buses differ by {{=double_1}} more seconds, not by twice as many. Over 3 and 8 sections the typical slope is {{in_seconds:3/seconds/slopes/quantiles/2|.2f}} and {{in_seconds:8/seconds/slopes/quantiles/2|.2f}}. The sections differ here as well: half of them are between {{in_seconds:1/seconds/slopes/quantiles/1|.2f}} and {{in_seconds:1/seconds/slopes/quantiles/3|.2f}}.
+
+{{holds:not_percent}}
+
+A slope under 1 would follow if part of the difference between buses is a fixed number of seconds. A red light costs about the same seconds on a fast road and on a slow one, and so do our errors in the stop times. We haven't checked that this is the reason.
+
+So we give results in seconds from now on, and in percent only where we say why. And the percent results in the rest of this journal should be read with this in mind: in a jam, a fixed percentage overstates how much buses differ.
+
+### Why one average over all sections misled us
+
+Before this, this entry gave a single number for all sections together, in logs: {{one_section:runs/1/all/bus_share/0|.0%}} of the variance was the bus. Worked out the same way in seconds, it becomes {{in_seconds:1/seconds/all/bus_share/0|.0%}}. The unit changes the answer that much because an average over sections weighs each section by its variance. In seconds, the long and jammed sections have the most variance, and on them the road matters most. So that average describes them, and not the typical section. Neither number describes the spread between sections that the figures above show.
+
+One more result here is still an average over all sections, in logs, and we haven't redone it section by section. If being slow on one section said nothing about the next, the scatter would shrink from {{=luck_1}} on one section to {{=luck_8_alone}} over eight. It only shrinks to {{=luck_8}}, because a slow bus tends to stay a bit slow. If we just added up sections as if they were unrelated, we'd think a long ride is safer than it is.
 
 Also, these numbers are for someone who knows exactly how the road is. In real life all you know is how the last few buses did. That's [chapter 7](07-next-bus.md).
 

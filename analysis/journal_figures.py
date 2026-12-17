@@ -10,6 +10,7 @@ import numpy as np
 from matplotlib.collections import LineCollection
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.patches import FancyArrowPatch, Rectangle
+from matplotlib.ticker import FixedLocator, NullLocator
 
 INK, MUTED, GRID, PAPER = "#1f2328", "#6b7280", "#e5e7eb", "#ffffff"
 BLUES = ["#b9d4f5", "#86b6ef", "#3987e5", "#1f5fb0", "#0d366b"]  # usual congestion, from clear to congested
@@ -286,32 +287,63 @@ def lines(o):
     return fig
 
 
-@figure("parts", "one_section")
-def parts(o):
-    fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 4.2), gridspec_kw={"width_ratios": [1, 1.25]})
-    kinds = (("hour", "time of day", CLEAR), ("day", "today is different", MIDDLE), ("within", "changes within the half hour", JAM), ("bus", "differs from bus to bus", GREY))
-    runs = [("1", "1 section"), ("3", "3 sections"), ("8", "8 sections")]
-    left = np.zeros(3)
-    for k, name, c in kinds:
-        v = np.array([100 * max(o["runs"][r]["all"][f"{k}_share"][0], 0) for r, _ in runs])
-        a.barh(range(3), v, left=left, color=c, label=name, height=0.62, edgecolor=PAPER, lw=1.5)
-        for i in range(3):
-            if v[i] > 6:
-                a.text(left[i] + v[i] / 2, i, f"{v[i]:.0f}%", ha="center", va="center", fontsize=8, color=PAPER if c in (MIDDLE, JAM) else INK)
-        left += v
-    a.set_yticks(range(3), [f"{n}\n({o['runs'][r]['metres'] / 1000:.1f} km, {o['runs'][r]['minutes']:.0f} min)" for r, n in runs]), a.invert_yaxis(), named(a, "Where the variance comes from", "% of the variance of the log travel time", "length of the ride"), a.grid(axis="y", visible=False)
-    fig.legend(*a.get_legend_handles_labels(), loc="outside upper center", ncols=4)
-    for j, (r, n) in enumerate(runs):
-        rows = o["runs"][r]["by_usual"]
-        x = np.arange(5) + (j - 1) * 0.27
-        base = np.zeros(5)
-        for k, _, c in kinds[1:]:
-            v = np.array([max(q[k][0], 0) for q in rows.values()])
-            b.bar(x, v, bottom=base, width=0.24, color=c, edgecolor=PAPER, lw=0.8)
-            base += v
-        for i in range(5):
-            b.text(x[i], base[i], n.split()[0], ha="center", va="bottom", fontsize=8, color=MUTED)
-    b.set_xticks(range(5), USUAL), named(b, "What's left when you know place and time", USUAL_NAME, "variance of the log travel time"), b.grid(axis="x", visible=False)
+@figure("each-section", "in_seconds")
+def each_section(m):
+    fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 4), gridspec_kw={"width_ratios": [1, 1.25]})
+    edges = np.arange(0, 101, 5)
+    for unit, color, name in (("log", GREY, "in logs"), ("seconds", JAM, "in seconds")):
+        v = 100 * np.array(m["1"][unit]["each"]["bus"])
+        a.hist(v, edges, weights=np.full(len(v), 100 / len(v)), histtype="step", lw=2, color=color, label=f"{name} ({len(v):,} sections)")
+        a.axvline(np.median(v), color=color, lw=1, ls=":")
+    a.set_ylim(0, a.get_ylim()[1] * 1.22), a.legend(loc="upper left", fontsize=8.5), named(a, "The part that differs from bus to bus", "% of the section's own variance (dotted: the median)", "% of the sections")
+    kinds = (("hour", "time of day"), ("day", "today is different"), ("within", "changes within\nthe half hour"), ("bus", "differs from\nbus to bus"))
+    for j, (k, color) in enumerate((("1", CLEAR), ("3", MIDDLE), ("8", JAM))):
+        for i, (c, _) in enumerate(kinds):
+            q, y = 100 * np.array(m[k]["seconds"]["quantiles"][c]), i + (j - 1) * 0.25
+            b.plot(q[[0, 4]], [y, y], color=color, lw=1.2), b.plot(q[[1, 3]], [y, y], color=color, lw=6, solid_capstyle="butt", label=f"{k} section{'s' if k != '1' else ''}" if i == 0 else None)
+            b.plot(q[2], y, "o", ms=5, color=PAPER, mec=INK, mew=1, zorder=5)
+    b.set_yticks(range(4), [n for _, n in kinds]), b.invert_yaxis(), b.grid(axis="y", visible=False), b.axvline(0, color=INK, lw=0.8)
+    named(b, "All four parts, in seconds, by length of the ride", "% of the section's own variance", "part of the variance"), b.legend(loc="upper right", fontsize=8.5)
+    return fig
+
+
+@figure("fair-percent", "in_seconds")
+def fair_percent(m):
+    fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 4.2))
+    for e, color in zip(m["1"]["seconds"]["examples"], (GREEN, MIDDLE, PURPLE)):
+        x, y, w = (np.array(e[c], float) for c in ("mean_s", "bus_s", "pairs"))
+        u, v = np.log(x), np.log(y)
+        u0, v0 = np.average(u, weights=w), np.average(v, weights=w)
+        a.plot(x, y, "o", ms=4.5, color=color, mec=PAPER, mew=0.6, label=f"{e['slope'][0]:.1f}")
+        ends = np.array([x.min(), x.max()])
+        a.plot(ends, np.exp(v0 + e["slope"][0] * (np.log(ends) - u0)), color=color, lw=1.6)
+        a.plot(ends, np.exp(v0 + np.log(ends) - u0), color=color, lw=1, ls=":")
+    a.set_xscale("log"), a.set_yscale("log")
+    for axis, ticks in ((a.xaxis, (30, 50, 100, 200, 400)), (a.yaxis, (5, 10, 20, 50, 100))):
+        axis.set_major_locator(FixedLocator(ticks)), axis.set_major_formatter("{x:.0f}"), axis.set_minor_locator(NullLocator())
+    a.legend(title="slope", fontsize=8.5, title_fontsize=8.5), named(a, "Three sections (dotted: in proportion)", "average time in the half hour (seconds)", "how much buses differ (seconds)")
+    edges = np.arange(-0.5, 2.01, 0.1)
+    for k, color in (("1", CLEAR), ("3", MIDDLE), ("8", JAM)):
+        v = np.array(m[k]["seconds"]["slopes"]["slope"])
+        b.hist(np.clip(v, edges[0], edges[-1] - 1e-6), edges, weights=np.full(len(v), 100 / len(v)), histtype="step", lw=2, color=color, label=f"{k} section{'s' if k != '1' else ''} ({len(v):,} places)")
+    top = b.get_ylim()[1] * 1.2
+    b.set_ylim(0, top), b.legend(loc="upper right", fontsize=8.5)
+    for x, text in ((0, "same number\nof seconds"), (1, "same\npercentage")):
+        b.axvline(x, color=INK, lw=0.9, ls="--"), b.text(x - 0.03, top * 0.98, text, ha="right", va="top", fontsize=8, color=MUTED)
+    named(b, "The slope of every section", "slope", "% of the sections")
+    return fig
+
+
+@figure("same-section-jam", "in_seconds")
+def same_section_jam(m):
+    fig, axes = plt.subplots(1, 3, figsize=(10.5, 3.9), sharey=True, sharex=True)
+    for ax, k in zip(axes, ("1", "3", "8")):
+        v = m[k]["seconds"]["same_section"]
+        x, y = 100 * np.array(v["clear"]), 100 * np.array(v["jam"])
+        ax.plot(x, y, "o", ms=3.5, color=MIDDLE, alpha=0.55, mew=0), ax.plot([-20, 100], [-20, 100], color=INK, lw=0.9, ls="--"), ax.plot(np.median(x), np.median(y), "o", ms=9, color=ORANGE, mec=INK, label="median")
+        ax.set_xlim(-20, 100), ax.set_ylim(-20, 100), ax.set_aspect("equal")
+        named(ax, f"The road today, {k} section{'s' if k != '1' else ''} ({len(x):,})", "% of what's left, clear half hours", "% of what's left, jammed half hours")
+    axes[0].legend(loc="lower right", fontsize=8.5)
     return fig
 
 

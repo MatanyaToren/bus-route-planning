@@ -56,6 +56,8 @@ That may sound odd after [2.4](02-one-section.md#what-changes-when-theres-traffi
 
 > **As a percentage, buses differ about as much in traffic as on a clear road, so in minutes they differ more.** ✓ holds
 
+This doesn't quite agree with [2.5](02-one-section.md#percent-or-seconds). There, on each section by itself, buses differ by less than a fixed percentage when the section is slow, so as a percentage they should differ less in a jam. Here, each section's jammed hours against its own clear ones (right panel), the typical ratio is 0.96, only a little under 1. The two don't measure the same thing: here congestion is how the road is on that day, there how it usually is at that time of day, and the pairs of buses are chosen differently. We haven't found out yet which of these makes the difference.
+
 There's one exception: jams in places where there usually aren't any. There, buses differ 1.16 times as much as they normally do on that section. Where jams are normal, it's 0.98 times, so no real change.
 
 > **A jam where there usually isn't one makes buses less predictable; a jam where it's normal doesn't.** ✓ holds

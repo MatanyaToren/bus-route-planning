@@ -70,12 +70,30 @@ def rises(pairs):
     return all(a[0] < b[0] for a, b in zip(pairs, pairs[1:]))
 
 
-def bus_share(r, k, state=None):
-    row = R(r, "one_section")["runs"][str(k)]
-    if state is None:
-        return row["all"]["bus_share"][0]
-    b = row["by_usual"][state]
-    return b["bus"][0] / (b["day"][0] + b["within"][0] + b["bus"][0])
+def secs(r, k, *path):
+    """A value from in_seconds.py, in seconds, for runs of k sections."""
+    v = R(r, "in_seconds")[str(k)]["seconds"]
+    for step in path:
+        v = v[step]
+    return v
+
+
+def typical(r, k, part, i=2):
+    """The share of one part of the variance on the typical section (i=2), or at the quartiles (1, 3)."""
+    return secs(r, k, "quantiles", part)[i]
+
+
+def same_section(r, k):
+    v = secs(r, k, "same_section")
+    return float(np.median(v["clear"])), float(np.median(v["jam"])), float(np.mean(np.array(v["jam"]) > np.array(v["clear"])))
+
+
+def slope(r, k, i=2):
+    return secs(r, k, "slopes", "quantiles")[i]
+
+
+def setting(r, name):
+    return r["in_seconds"]["made"]["settings"][name]
 
 
 def ahead(r, where, seen, when="the next half hour"):
@@ -126,8 +144,13 @@ CONCLUSIONS = {
     "bus_unknown": ("The line, the gap to the bus ahead and the ride so far explain only a small part of how buses differ", "on other days than those learnt from, the three together explain less than 10% of the differences between buses of the same half hour, for 1, 3 and 8 sections", lambda r: all(v["pass"][0] > 0.9 for v in R(r, "which_bus")["runs"].values())),
     "family_changes": ("In a jam travel times spread out more, and the odd ones out are more often fast than slow", "on one section, from clear to jammed, the standard deviation of the log grows by over 15%, and its skewness goes from about zero to below -0.15",
         lambda r: (v := list(R(r, "families")["1"]["by_state"].values())) and v[-1]["log_spread"][1] > 1.15 * v[0]["log_spread"][1] and v[0]["log_skew"][1] > -0.1 and v[-1]["log_skew"][1] < -0.15),
-    "explained": ("On one section most of the uncertainty is about the bus; the longer the ride, the more it's about the road", "the differences between buses make up 50–70% of the variance on one section, less on three, and less again on eight", lambda r: 0.5 < bus_share(r, 1) < 0.7 and bus_share(r, 1) > bus_share(r, 3) > bus_share(r, 8)),
-    "explained_jam": ("Knowing how the road is today helps a lot where there's usually traffic, and hardly at all where there isn't", "once place and time are known, the differences between buses make up less than half of the variance where the usual congestion is over 1.8, and over 80% where it's under 1.1", lambda r: bus_share(r, 1, "over 1.8") < 0.5 and bus_share(r, 1, "under 1.1") > 0.8),
+    "sections_differ": ("How much of the uncertainty is about the bus differs a lot from section to section", "in seconds, on one section, a quarter of the sections have a bus part under 45% and a quarter over 70%", lambda r: typical(r, 1, "bus", 1) < 0.45 and typical(r, 1, "bus", 3) > 0.7),
+    "explained": ("On the typical section most of the uncertainty is about the bus; the longer the ride, the more it's about the road", "in seconds, on the typical section the differences between buses make up 50–70% of its variance, less on three sections, and less again on eight",
+        lambda r: 0.5 < typical(r, 1, "bus") < 0.7 and typical(r, 1, "bus") > typical(r, 3, "bus") > typical(r, 8, "bus")),
+    "explained_jam": ("On the same section, knowing how the road is today helps a lot in its jammed hours, and little in its clear ones", "in seconds, for 1, 3 and 8 sections: on the typical section the road today is at least 30 points more of what's left in the jammed half hours than in the clear ones, and more on over 90% of the sections",
+        lambda r: all((v := same_section(r, k))[1] - v[0] > 0.3 and v[2] > 0.9 for k in (1, 3, 8))),
+    "not_percent": ("Buses differ neither by a fixed percentage nor by a fixed number of seconds", "on one section, when a section takes longer, the differences between buses in seconds grow with a typical slope (on a log scale) between 0.5 and 0.9, and three quarters of the sections are under 1; on 3 and 8 sections the typical slope is lower still",
+        lambda r: 0.5 < slope(r, 1) < 0.9 and slope(r, 1, 3) < 1 and slope(r, 1) > slope(r, 3) > slope(r, 8)),
     "size_congestion": ("The more congested a road usually is, the more it differs from day to day", "the size of the differences grows through all five levels of congestion", lambda r: rises(R(r, "neighbours")["size_by_state"])),
     "size_hour": ("It's the traffic and not the hour that makes days differ", "at a usual congestion of 1.25 to 1.8, the three parts of the day from 7:00 to 19:00 are less than 40% apart",
         lambda r: all(max(v) < 1.4 * min(v) for c in (2, 3) if (v := [R(r, "neighbours")["size_by_period_state"][p][c][0] for p in (1, 2, 3)]))),
@@ -188,10 +211,12 @@ NUMBERS = {
     "line_5": times(lambda r: R(r, "one_section")["lines"]["lasting"]["quantiles"][0]), "line_95": times(lambda r: R(r, "one_section")["lines"]["lasting"]["quantiles"][4]),
     "line_of_bus": percent(lambda r: R(r, "one_section")["lines"]["lasting"]["size"] ** 2 / R(r, "one_section")["runs"]["1"]["all"]["bus"][0]),
     "hour_range": times(hour_range), "hour_range_all": times(lambda r: np.ptp([v["quantiles"][2] for v in R(r, "one_section")["shapes"]["by_hour"]])),
-    "condition_1": percent(lambda r: 1 - bus_share(r, 1)), "condition_3": percent(lambda r: 1 - bus_share(r, 3)), "condition_8": percent(lambda r: 1 - bus_share(r, 8)),
-    "now_1": percent(lambda r: (v := R(r, "one_section")["runs"]["1"]["all"])["day_share"][0] + v["within_share"][0]), "now_8": percent(lambda r: (v := R(r, "one_section")["runs"]["8"]["all"])["day_share"][0] + v["within_share"][0]),
-    "jam_condition_1": percent(lambda r: 1 - bus_share(r, 1, "over 1.8")), "clear_condition_1": percent(lambda r: 1 - bus_share(r, 1, "under 1.1")),
-    "jam_condition_8": percent(lambda r: 1 - bus_share(r, 8, "over 1.8")), "clear_condition_8": percent(lambda r: 1 - bus_share(r, 8, "under 1.1")),
+    **{f"condition_{k}": percent(lambda r, k=k: 1 - typical(r, k, "bus")) for k in (1, 3, 8)},
+    **{f"part_{k}_{c}": (lambda r, k=k, c=c: f"{typical(r, k, c):.0%} ({typical(r, k, c, 1):.0%} to {typical(r, k, c, 3):.0%})") for k in (1, 3, 8) for c in ("hour", "day", "within", "bus")},
+    "road_low_1": percent(lambda r: 1 - typical(r, 1, "bus", 3)), "road_high_1": percent(lambda r: 1 - typical(r, 1, "bus", 1)),
+    "road_clear_1": percent(lambda r: same_section(r, 1)[0]), "road_jam_1": percent(lambda r: same_section(r, 1)[1]), "jam_more_1": percent(lambda r: same_section(r, 1)[2]),
+    "double_1": percent(lambda r: 2 ** slope(r, 1) - 1), "known_error": lambda r: f"{100 * setting(r, 'largest_error_of_a_share'):.0f}", "least_pairs": lambda r: str(setting(r, "least_pairs_for_slope")),
+    "slowest_over_quickest": lambda r: f"{setting(r, 'slowest_over_quickest'):g}", "clear_below": lambda r: f"{setting(r, 'clear_below'):g}", "jammed_from": lambda r: f"{setting(r, 'jammed_from'):g}",
     "gap_5": times(lambda r: over_days(r, lambda v: v["spread"]["by_gap"][0])), "gap_120": times(lambda r: over_days(r, lambda v: v["spread"]["by_gap"][7])),
     **{f"pilot_{n}_{w}": percent(lambda r, k=k, i=i: over_days(r, lambda v: v["road_link"][k][0][i])) for n, k in (("touching", "touching, downstream"), ("far", "over 8 km apart")) for w, i in (("clear", 0), ("jam", 3))},
     "same_bus_clear": plain(lambda r: over_days(r, lambda v: v["same_bus"]["estimate"][0])), "same_bus_slow": plain(lambda r: over_days(r, lambda v: v["same_bus"]["estimate"][8])),
@@ -201,7 +226,7 @@ NUMBERS = {
     "predicted_worst": plain(lambda r: max(abs(R(r, "neighbours")["link_by_hour"][str(h)][0] - R(r, "neighbours")["link_by_hour_predicted"][str(h)]) for h in range(7, 19))),
     "blurred": percent(lambda r: 2 * ((v := R(r, "one_section")["timing"])["shared_stop"]["next"][3][0] - v["shared_stop"]["one_apart"][3][0]) / v["var"]),
     "luck_1": plain(lambda r: R(r, "one_section")["runs"]["1"]["all"]["bus"][0] ** 0.5), "luck_8": plain(lambda r: R(r, "one_section")["runs"]["8"]["all"]["bus"][0] ** 0.5),
-    "luck_8_alone": plain(lambda r: (R(r, "one_section")["runs"]["1"]["all"]["bus"][0] / 8) ** 0.5), "known_hour_1": percent(lambda r: (v := R(r, "one_section")["runs"]["1"]["all"]) and (v["day"][0] + v["within"][0]) / (v["total"][0] - v["hour"][0])),
+    "luck_8_alone": plain(lambda r: (R(r, "one_section")["runs"]["1"]["all"]["bus"][0] / 8) ** 0.5),
     "bunching": percent(lambda r: (v := R(r, "one_section")["lines"])["g_same"] / v["g_other"] - 1),
     "spread_clear": plain(lambda r: list(R(r, "families")["1"]["by_state"].values())[0]["log_spread"][1]), "spread_jam": plain(lambda r: list(R(r, "families")["1"]["by_state"].values())[-1]["log_spread"][1]),
     "skew_clear": lambda r: f"{list(R(r, 'families')['1']['by_state'].values())[0]['log_skew'][1]:+.2f}", "skew_jam": lambda r: f"{list(R(r, 'families')['1']['by_state'].values())[-1]['log_skew'][1]:+.2f}",

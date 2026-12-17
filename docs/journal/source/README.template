@@ -12,7 +12,8 @@ We started from a guess in two parts:
 - The time of day matters only because it brings traffic. Two equally congested roads give almost the same travel times at 8:00 and at noon ([2.2](02-one-section.md#22-is-it-the-hour-or-the-traffic)).
 - On many sections, travel times come in two groups, a quick one and a slow one. Two lognormals mixed together describe them about as well as anything could. A single one is only a rough description, and in a jam it's too optimistic about not missing an early bus ([2.4](02-one-section.md#24-what-distribution-do-travel-times-follow)).
 - The traffic lights are part of the reason: two buses have similar luck if they come one light cycle apart ([2.7](02-one-section.md#27-why-are-there-two-groups-of-buses)).
-- On a short piece of road, most of the uncertainty is about how one bus differs from the next. The road explains only {{=condition_1}} of the variance. On a longer ride the road matters more, {{=condition_8}} over eight sections ([2.5](02-one-section.md#25-how-much-would-it-help-to-know-the-road)).
+- How much of the uncertainty is about the road depends a lot on the section. On the typical section the road explains {{=condition_1}} of the variance in seconds, and how one bus differs from the next the rest. But a quarter of the sections are below {{=road_low_1}} and a quarter above {{=road_high_1}}. On a longer ride the road matters more, {{=condition_8}} over eight sections. Where a section is jammed, knowing the road today helps much more than in its clear hours ([2.5](02-one-section.md#25-how-much-would-it-help-to-know-the-road)).
+- Buses differ neither by a fixed percentage nor by a fixed number of seconds. When a section takes twice as long, buses differ by about {{=double_1}} more seconds. So we now give results in seconds, and percentages can mislead in a jam ([2.5](02-one-section.md#percent-or-seconds)).
 - So far we can hardly predict which bus will be the slow one. Its line, the gap to the bus ahead (bunching) and how its ride went so far each explain a little, together only a few percent. We don't know yet how much of the rest is luck, and how much is errors in our stop times ([2.8](02-one-section.md#28-what-makes-one-bus-slower-than-the-next)).
 - If a piece of road is slower than usual today, the next one probably is too, and more so where it's congested ([chapter 4](04-neighbours.md)).
 - When the last few buses were unusually slow, the next one is not just likely to be slow, it's also harder to predict ([chapter 7](07-next-bus.md)).
@@ -33,7 +34,9 @@ We started from a guess in two parts:
 
 **Scatter**: how much buses differ from each other on the same section in the same half hour.
 
-Many figures have a log scale, because we care about ratios: 0.1 is about 10% slower, 0.4 is about 50% slower, 0.7 is twice as slow. The number after a ± is the standard error.
+**Typical section**: the median over sections, when something is measured on every section by itself. The middle half of the sections is the range between the quarter with the lowest values and the quarter with the highest.
+
+Many figures have a log scale, because we care about ratios: 0.1 is about 10% slower, 0.4 is about 50% slower, 0.7 is twice as slow. Ratios are not always the fair unit, though ([2.5](02-one-section.md#percent-or-seconds)), so newer results are also in seconds. The number after a ± is the standard error.
 
 ## Chapters
 

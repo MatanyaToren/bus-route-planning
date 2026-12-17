@@ -15,6 +15,7 @@ from pandera.typing.polars import DataFrame
 
 from transit.config import (
     AT_STOP_M,
+    BRAKING_M_S2,
     CELL_KM,
     KM_PER_DEGREE_LAT,
     KM_PER_DEGREE_LON,
@@ -175,6 +176,30 @@ def _crossing(distance: Floats, t: Ints, detour: NDArray[np.bool_], stops: Float
     return tuple(np.where(bracketed, v, np.nan) for v in (time, gap, detour[b].astype(float)))  # pyright: ignore[reportReturnType]
 
 
+def _kept_speed(arrival: Floats, raw: Floats, distance: Floats, t: Ints, standing: NDArray[np.bool_], stops: Floats, braking: float) -> Floats:
+    """Arrivals in a gap between two reports where the second finds the bus standing at a stop: within AT_STOP_M, with a speed of 0.
+
+    The bus came to that stop somewhere in the gap, and may have stood there for most of it. So it is taken to have kept the
+    speed v it had between the two reports before, through any stop it passed on the way, and then to have slowed down at
+    `braking` (m/s²) for the stop where it stands, which takes v / (2 braking) longer than driving on. No arrival is put later
+    than it was by interpolation, so the stops keep their order.
+    """
+    if len(distance) < 3:
+        return arrival
+    first = np.searchsorted(distance, stops, side="left")  # pyright: ignore[reportArgumentType, reportCallIssue]
+    b = np.clip(first, 2, len(distance) - 1)
+    a = b - 1
+    stands = standing[b] & (np.abs(raw[b] - distance[b]) <= AT_STOP_M) & np.isin(distance[b], stops)
+    step, took = distance[a] - distance[a - 1], (t[a] - t[a - 1]).astype(float)
+    moving = (first == b) & stands & (distance[a] < stops) & (step > 0) & (took > 0) & ~np.isnan(arrival)
+    per_m = np.divide(took, step, out=np.full(len(stops), np.inf), where=moving)  # microseconds per metre
+    speed = np.divide(US_PER_S, per_m, out=np.zeros(len(stops)), where=moving)  # metres per second
+    brake = np.where(stops == distance[b], US_PER_S * speed / (2 * braking), 0.0)
+    with np.errstate(invalid="ignore"):  # inf times 0 where nothing moves; those are not used
+        kept = t[a] + np.where(moving, (stops - distance[a]) * per_m + brake, np.inf)
+    return np.where(moving, np.minimum(arrival, kept), arrival)
+
+
 def _at_stops(distance: Floats, stops: Floats) -> Floats:
     """Reports close to a stop are put exactly at it, so that GPS noise there does not look like driving."""
     order = np.sort(stops)
@@ -196,12 +221,15 @@ def _slices(keys: Ints) -> Iterator[tuple[int, slice]]:
 
 @pa.check_types
 def passage_times(
-    positions: DataFrame[Position], rides: DataFrame[Ride], patterns: DataFrame[Pattern]
+    positions: DataFrame[Position], rides: DataFrame[Ride], patterns: DataFrame[Pattern], keep_speed: bool = True, braking: float = BRAKING_M_S2
 ) -> DataFrame[Passage]:
     """One row per ride and stop of its pattern. Rides without a pattern give no rows.
 
     A stop's time is the arrival, and at the first stop the departure, since vehicles wait there before setting off.
     There is no departure from the other stops: reports a minute apart cannot tell waiting from driving.
+    Where the first report at a stop finds the bus standing there, the arrival is put earlier: see _kept_speed.
+    keep_speed=False takes the time of that report instead, as before 18 December 2026, and braking=inf leaves out the slowing down;
+    both only for comparing.
     A stop the vehicle may have skipped on a detour is not timed.
     """
     stop_rows = (
@@ -214,6 +242,7 @@ def passage_times(
     report_t = reports["t"].dt.epoch("us").to_numpy()
     report_d = reports["along_road_m"].to_numpy()
     report_detour = reports["after_detour"].to_numpy()
+    report_still = (reports["velocity"] == 0).fill_null(False).to_numpy()
     reports_of = dict(_slices(reports["ride_id"].to_numpy()))
 
     n = stop_rows.height
@@ -226,6 +255,8 @@ def passage_times(
             continue
         distance = _at_stops(report_d[rows], at[here])
         arrival = _crossing(distance, report_t[rows], report_detour[rows], at[here], "left")
+        if keep_speed:
+            arrival = (_kept_speed(arrival[0], report_d[rows], distance, report_t[rows], report_still[rows], at[here], braking), *arrival[1:])
         departure = _crossing(distance, report_t[rows], report_detour[rows], at[here], "right")
         time[here], gap[here], away[here] = (np.where(is_first[here], d, a) for a, d in zip(arrival, departure))
 

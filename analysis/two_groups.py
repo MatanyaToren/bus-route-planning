@@ -5,9 +5,12 @@ at that very moment. So here we also do without stop times. All we take is that 
 each moment as likely as another, since the reports come by a clock. From these intervals alone we fit one lognormal and two,
 on every other day, and judge them on the days between.
 
-Buses of one section and one level of congestion are taken together, as in families.py, on a random sample of the busy sections.
+Buses of one section in half hours with the same level of congestion are taken together, on a random sample of the busy sections.
+Every half hour of every day gets its level from how slow the other buses in it were against the section's free road (in the classes of
+families.py), so a clear half hour and a jammed one are never mixed, whatever their hour. (Taking one hour of the day at a time instead
+leaves too few buses of a single line; families.py shows that both ways find the two groups about as often.)
 The same is done with single lines, against as many buses of all lines, to see if the groups are the lines.
-If the groups were a road that is clear at one moment and jammed at another, buses shortly after each other would be in the same group.
+If the groups were a road that is clear at one moment and jammed at another within the hour, buses shortly after each other would be in the same group.
 So for single lines with two groups we also count how often a bus is slow when the line's last bus was, and when it was not.
 
 As a check, made-up buses with the same reports and a travel time from one lognormal go through the same test.
@@ -75,12 +78,12 @@ def write_ends(days, known, sections):
 
 
 def cells():
-    """The buses by section and by congestion, which the other buses of the half hour show."""
+    """The buses, each with the level of congestion that the other buses of its half hour show, that day."""
     r = pl.read_parquet(ENDS / "*.parquet").drop_nulls().with_columns(t=(pl.col("b") - pl.col("a")).cast(pl.Float64)).filter(pl.col("t") > 0).with_columns(x=pl.col("t").log())
     r = r.with_columns(n=pl.len().over("section_id", "bin", "day"), total=pl.col("x").sum().over("section_id", "bin", "day")).filter(pl.col("n") > OTHERS)
     free = r.group_by("section_id", "bin").agg(m=pl.col("x").mean(), c=pl.len()).filter(pl.col("c") >= 100).group_by("section_id").agg(free=pl.col("m").quantile(0.1))
     r = r.join(free, on="section_id").with_columns(now=((pl.col("total") - pl.col("x")) / (pl.col("n") - 1) - pl.col("free")).exp())
-    r = r.with_columns(state=pl.lit(np.digitize(r["now"].to_numpy(), STATES)).cast(pl.Int32), half=pl.col("day") % 2)
+    r = r.with_columns(state=pl.lit(np.digitize(r["now"].to_numpy(), STATES)).cast(pl.Int32), half=pl.col("day") % 2, hour=(pl.col("bin") * 30 + FIRST_MIN) // 60)
     return r.filter(pl.col("a1") > 0, pl.col("b1") > pl.col("b0"), pl.col("a1") <= LONGEST, pl.col("b1") - pl.col("b0") <= LONGEST)
 
 
@@ -168,6 +171,8 @@ def same_luck(r, found):
         g = g.filter(pl.col("state") == c["state"], pl.col("last_state") == c["state"], pl.col("since") <= SOON)
         rows.append([c["section"], c["state"], *(g.filter(pl.col("last") == v)["slow"].sum() for v in (True, False)), *(g.filter(pl.col("last") == v).height for v in (True, False))])
     v = np.array(rows, float).reshape(-1, 6)
+    if len(v) < 2:
+        return {"cells": len(v), "after_slow": None, "after_quick": None, "rows": rows}
     slow, quick = v[:, 4], v[:, 5]
     # Sections differ in how many of their buses are slow, so the two shares are compared within each, and weighed by how well it can tell.
     w = np.divide(slow * quick, slow + quick, out=np.zeros(len(v)), where=slow + quick > 0)
@@ -177,11 +182,11 @@ def same_luck(r, found):
     return {"error": float(np.sqrt((len(v) - 1) / len(v) * ((each - np.mean(each)) ** 2).sum())), "cells": len(v), "sections": len(set(v[:, 0])), "buses": int(v[:, 4:].sum()), "after_slow": float(total[0]), "after_quick": float(total[1]), "rows": rows}
 
 
-def by_congestion(r, section, line):
-    """One line on one section: its travel times at each level of congestion."""
+def by_hour(r, section, line):
+    """One line on one section: its travel times at each hour of the day."""
     g = r.filter(pl.col("section_id") == section, pl.col("line") == line)
-    return [{"state": NAMES[s], "times": np.bincount((h["t"].to_numpy() // STEP).astype(int).clip(max=len(TIMES) - 1), minlength=len(TIMES)), "intervals": free_shape(h.select("a1", "b0", "b", "b1", "a").to_numpy().astype(float)), "buses": len(h)}
-            for s in range(len(NAMES)) if len(h := g.filter(pl.col("state") == s)) >= 100]  # fmt: skip
+    return [{"hour": f"{h:02d}–{h + 1:02d}", "now": float(v["now"].median()), "times": np.bincount((v["t"].to_numpy() // STEP).astype(int).clip(max=len(TIMES) - 1), minlength=len(TIMES)), "intervals": free_shape(v.select("a1", "b0", "b", "b1", "a").to_numpy().astype(float)), "buses": len(v)}
+            for h in range(24) if len(v := g.filter(pl.col("hour") == h)) >= 100]  # fmt: skip
 
 
 def free_shape(v, rounds=400):
@@ -232,17 +237,21 @@ def summary(found):
     return out
 
 
-def picture(r, section, states, line=None):
-    g = r.filter(pl.col("section_id") == section, pl.col("state").is_in(states), pl.lit(True) if line is None else pl.col("line") == line)
+def busiest_hour(r, section):
+    return r.filter(pl.col("section_id") == section)["hour"].value_counts().sort("count", "hour", descending=True)["hour"][0]
+
+
+def picture(r, section, hour, line=None):
+    g = r.filter(pl.col("section_id") == section, pl.col("hour") == hour, pl.lit(True) if line is None else pl.col("line") == line)
     v = g.sample(min(len(g), 6000), seed=1).select("a1", "b0", "b", "b1", "a").to_numpy().astype(float)
     at_stop = g.select((pl.col("b") >= pl.col("b1") - 0.01).alias("there"), "t")
     count = lambda t: np.bincount((t.to_numpy() // STEP).astype(int).clip(max=len(TIMES) - 1), minlength=len(TIMES))
     return {"buses": len(g), "step": STEP, "times": count(g["t"]), "at_stop": count(at_stop.filter("there")["t"]), "elsewhere": count(at_stop.filter(~pl.col("there"))["t"]), "intervals": free_shape(v)}
 
 
-def widest_line(r, section):
-    """Of the largest lines of a section, the one whose travel times vary most."""
-    g = r.filter(pl.col("section_id") == section, pl.col("state").is_in([2, 3]))
+def widest_line(r, section, hour):
+    """Of the largest lines of a section at one hour, the one whose travel times vary most."""
+    g = r.filter(pl.col("section_id") == section, pl.col("hour") == hour)
     top = g["line"].value_counts().sort("count", "line", descending=True).head(12)["line"]
     return g.filter(pl.col("line").is_in(top.implode())).group_by("line").agg(pl.col("x").std()).sort("x", "line")["line"][-1]
 
@@ -258,10 +267,12 @@ def main():
         found = list(pool.map(judge, work, chunksize=2))
     out = {"sections": len({c["section"] for c in found}), "busy": busy, **summary(found), "cells": [[c["section"], c["state"], *(c[k]["errors"] for k in ("times", "intervals", "made_up")), c["times"]["gain"], c["intervals"]["gain"]] for c in found]}
     out["same_luck"] = same_luck(r, found)
-    line = widest_line(r, busiest)
-    out["by_congestion"] = by_congestion(r, busiest, line)
+    hours = {k: busiest_hour(r, v) for k, v in (("typical", typical), ("busiest", busiest))}
+    line = widest_line(r, busiest, hours["busiest"])
+    out["by_hour"] = by_hour(r, busiest, line)
     out["at_stop"] = float(r.filter(pl.col("section_id").is_in(chosen)).select((pl.col("b") >= pl.col("b1") - 0.01).mean()).item())
-    out["examples"] = {"typical": picture(r, typical, [2, 3]), "busiest": picture(r, busiest, [2, 3]), "busiest, one line": picture(r, busiest, [2, 3], line)}
+    out["examples"] = {"typical": picture(r, typical, hours["typical"]), "busiest": picture(r, busiest, hours["busiest"]), "busiest, one line": picture(r, busiest, hours["busiest"], line)}
+    out["example_hours"] = hours
     for k in ("times", "intervals", "made_up", "line", "as_many", "by_state", "spread", "seconds_apart", "smaller_share", "at_stop"):
         print(k, out[k])
     print("same_luck", {k: v for k, v in out["same_luck"].items() if k != "rows"})

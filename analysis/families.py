@@ -1,15 +1,22 @@
 """Which family of distributions does the travel time of a bus on a section belong to, and what changes in it with congestion?
 
-The passages of one section are split by how congested it is at that moment, as the other buses of the same half hour show (at least five).
+The passages of one section are split by the hour of the day, over all days, so that different hours are never mixed: a line can be full at
+one hour and empty at another, and a road clear at one and jammed at another. Each hour is then labelled by how congested it typically is,
+as the other buses of the same half hour show (at least five).
 Each family is fitted by greatest likelihood on every other day, and judged on the days between: the average log score of a bus,
 how far the share of buses under a time is from the real one, and how often buses exceed the family's own limits, early and late. Every family gets the same small background (0.3%, spread evenly in log time), so that
 single wrong records do not decide. For reference: a smoothed histogram of the same passages, which has no family at all.
 
 Done for single sections and for runs of three.
 
+For a fair check of what splitting by hour does, SPLIT=state groups by congestion instead (all hours together, as before 18 December 2026),
+and SAME=n takes n random buses for learning and n for judging in every cell, so that both ways have as many buses. These are saved
+as families_<split>_<n>, on single sections only.
+
 uv run python analysis/families.py
 """
 
+import os
 from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context
 
@@ -25,6 +32,7 @@ NAMES = ["under 1.1", "1.1–1.25", "1.25–1.5", "1.5–1.8", "1.8–2.5", "ove
 OTHERS, LEAST, MOST_STRETCHES, BACKGROUND = 5, 250, 700, 0.003
 LIMITS = (0.5, 0.8, 0.9, 0.95, 0.99, 0.05, 0.01)  # the last two for buses that are early: what is not over them is under
 LENGTHS = [300, 500, 800]
+SPLIT, SAME = os.environ.get("SPLIT", "hour"), int(os.environ.get("SAME", 0))
 CLEARLY = 0.05  # gain per bus from which two groups of buses are plain to see in a histogram
 
 # Every density takes times in units of the cell's middle time, and free parameters in (-inf, inf).
@@ -142,23 +150,27 @@ def judge(task):
 
 
 def tasks(k):
-    """Stretches seen often enough in at least two states, a random sample of them."""
-    files = pl.scan_parquet(CACHE / f"{k}_*.parquet").select("key", "bin", "day", "t", "metres")
+    """Stretches seen often enough at two hours of the day or more, a random sample of them."""
+    files = pl.scan_parquet(CACHE / f"{k}_*.parquet").select("key", "bin", "day", "t", "metres", "minute")
     often = files.group_by("key").agg(n=pl.len()).filter(pl.col("n") >= 8 * LEAST).collect().sort("key")
     taken = often.sample(min(len(often), 3 * MOST_STRETCHES), seed=1)["key"]
     r = files.filter(pl.col("key").is_in(taken.implode())).collect().with_columns(x=pl.col("t").cast(pl.Float64).log())
     r = r.with_columns(n=pl.len().over("key", "bin", "day"), total=pl.col("x").sum().over("key", "bin", "day")).filter(pl.col("n") > OTHERS)
     level = r.group_by("key", "bin").agg(m=pl.col("x").mean(), c=pl.len()).filter(pl.col("c") >= 100).group_by("key").agg(free=pl.col("m").quantile(0.1))
     r = r.join(level, on="key").with_columns(now=((pl.col("total") - pl.col("x")) / (pl.col("n") - 1) - pl.col("free")).exp())
-    r = r.with_columns(state=pl.col("now").cut(STATES).to_physical().cast(pl.Int32), half=pl.col("day") % 2)
-    good = r.group_by("key", "state").agg(a=(pl.col("half") == 0).sum(), b=(pl.col("half") == 1).sum()).filter(pl.col("a") >= LEAST, pl.col("b") >= LEAST)
+    r = r.with_columns(hour=pl.col("minute") // 60 if SPLIT == "hour" else pl.col("now").cut(STATES).to_physical().cast(pl.Int32), half=pl.col("day") % 2)
+    good = r.group_by("key", "hour").agg(a=(pl.col("half") == 0).sum(), b=(pl.col("half") == 1).sum()).filter(pl.col("a") >= LEAST, pl.col("b") >= LEAST)
     good = good.filter(pl.len().over("key") >= 2)
     stretches = good["key"].unique().sort()
     stretches = stretches.sample(min(len(stretches), MOST_STRETCHES), seed=2)
-    r = r.join(good.filter(pl.col("key").is_in(stretches.implode())), on=["key", "state"], how="semi").sort("key", "state", "day")
-    for (key, state), g in r.group_by("key", "state", maintain_order=True):
-        t, half = g["t"].to_numpy().astype(float), g["half"].to_numpy()
-        yield t[half == 0], t[half == 1], {"stretch": int(key % 2**53), "state": int(state), "metres": float(g["metres"].median()), "now": float(g["now"].median())}
+    r = r.join(good.filter(pl.col("key").is_in(stretches.implode())), on=["key", "hour"], how="semi").sort("key", "hour", "day")
+    for (key, hour), g in r.group_by("key", "hour", maintain_order=True):
+        t, half, now = g["t"].to_numpy().astype(float), g["half"].to_numpy(), float(g["now"].median())
+        a, b = t[half == 0], t[half == 1]
+        if SAME:
+            rng = np.random.default_rng(int(key % 2**32) + int(hour))
+            a, b = rng.permutation(a)[:SAME], rng.permutation(b)[:SAME]
+        yield a, b, {"stretch": int(key % 2**53), "hour": int(hour), "state": int(np.digitize(now, STATES)) if SPLIT == "hour" else int(hour), "metres": float(g["metres"].median()), "now": now}
 
 
 def summary(cells, which=lambda c: True):
@@ -200,9 +212,11 @@ def known():
 
 def main():
     days = ordinary_days()
-    write_runs(days, [1, 3])
+    saved_as = "families" if SPLIT == "hour" and not SAME else f"families_{SPLIT}_{SAME}"
+    if saved_as == "families":
+        write_runs(days, [1, 3])
     result = {"known": known()}
-    for k in (1, 3):
+    for k in (1, 3) if saved_as == "families" else (1,):
         work = list(tasks(k))
         with ProcessPoolExecutor(8, mp_context=get_context("spawn")) as pool:
             cells = list(pool.map(judge, work, chunksize=4))
@@ -236,12 +250,12 @@ def main():
             for name, v in picks.items():
                 chosen, found = next(iter(v.values()))["stretch"], []
                 for (train, test, info), c in zip(work, cells):
-                    if info["stretch"] == chosen:
+                    if info["stretch"] == chosen and c["state"] not in {f["level"] for f in found}:  # one hour for each level of congestion
                         t = np.concatenate([train, test])
                         least = float(np.quantile(np.clip(train / c["seconds"], 1 / CAP, CAP), 0.005))
-                        found.append({"state": NAMES[c["state"]], "metres": c["metres"], "seconds": c["seconds"], "least": least, "n": len(t), "times": np.bincount(t.astype(int).clip(max=900), minlength=901), "parameters": {n: c["families"][n]["parameters"] for n in FAMILIES}})
-                row["examples"][name] = found
-    save("families", result, __file__, days, LEFT_OUT, cap=CAP, least_others=OTHERS, least_buses_per_half=LEAST, most_stretches=MOST_STRETCHES, background=BACKGROUND, two_groups_from=CLEARLY)
+                        found.append({"level": c["state"], "state": NAMES[c["state"]], "hour": c["hour"], "metres": c["metres"], "seconds": c["seconds"], "least": least, "n": len(t), "times": np.bincount(t.astype(int).clip(max=900), minlength=901), "parameters": {n: c["families"][n]["parameters"] for n in FAMILIES}})
+                row["examples"][name] = sorted(found, key=lambda f: f["level"])
+    save(saved_as, result, __file__, days, LEFT_OUT, split=SPLIT, same_size=SAME, cap=CAP, least_others=OTHERS, least_buses_per_half=LEAST, most_stretches=MOST_STRETCHES, background=BACKGROUND, two_groups_from=CLEARLY)
 
 
 if __name__ == "__main__":

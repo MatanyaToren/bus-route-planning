@@ -33,6 +33,7 @@ ON_ROUTE_M = 50.0
 """A report further than this from its line's road is not on the route. 97% of bus reports are nearer, 88% within 10 m;
 beyond it lies a long flat tail of detours and wrong positions."""
 AT_STOP_M = 25.0
+BRAKING_M_S2 = 1.2  # how fast a bus slows down before a stop: the usual design value for buses (about 4 ft/s²)
 """A report this near a stop, measured along the road, is at the stop: standing vehicles cluster within about this distance."""
 MAX_CLOCK_AHEAD_S = 60.0
 """A report cannot be newer than the snapshot it arrived in; beyond this the vehicle's clock is wrong."""

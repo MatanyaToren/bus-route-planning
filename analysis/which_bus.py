@@ -2,7 +2,7 @@
 
 Each bus is compared with the other buses of its section and half hour on that day, in log travel time. What the road does is out of it, then.
 Then we guess this difference for days that were not used to learn from:
-  from the line: how this line usually differs from the others on this section (on the other half of the days)
+  from the line: how this line usually differs from the others on this section at this half hour of the day (on the other half of the days)
   from the gaps as well (bunching): how long before it the last bus of its own line came to the same stop, compared with what is usual for that line
   there at that time of day, and how long before it the last bus of any line came
   from the ride as well: how much slower than its line the same bus was on five sections before this one. The very last section is left out,
@@ -69,9 +69,11 @@ def of_day(k, d):
 
 
 def usual_of_lines(k, days):
-    """How each line usually differs on each stretch, for the two halves of the days apart."""
-    sums = [pl.concat([of_day(k, d).group_by("key", "line").agg(s=pl.col("off").sum(), c=pl.len()) for d in days if d % 2 == half]).group_by("key", "line").agg(pl.col("s", "c").sum()) for half in (0, 1)]
-    return [s.select("key", "line", usual=pl.col("s") / (pl.col("c") + STEADY)) for s in sums]
+    """How each line usually differs on each stretch at each half hour of the day, for the two halves of the days apart.
+    A line can be full at one hour and empty at another, so its offset is not averaged over the day."""
+    by = ["key", "line", "bin"]
+    sums = [pl.concat([of_day(k, d).group_by(by).agg(s=pl.col("off").sum(), c=pl.len()) for d in days if d % 2 == half]).group_by(by).agg(pl.col("s", "c").sum()) for half in (0, 1)]
+    return [s.select(*by, usual=pl.col("s") / (pl.col("c") + STEADY)) for s in sums]
 
 
 def within_line(r):
@@ -95,10 +97,10 @@ def main():
     sums, cells, strict = {k: np.zeros((len(days), 5)) for k in RUNS}, {k: np.zeros((len(days), *CELLS, 3)) for k in RUNS}, {k: np.zeros((len(days), len(LINE_GAPS) + 1, len(LINE_GAPS) + 3)) for k in RUNS}
     for d, day in enumerate(days):
         learnt, gaps = 1 - d % 2, classes(gaps_of(day), usual_gap[1 - d % 2])
-        behind = of_day(1, d).join(lines[1][learnt], on=["key", "line"], how="left").select("ride", "seq", own=pl.col("off") - pl.col("usual").fill_null(0)).sort("ride", "seq")
+        behind = of_day(1, d).join(lines[1][learnt], on=["key", "line", "bin"], how="left").select("ride", "seq", own=pl.col("off") - pl.col("usual").fill_null(0)).sort("ride", "seq")
         behind = behind.with_columns(behind=pl.mean_horizontal(*(pl.col("own").shift(i).over("ride") for i in range(*BEFORE))), whole=pl.col("seq") - pl.col("seq").shift(BEFORE[1] - 1).over("ride") == BEFORE[1] - 1).filter("whole").join(gaps, on=["ride", "seq"])
         for k in RUNS:
-            r = of_day(k, d).join(lines[k][learnt], on=["key", "line"], how="left").with_columns(pl.col("usual").fill_null(0)).join(behind.drop("own", "whole"), on=["ride", "seq"]).drop_nulls()
+            r = of_day(k, d).join(lines[k][learnt], on=["key", "line", "bin"], how="left").with_columns(pl.col("usual").fill_null(0)).join(behind.drop("own", "whole"), on=["ride", "seq"]).drop_nulls()
             y, n, usual, b = (r[c].to_numpy().astype(float) for c in ("off", "n", "usual", "behind"))
             left = y - usual
             strict[k][d] = within_line(r)

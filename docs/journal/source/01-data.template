@@ -16,9 +16,25 @@ Around a real stop, the two reports are about a minute apart. In that case (45â€
 
 {{holds:stop_times}}
 
-This only tells us about buses that were moving, because only then does a report give the exact time at a place. In {{two_groups:at_stop|.0%}} of the cases the bus reported while standing at the stop. Then we only know that it arrived before that, up to a minute earlier, and our time is too late. We can't say yet by how much.
+This only tells us about buses that were moving, because only then does a report give the exact time at a place.
 
-That's not nothing, since a section only takes about 80 seconds to drive. We come back to this in [2.6](02-one-section.md#26-are-we-just-seeing-our-own-timing-errors).
+### Buses seen standing at a stop
+
+Often the first report at a stop finds the bus already standing there. Then all we know is that it arrived somewhere between that report and the one before, which can be a minute earlier. Until 18 December we took the time of the report at the stop. That's too late whenever the bus had already been waiting, and it moves the waiting from the next section into this one.
+
+Now we assume that the bus kept the speed it had between the two reports before, and then braked to a stop at {{=braking}} m/sÂ². We do this only when the bus reports a speed of 0 at the stop. A bus that is still rolling when it's seen there has just arrived, and we keep the time of that report. We also never put the arrival later than the report at the stop.
+
+No bus reports often enough to show the real arrival, so we can't test this the way we tested moving buses. But there's something a right time has to do. On the same section, in the same half hour of the same day, a bus that happens to be seen standing at the stop at the end of the section shouldn't take longer to get there than the others. Waiting at that stop belongs to the next section, which counts from arrival to arrival. We compared the two kinds of bus on each section by itself, over {{=arrival_days}} days.
+
+![[arrivals]] Each section counts once: how many seconds longer its buses take when they're first seen at the stop at its end than its other buses, in the same half hour and day. Left: this section. Right: the next one, which now includes the waiting.
+
+With the old times, the buses seen at the stop took {{=arrival_old}} seconds longer on the typical section. With the new ones it's {{=arrival_new}} seconds. The next section now takes {{=arrival_next}} seconds longer for them, which is about how long they waited. That's what we'd expect: a bus that is caught standing at a stop is often one that stands there a long time.
+
+{{holds:arrival_fixed}}
+
+The new times are still not exact. On a quarter of the sections the difference is under {{=arrival_low}} seconds, and on another quarter over {{=arrival_high}}. A typical section's own error is about {{=arrival_error}} seconds, so part of that spread is real. Where a bus drove fast and then met a queue before the stop, the new time is too early.
+
+All the results in this journal were made again with the new times on 18 December. Where that changed a conclusion, it's in the [corrections](08-corrections.md).
 
 ## 1.3 Which days did we use?
 

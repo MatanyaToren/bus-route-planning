@@ -11,13 +11,13 @@ T0 = datetime(2026, 12, 10, 6, tzinfo=timezone.utc)
 def lat(north): return 32 + north / (KM_PER_DEGREE_LAT * 1000)
 def lon(east): return 34.8 + east / (KM_PER_DEGREE_LON * 1000)
 
-def passages(road, reports: Sequence[tuple[int, float, float]], stops: Sequence[tuple[float, float, float]]):
-    """One ride on a road of (east, north) corners, reports (s, east, north), stops (east, north, distance along)."""
+def passages(road, reports: Sequence[tuple[int, float, float]], stops: Sequence[tuple[float, float, float]], still: Sequence[int] = ()):
+    """One ride on a road of (east, north) corners, reports (s, east, north), stops (east, north, distance along). Reports at `still` say speed 0."""
     n, m, k = len(reports), len(stops), len(road)
     def table(schema, data): return schema.validate(pl.DataFrame(data, schema=schema.empty().schema))
     at = [T0 + timedelta(seconds=s) for s, _, _ in reports]
     loc = table(Location, {"id": range(n), "ride_id": [1] * n, "snapshot_at": at, "recorded_at": at,
-        "lat": [lat(y) for _, _, y in reports], "lon": [lon(x) for _, x, _ in reports], "vehicle_counter_m": [None] * n, "velocity": [None] * n})
+        "lat": [lat(y) for _, _, y in reports], "lon": [lon(x) for _, x, _ in reports], "vehicle_counter_m": [None] * n, "velocity": [0.0 if i in still else 30.0 for i in range(n)]})
     ride = table(Ride, {"ride_id": [1], "service_day": [T0.date()], "pattern_id": [9], "operator_ref": [5], "line_ref": [7],
         "journey_ref": ["j"], "vehicle_ref": ["v"], "scheduled_start": [T0], "mode": ["bus"], "line_key": ["5|1"],
         "short_name": ["1"], "long_name": ["x"]})
@@ -34,9 +34,13 @@ CORNER = [(0, 0), (0, 1000), (1000, 1000)]      # north, then a right turn east
 
 def test_interpolates_along_the_road_and_sees_standing_at_a_stop():
     reports = [(0, 0, 0), (60, 0, 600), (120, 400, 1000), (180, 900, 1003), (240, 906, 1000), (300, 1000, 1000)]
-    _, bend, standing, _ = passages(CORNER, reports, [(0, 0, 0), (0, 1000, 1000), (900, 1000, 1900), (1000, 1000, 2000)])
+    stops = [(0, 0, 0), (0, 1000, 1000), (900, 1000, 1900), (1000, 1000, 2000)]
+    _, bend, standing, _ = passages(CORNER, reports, stops, still=[3, 4])
     assert bend == (pytest.approx(90), "timed")             # 400 of 800 m by road, not the straight line
-    assert standing == (pytest.approx(180), "timed")       # the first report there, whatever GPS noise follows
+    assert standing == (pytest.approx(157.5 + 40 / 3 / 2.4), "timed")   # at its speed before (800 m a minute), braking at 1.2 m/s², not when first seen standing there
+    assert passages(CORNER, reports, stops)[2] == (pytest.approx(180), "timed")   # still moving when seen there: it just came
+    _, bend, passed, standing, _ = passages(CORNER, reports, stops[:2] + [(700, 1000, 1700)] + stops[2:], still=[3, 4])
+    assert passed[0] == pytest.approx(142.5) and standing[0] == pytest.approx(157.5 + 40 / 3 / 2.4)   # a stop passed on the way keeps the order
 
 def test_stops_skipped_on_a_detour_are_not_timed():
     reports = [(0, 0, 0), (60, 0, 500), (120, 300, 600), (180, 500, 800), (240, 700, 1000), (300, 1000, 1000)]

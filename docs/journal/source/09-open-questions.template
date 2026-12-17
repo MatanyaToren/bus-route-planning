@@ -32,7 +32,8 @@ We'd test it on days it hasn't seen. When it says there's a 10% chance of being 
 - How do the differences between buses add up over a whole ride?
 - What do the slowest buses have in common?
 - Are the two groups the buses that caught the green light and those that didn't? We know the lights matter ([2.7](02-one-section.md#27-why-are-there-two-groups-of-buses)), but not if they explain the groups.
-- How much of the difference between buses is just our own error in the stop times? A bus that reports while standing at a stop gets a time that's too late.
+- How much of the difference between buses is just our own error in the stop times? We now correct buses first seen standing at a stop ([1.2](01-data.md#buses-seen-standing-at-a-stop)), but most of the journal hasn't been run again with the new times.
+- What makes two buses on the same road, at the same level of congestion, differ by half a minute? Nothing we know in advance or on the way explains much of it ([2.5](02-one-section.md#what-can-tell-us-how-long-one-bus-will-take)).
 - Do queues back up on particular days at particular places? We have too few days to say for one place, but we could put places together.
 - What's different at 6:00 and in the evening?
 - Why is so much data missing on 29 November?

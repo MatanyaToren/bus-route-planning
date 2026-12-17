@@ -270,20 +270,48 @@ def hour_or_state(o):
     return fig
 
 
-@figure("lines", "one_section")
-def lines(o):
-    v = o["lines"]["lasting"]
-    fig, (a, b) = panels(2, w=9.5, h=3.4)
-    h = np.array(v["halves"])
-    lim = 0.35
+@figure("lines", "lines")
+def lines(m):
+    fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 4))
+    h = np.array(m["halves"])
+    lim = 60
     a.plot([-lim, lim], [-lim, lim], color=RED, lw=1, ls="--"), a.scatter(h[:, 0], h[:, 1], s=4, color=MIDDLE, alpha=0.35, lw=0), a.set_xlim(-lim, lim), a.set_ylim(-lim, lim), a.set_aspect("equal")
-    named(a, "Lines, on two halves of the days", "how much slower, one half (log)", "how much slower, other half (log)")
-    off = np.array(v["offsets"])
-    edges = np.linspace(-0.4, 0.4, 81)
-    b.hist(off.clip(-0.4, 0.4), edges, density=True, color=CLEAR, label="lines, over all days")
-    x = np.linspace(-0.4, 0.4, 300)
-    b.plot(x, np.exp(-((x / v["chance"]) ** 2) / 2) / (v["chance"] * np.sqrt(2 * np.pi)), color=INK, lw=1.4, label="by chance alone")
-    named(b, "How much lines differ", "how much slower than all buses (log)", "share of the lines (density)"), b.legend()
+    named(a, "One line, one section, one half hour of the day", "seconds slower than the other buses there, on odd days", "the same, on even days")
+    v = m["seconds"]
+    edges = np.arange(-4, 40.1, 2)
+    for k, color, name in (("hour", JAM, "at one half hour of the day"), ("day", GREY, "averaged over the whole day"), ("part", ORANGE, "what the half hour adds to the day's average")):
+        x = np.array(v[k])
+        b.hist(x.clip(edges[0], edges[-1] - 1e-6), edges, weights=np.full(len(x), 100 / len(x)), histtype="step", lw=2, color=color, label=f"{name} (median {np.median(x):.0f} s)")
+    b.axvline(0, color=INK, lw=0.8), b.legend(fontsize=8.5)
+    named(b, f"How much the lines of a section differ ({m['sections']:,} sections)", "typical size of a line's difference from the other buses (s; below 0: none seen)", "% of the sections")
+    return fig
+
+
+@figure("line-example", "lines")
+def line_example(m):
+    e = m["example"]
+    fig, ax = panels(1, w=8.5, h=3.3)
+    x = (np.array(e["bin"]) * 30 + 6 * 60 + 15) / 60
+    for k, color, name in (("a", MIDDLE, "one half of the days"), ("b", ORANGE, "the other half")):
+        ax.plot(x, e[k], "o-", color=color, mec=PAPER, label=name)
+    ax.axhline(0, color=INK, lw=0.8), ax.legend(fontsize=8.5), ax.set_xticks(range(6, 24, 2))
+    named(ax, f"Line {e['line'][0] if e['line'] else '?'} on one section: how much slower than the other buses, by half hour of the day", "hour of the day", "seconds slower than other buses\nof the same half hour and day")
+    return fig
+
+
+@figure("arrivals", "arrivals")
+def arrivals(m):
+    fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.8), sharey=True)
+    edges = np.array(m["edges"])
+    for ax, flag, title in zip(axes, ("end_there", "there"), ("This section", "The next section")):
+        for column, color, name in (("old", GREY, "old times (the report at the stop)"), ("new", JAM, "new times (kept speed, then braking)")):
+            v = m[f"{flag}_{column}"]
+            h = np.array(v["histogram"], float)
+            ax.stairs(100 * h / h.sum(), edges, color=color, lw=2, label=name)
+            ax.axvline(v["quantiles"][2], color=color, lw=1, ls=":")
+        ax.axvline(0, color=INK, lw=0.8)
+        named(ax, title, "seconds longer when first seen standing at the stop (dotted: median)", "% of the sections")
+    axes[0].legend(loc="upper left", fontsize=8.5)
     return fig
 
 
@@ -295,15 +323,15 @@ def each_section(m):
         v = 100 * np.array(m["1"][unit]["each"]["bus"])
         a.hist(v, edges, weights=np.full(len(v), 100 / len(v)), histtype="step", lw=2, color=color, label=f"{name} ({len(v):,} sections)")
         a.axvline(np.median(v), color=color, lw=1, ls=":")
-    a.set_ylim(0, a.get_ylim()[1] * 1.22), a.legend(loc="upper left", fontsize=8.5), named(a, "The part that differs from bus to bus", "% of the section's own variance (dotted: the median)", "% of the sections")
-    kinds = (("hour", "time of day"), ("day", "today is different"), ("within", "changes within\nthe half hour"), ("bus", "differs from\nbus to bus"))
+    a.set_ylim(0, a.get_ylim()[1] * 1.22), a.legend(loc="upper left", fontsize=8.5), named(a, "One section: how much of its variance is buses differing on the same road", "% of the section's travel-time variance that differs from bus to bus (dotted: median)", "% of the sections")
+    kinds = (("hour", "the half hour\nof the day"), ("day", "today differs\nfrom other days"), ("within", "the road changes\nwithin the half hour"), ("bus", "buses differ on the\nsame road, same time"))
     for j, (k, color) in enumerate((("1", CLEAR), ("3", MIDDLE), ("8", JAM))):
         for i, (c, _) in enumerate(kinds):
             q, y = 100 * np.array(m[k]["seconds"]["quantiles"][c]), i + (j - 1) * 0.25
             b.plot(q[[0, 4]], [y, y], color=color, lw=1.2), b.plot(q[[1, 3]], [y, y], color=color, lw=6, solid_capstyle="butt", label=f"{k} section{'s' if k != '1' else ''}" if i == 0 else None)
             b.plot(q[2], y, "o", ms=5, color=PAPER, mec=INK, mew=1, zorder=5)
     b.set_yticks(range(4), [n for _, n in kinds]), b.invert_yaxis(), b.grid(axis="y", visible=False), b.axvline(0, color=INK, lw=0.8)
-    named(b, "All four parts, in seconds, by length of the ride", "% of the section's own variance", "part of the variance"), b.legend(loc="upper right", fontsize=8.5)
+    named(b, "Where each section's variance comes from (in seconds²)", "% of the section's own travel-time variance", "the variance comes from"), b.legend(loc="upper right", fontsize=8.5)
     return fig
 
 
@@ -321,7 +349,7 @@ def fair_percent(m):
     a.set_xscale("log"), a.set_yscale("log")
     for axis, ticks in ((a.xaxis, (30, 50, 100, 200, 400)), (a.yaxis, (5, 10, 20, 50, 100))):
         axis.set_major_locator(FixedLocator(ticks)), axis.set_major_formatter("{x:.0f}"), axis.set_minor_locator(NullLocator())
-    a.legend(title="slope", fontsize=8.5, title_fontsize=8.5), named(a, "Three sections (dotted: in proportion)", "average time in the half hour (seconds)", "how much buses differ (seconds)")
+    a.legend(title="slope", fontsize=8.5, title_fontsize=8.5), named(a, "Three sections, each dot one half hour of the day", "average travel time in that half hour (seconds, log scale)", "how much buses 5 min apart differ (s, log scale)")
     edges = np.arange(-0.5, 2.01, 0.1)
     for k, color in (("1", CLEAR), ("3", MIDDLE), ("8", JAM)):
         v = np.array(m[k]["seconds"]["slopes"]["slope"])
@@ -330,20 +358,65 @@ def fair_percent(m):
     b.set_ylim(0, top), b.legend(loc="upper right", fontsize=8.5)
     for x, text in ((0, "same number\nof seconds"), (1, "same\npercentage")):
         b.axvline(x, color=INK, lw=0.9, ls="--"), b.text(x - 0.03, top * 0.98, text, ha="right", va="top", fontsize=8, color=MUTED)
-    named(b, "The slope of every section", "slope", "% of the sections")
+    named(b, "Every section: how fast the differences grow", "slope of the line on the left (1: in proportion to the time, 0: fixed seconds)", "% of the sections")
     return fig
 
 
-@figure("same-section-jam", "in_seconds")
-def same_section_jam(m):
-    fig, axes = plt.subplots(1, 3, figsize=(10.5, 3.9), sharey=True, sharex=True)
-    for ax, k in zip(axes, ("1", "3", "8")):
-        v = m[k]["seconds"]["same_section"]
-        x, y = 100 * np.array(v["clear"]), 100 * np.array(v["jam"])
-        ax.plot(x, y, "o", ms=3.5, color=MIDDLE, alpha=0.55, mew=0), ax.plot([-20, 100], [-20, 100], color=INK, lw=0.9, ls="--"), ax.plot(np.median(x), np.median(y), "o", ms=9, color=ORANGE, mec=INK, label="median")
-        ax.set_xlim(-20, 100), ax.set_ylim(-20, 100), ax.set_aspect("equal")
-        named(ax, f"The road today, {k} section{'s' if k != '1' else ''} ({len(x):,})", "% of what's left, clear half hours", "% of what's left, jammed half hours")
-    axes[0].legend(loc="lower right", fontsize=8.5)
+@figure("levels", "by_congestion")
+def levels(m):
+    r, names = m["1"], m["states"]
+    fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 4.4), gridspec_kw={"width_ratios": [1, 1.1]})
+    hours = sorted(r["by_hour"], key=int)
+    n = np.array([r["by_hour"][h] for h in hours], float)
+    share = 100 * n / n.sum(1, keepdims=True)
+    a.stackplot([int(h) + 0.5 for h in hours], share.T, colors=[CONGESTION(i / (len(names) - 1)) for i in range(len(names))], labels=names, edgecolor=PAPER, lw=0.5)
+    a.set_xlim(6, 23), a.set_ylim(0, 100), a.set_xticks(range(6, 24, 3)), a.grid(False)
+    a.legend(*[x[::-1] for x in a.get_legend_handles_labels()], loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize=8, title="level", title_fontsize=8, frameon=False)
+    named(a, "When each level comes", "hour of the day", "% of the buses in half hours at that level")
+    same = m["1_split"]["same_set"]
+    here = [s for s in names if s in same]
+    for k, color, name in (("close", JAM, "two buses at most 5 min apart"), ("between", ORANGE, "half hours at the same level"), ("hour", PURPLE, "hours of the day, at the same level"), ("line", GREEN, "lines, at the same level")):
+        q = np.array([same[s][k] for s in here])
+        b.fill_between(range(len(here)), q[:, 1], q[:, 3], color=color, alpha=0.18, lw=0), b.plot(range(len(here)), q[:, 2], "o-", color=color, ms=4.5, mec=PAPER, label=name)
+    b.set_xticks(range(len(here)), here), b.set_ylim(0, None), b.legend(loc="upper left", fontsize=8, title="how much these differ", title_fontsize=8)
+    named(b, f"At the same level: the same {same['sections']:,} sections", "level of congestion of the half hour (1 = free road)", "seconds (line: median section,\nband: middle half of the sections)")
+    return fig
+
+
+@figure("predict", "predict")
+def predict(m):
+    fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 4.6), gridspec_kw={"width_ratios": [1.35, 1]})
+    steps = m["steps"][1:]
+    said = {"the hour": "its average at that half hour", "the line": "its average for that line", "line and hour": "its average for that line\nat that half hour", "+ the road now": "+ the last buses before it",
+            "+ the ride so far": "+ this bus on its last sections", "+ road and ride": "+ both", "+ road, ride and gap": "+ both, and the gap to\nthe last bus of its line"}  # fmt: skip
+    for i, st in enumerate(steps):
+        q = 100 * np.array(m["share"][st])
+        a.plot(q[[0, 4]], [i, i], color=MIDDLE, lw=1.2), a.plot(q[[1, 3]], [i, i], color=MIDDLE, lw=6, solid_capstyle="butt"), a.plot(q[2], i, "o", ms=5, color=PAPER, mec=INK, mew=1, zorder=5)
+        a.text(47, i, f"{m['seconds'][st][2]:.1f} s", va="center", ha="right", fontsize=8, color=INK)
+    a.text(47, -0.6, f"error left, typical section\n(with the section's average: {m['seconds']['the section'][2]:.1f} s)", va="bottom", ha="right", fontsize=7.5, color=MUTED)
+    a.set_yticks(range(len(steps)), [said[st] for st in steps]), a.grid(axis="y", visible=False), a.set_xlim(0, 48), a.set_ylim(len(steps) - 0.5, -1.4), a.axvline(0, color=INK, lw=0.8)
+    a.set_xticks(range(0, 41, 10))
+    named(a, "Forecast for one bus, judged on days it never saw", "% of the section's travel-time variance (s²) it removes\n(dot: median section, bar: middle half, line: 80%)", "what the forecast knows")
+    lv = m["levels"]
+    names = list(lv)
+    x = np.arange(len(names))
+    for st, color, name in (("level and line", GREEN, "+ its line"), ("level and hour", PURPLE, "+ the hour"), ("+ ride, road and gap", ORANGE, "+ line, hour, ride so far,\n   road now and gap")):
+        q = 100 * np.array([lv[n]["share"][st] for n in names])
+        b.fill_between(x, q[:, 1], q[:, 3], color=color, alpha=0.15, lw=0), b.plot(x, q[:, 2], "o-", color=color, ms=4.5, mec=PAPER, label=name)
+    b.axhline(0, color=INK, lw=0.8), b.set_xticks(x, names, rotation=35, ha="right"), b.legend(loc="upper right", fontsize=8, title="the level's average", title_fontsize=8)
+    named(b, "At a known congestion: what else helps?", "level of congestion of the half hour", "% of the variance at that level removed\n(on days not learnt from)")
+    return fig
+
+
+@figure("families-split", "families", "families_hour_250", "families_state_250")
+def families_split(m, hour, state):
+    fig, ax = panels(1, w=7.5, h=3.4)
+    for v, color, ls, name in ((m, GREY, ":", "each hour by itself, all its buses"), (hour, JAM, "-", "each hour by itself, 250 buses"), (state, ORANGE, "-", "same level of congestion, any hour, 250 buses")):
+        rows = v["1"]["by_state"]
+        ax.plot(range(len(rows)), [100 * r["two_better"] for r in rows.values()], ls=ls, marker="o", ms=5, color=color, mec=PAPER, label=name)
+    names = list(m["1"]["by_state"])
+    ax.set_xticks(range(len(names)), names), ax.set_ylim(0, None), ax.legend(loc="upper left", fontsize=8.5, title="buses taken together", title_fontsize=8.5)
+    named(ax, "Does taking one hour at a time remove the second group?", NOW, "% of the cases where two lognormals\nare clearly better than one")
     return fig
 
 
@@ -415,7 +488,7 @@ def family_example(m):
             for name in ("lognormal", "two lognormals", "normal"):
                 assert name in F
                 ax.plot(fine * r["seconds"], density_from(name, r["parameters"][name], fine, r["least"]) / r["seconds"], color=SHOWN[name], lw=1.5, label=name)
-            ax.set_xlim(0, np.searchsorted(np.cumsum(n), 0.99 * n.sum()) * 1.15), ax.set_title(f"{title}, congestion {r['state']}", fontsize=9.5), ax.text(0.98, 0.5, f"{r['n']:,} buses", transform=ax.transAxes, ha="right", fontsize=8.5, color=MUTED), ax.set_yticks([]), ax.grid(axis="y", visible=False)
+            ax.set_xlim(0, np.searchsorted(np.cumsum(n), 0.99 * n.sum()) * 1.15), ax.set_title(f"{title}, {r['hour']:02d}–{r['hour'] + 1:02d} (usual congestion {r['state']})", fontsize=9.5), ax.text(0.98, 0.5, f"{r['n']:,} buses", transform=ax.transAxes, ha="right", fontsize=8.5, color=MUTED), ax.set_yticks([]), ax.grid(axis="y", visible=False)
     axes.flat[0].legend()
     fig.supxlabel("seconds on the section", fontsize=9.5), fig.supylabel("share of the buses (density)", fontsize=9.5)
     return fig
@@ -446,15 +519,16 @@ def two_groups_count(m):
     return fig
 
 
-@figure("two-groups-congestion", "two_groups")
-def two_groups_congestion(m):
-    rows = m["by_congestion"]
+@figure("two-groups-hours", "two_groups")
+def two_groups_hours(m):
+    every = m["by_hour"]
+    rows = [every[i] for i in np.unique(np.linspace(0, len(every) - 1, min(len(every), 5)).round().astype(int))]
     fig, axes = plt.subplots(1, len(rows), figsize=(10.5, 3.4), sharex=True, sharey=True)
-    for i, (ax, r) in enumerate(zip(axes, rows)):
+    for i, (ax, r) in enumerate(zip(np.atleast_1d(axes), rows)):
         n, t = np.array(r["times"], float), (np.arange(len(r["times"])) + 0.5) * 5
         ax.bar(t, 100 * n / n.sum() / 5, width=5, color=BLUES[0], lw=0, label="from our stop times"), ax.plot(t, 100 * np.array(r["intervals"]), color=RED, lw=2, label="without stop times")
-        named(ax, f"Congestion {r['state']}", "seconds on the section", "% of the buses per second" if i == 0 else " "), ax.set_xlim(20, 250), ax.text(0.97, 0.6, f"{r['buses']:,} buses", transform=ax.transAxes, ha="right", fontsize=8.5, color=MUTED)
-    fig.legend(*axes[0].get_legend_handles_labels(), loc="outside upper center", ncols=2, fontsize=8.5)
+        named(ax, f"{r['hour']}, congestion {r['now']:.2f}", "seconds on the section", "% of the buses per second" if i == 0 else " "), ax.set_xlim(20, 250), ax.text(0.97, 0.6, f"{r['buses']:,} buses", transform=ax.transAxes, ha="right", fontsize=8.5, color=MUTED)
+    fig.legend(*np.atleast_1d(axes)[0].get_legend_handles_labels(), loc="outside upper center", ncols=2, fontsize=8.5)
     return fig
 
 

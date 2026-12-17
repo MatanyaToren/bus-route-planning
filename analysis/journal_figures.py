@@ -520,6 +520,27 @@ def what_differs(m):
     return fig
 
 
+@figure("real-or-usable", "real_or_usable")
+def real_or_usable(m):
+    names = m["levels"]
+    fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.3), sharey=True)
+    for ax, what in zip(axes, ("lines", "half hours")):
+        rows = m[what]
+        here = [i for i, n in enumerate(names) if n in rows]
+        for key, color, ls, label in (("true_s", GREEN, "-", f"how much the {what} truly differ"), ("noise_s", RED, "--", f"chance error of one of their averages"), ("gain_s", INK, ":", "gain on days not learnt from (root of the fall in squared error)")):
+            q = np.array([rows[names[i]][key] for i in here])
+            if key == "true_s":
+                ax.fill_between(here, q[:, 1], q[:, 3], color=color, alpha=0.14, lw=0)
+            ax.plot(here, q[:, 2], ls=ls, marker="o", ms=4, color=color, mec=PAPER, label=label)
+        for i in here:
+            ax.text(i, 0.98, f"{rows[names[i]]['buses_s'][2]:.0f} s", transform=ax.get_xaxis_transform(), ha="center", va="top", fontsize=7.5, color=MUTED)
+        ax.text(0.0, 0.9, "single buses differ by (above):", transform=ax.transAxes, fontsize=7.5, color=MUTED)
+        ax.axhline(0, color=INK, lw=0.8), ax.set_xticks(range(len(names)), names, rotation=35, ha="right"), ax.set_ylim(-12, 22)
+        named(ax, f"The {what} at the same level, one section", "level of congestion of the half hour", "seconds (median section)" if what == "lines" else " ")
+    axes[0].legend(loc="lower left", fontsize=7.5)
+    return fig
+
+
 @figure("timing", "one_section")
 def timing(o):
     t = o["timing"]

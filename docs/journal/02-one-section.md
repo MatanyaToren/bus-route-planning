@@ -531,7 +531,23 @@ On a clear road the lines' 95% limits differ by 6 seconds on the typical section
 
 > **At the same level of congestion, lines and hours of the day differ much more in a heavy jam than on a clear road, at the median and at the slow end.** ✓ holds
 
-So yes: the line and the hour of the day are worth little on a clear road and much more in a jam, and on some sections a lot. One caution: the class over 2.5 has no upper end, so its half hours can still differ a lot in how jammed they are, and part of what looks like the hour or the line there may be that. In heavy congestion there are few sections with enough buses of several lines, so the middle half of the sections reaches below zero there; we know the size on the typical section, but not well for any one section.
+So, in seconds, lines and half hours of the day differ more in a jam. One caution: the class over 2.5 has no upper end, so its half hours can still differ a lot in how jammed they are, and part of what looks like the hour or the line there may be that. In heavy congestion there are few sections with enough buses of several lines, so the middle half of the sections reaches below zero there.
+
+### Real, but can we use it?
+
+This seems to clash with [2.5](#what-can-tell-us-how-long-one-bus-will-take), where the line and the half hour hardly improved a forecast at a known level, and with the limits above, where knowing the line didn't place the slow limit any better. You noticed that. Both can be true. A difference between lines can be real and still be too small to estimate from the buses we have: if a line's average at that level comes from a few dozen buses that differ by a minute and a half from each other, chance moves that average by more than the line really differs. So we measured both on the same sections, levels and buses: how much the groups truly differ (from the two halves of the days, so chance doesn't count), how far one group's average is off by chance (the variance within it over its number of buses), and what using it gains on days it wasn't learnt from.
+
+![At the same level of congestion on one section: how much the lines (left) and the half hours of the day (right) truly differ, how far one of their averages is off by chance, and what using them gains on days not learnt from](figures/real-or-usable.png)
+
+*At the same level of congestion on one section: how much the lines (left) and the half hours of the day (right) truly differ, how far one of their averages is off by chance, and what using them gains on days not learnt from. Each point is the median section; the grey numbers at the top are how much single buses differ at that level.*
+
+<sub>Data: [real_or_usable](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 2d0adf03ed23</sub>
+
+On a clear road the lines truly differ by 4 seconds, and a line's average is off by only 2 seconds, so using the line helps on 82% of the sections. Over 2.5 they differ by 9 seconds, but a line has few buses there and its average is off by 14 seconds. Using it helps on only 56% of the sections, and removes 0.1% of the variance on the typical one. Next to how much single buses differ there, 104 seconds, the lines' difference is small anyway. The half hours of the day are worse: at every level from 1.1 up, an average learnt on other days makes the forecast worse on 58 to 77% of the sections. Probably because the buses of one half hour on one day share the same road, so such an average is noisier than its number of buses suggests; we haven't checked that.
+
+> **In a jam, lines differ by more seconds than on a clear road, but too little to estimate from the buses we have.** ✓ holds
+
+So the line and the half hour do differ more in a jam, by seconds, and on some sections by a lot. But with 38 days we can't tell which line on which section is the slow one well enough to use it. Getting there needs more past days at the same level, not a cleverer model. That's on the list of things to download.
 
 ### Ridge plots of three sections
 

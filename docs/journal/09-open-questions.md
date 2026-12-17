@@ -35,6 +35,7 @@ We'd test it on days it hasn't seen. When it says there's a 10% chance of being 
 
 - Several results are still one average over all sections, or put sections together by their congestion: the distributions in [2.4](02-one-section.md#24-what-distribution-do-travel-times-follow), what makes one bus slower than the next in [2.8](02-one-section.md#28-what-makes-one-bus-slower-than-the-next), how the scatter adds up over eight sections in [2.5](02-one-section.md#why-one-average-over-all-sections-misled-us), and the size and correlation of slow days by congestion in chapters [3](03-days-differ.md) and [4](04-neighbours.md). Each should be done again section by section, with a longer stretch of road or more past days where one section has too few buses.
 - Why do buses differ by less than a fixed percentage on slow sections? Is it the traffic lights, our timing errors, or something else?
+- Which lines are slow in a jam, on which sections? The differences are real, but our days give too few buses per line in heavy congestion to say ([2.9](02-one-section.md#real-but-can-we-use-it)). More past days would.
 - How do the differences between buses add up over a whole ride?
 - What do the slowest buses have in common?
 - Are the two groups the buses that caught the green light and those that didn't? We know the lights matter ([2.7](02-one-section.md#27-why-are-there-two-groups-of-buses)), but not if they explain the groups.

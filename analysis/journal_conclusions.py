@@ -149,6 +149,12 @@ def ridge_q95(r, example, feature):
     return min(v), max(v)
 
 
+def usable(r, what, level, key, i=2) -> float:
+    """real_or_usable.py: a measure of lines or half hours at one level, on the typical section (or a share of sections)."""
+    v = R(r, "real_or_usable")[what][level][key]
+    return float(v) if isinstance(v, (int, float)) else float(v[i])
+
+
 def arrival(r, key, i=2):
     return R(r, "arrivals")[key]["quantiles"][i]
 
@@ -211,6 +217,8 @@ CONCLUSIONS = {
         and all(0.02 < limit(r, 1, s, st) < 0.07 for s in ("under 1.1", "1.1–1.25") for st in ("the half hour", "the last buses"))),
     "differs_jam": ("At the same level of congestion, lines and hours of the day differ much more in a heavy jam than on a clear road, at the median and at the slow end", "on one section, the typical difference between lines and between half hours, in the median and in the 95% limit, is over 2 times as large over 2.5 as under 1.1; and on a tenth of the sections the lines' 95% limits differ by over 40 s over 2.5",
         lambda r: all(differs(r, 1, w, "over 2.5", key) > 2 * differs(r, 1, w, "under 1.1", key) for w in ("line", "half hour") for key in ("median", "limit_95")) and differs(r, 1, "line", "over 2.5", "limit_95", 4) > 40),
+    "real_not_usable": ("In a jam, lines differ by more seconds than on a clear road, but too little to estimate from the buses we have", "on one section, on the typical section: over 1.8, the lines' true spread is smaller than the chance error of a line's average, and using the line removes under 1% of the variance on new days; under 1.1, the true spread is the larger and using the line helps on over 75% of the sections",
+        lambda r: all(usable(r, "lines", s, "true_s") < usable(r, "lines", s, "noise_s") and usable(r, "lines", s, "share") < 0.01 for s in ("1.8–2.5", "over 2.5")) and usable(r, "lines", "under 1.1", "true_s") > usable(r, "lines", "under 1.1", "noise_s") and usable(r, "lines", "under 1.1", "helps") > 0.75),
     "hour_not_groups": ("Taking one hour of the day at a time doesn't remove the second group of buses", "with 250 buses for learning and 250 for judging in every case, at each of the four levels under 1.8, two lognormals are clearly better in at least 15% of the hours, and at least 0.8 times as often as in half hours of the same congestion taken together",
         lambda r: all(h["two_better"] >= 0.15 and h["two_better"] >= 0.8 * c["two_better"] for h, c in zip(list(R(r, "families_hour_250")["1"]["by_state"].values())[:4], list(R(r, "families_state_250")["1"]["by_state"].values())[:4]))),
     "not_percent": ("Buses differ neither by a fixed percentage nor by a fixed number of seconds", "on one section, when a section takes longer, the differences between buses in seconds grow with a typical slope (on a log scale) between 0.5 and 0.9, and three quarters of the sections are under 1; on 3 and 8 sections the typical slope is lower still",
@@ -318,6 +326,10 @@ NUMBERS = {
     **{f"differs_{k}_{w[:4]}_{key}_{s}": seconds(lambda r, k=k, w=w, key=key, s=s: differs(r, k, w, NAME[s], key)) for k in (1, 3) for w in ("line", "half hour") for key in ("median", "limit_95") for s in ("clear", "jam")},
     **{f"differs_{k}_{w[:4]}_top_jam": seconds(lambda r, k=k, w=w: differs(r, k, w, "over 2.5", "limit_95", 4)) for k in (1, 3) for w in ("line", "half hour")},
     **{f"ridge_{e}_{n}": (lambda r, e=e, f=f: " to ".join(f"{v:.0f}" for v in ridge_q95(r, e, f))) for e in (0, 1, 2) for n, f in (("last", "the last buses"), ("hour", "the hour"), ("line", "the line"), ("ride", "its ride so far"), ("gap", "the gap"))},
+    **{f"usable_{w[:4]}_{s}_{k}": seconds(lambda r, w=w, s=s, k=k: usable(r, w, NAME[s], k)) for w in ("lines", "half hours") for s in ("clear", "jam") for k in ("true_s", "noise_s", "buses_s")},
+    **{f"usable_{w[:4]}_{s}_share": percent(lambda r, w=w, s=s: usable(r, w, NAME[s], "share"), 1) for w in ("lines", "half hours") for s in ("clear", "jam")},
+    **{f"usable_{w[:4]}_{s}_helps": percent(lambda r, w=w, s=s: usable(r, w, NAME[s], "helps")) for w in ("lines", "half hours") for s in ("clear", "jam")},
+    "usable_half_worse": lambda r: span([100 * (1 - usable(r, "half hours", s, "helps")) for s in ("1.1–1.25", "1.25–1.5", "1.5–1.8", "1.8–2.5", "over 2.5")]) + "%",
     "least_in_half_hour": lambda r: str(r["by_congestion"]["made"]["settings"]["least_in_half_hour"]),
     **{f"pred_{k}": (lambda r, k=k: str(r["predict"]["made"]["settings"][k])) for k in ("road_buses", "sections_before", "least_buses", "least_buses_per_half")},
     **{f"late_s_{k}": (lambda r, n=n: f"{states(r)[-1]['families'][n]['seconds_off'][1][2]:.0f}") for k, n in (("one", "lognormal"), ("two", "two lognormals"))},

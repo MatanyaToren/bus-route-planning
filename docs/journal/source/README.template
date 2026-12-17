@@ -13,7 +13,7 @@ We started from a guess in two parts:
 - On many sections, travel times come in two groups, a quick one and a slow one. Two lognormals mixed together describe them about as well as anything could. A single one is only a rough description, and in a jam it's too optimistic about not missing an early bus ([2.4](02-one-section.md#24-what-distribution-do-travel-times-follow)).
 - The traffic lights are part of the reason: two buses have similar luck if they come one light cycle apart ([2.7](02-one-section.md#27-why-are-there-two-groups-of-buses)).
 - On a short piece of road, most of the uncertainty is about how one bus differs from the next. The road explains only {{=condition_1}} of the variance. On a longer ride the road matters more, {{=condition_8}} over eight sections ([2.5](02-one-section.md#25-how-much-would-it-help-to-know-the-road)).
-- We can hardly predict which bus will be the slow one. Knowing its line and how its ride went so far takes away only a few percent ([2.8](02-one-section.md#28-what-makes-one-bus-slower-than-the-next)).
+- So far we can hardly predict which bus will be the slow one. Knowing its line and how its ride went so far takes away only a few percent. We don't know yet how much of the rest is luck, and how much is errors in our stop times ([2.8](02-one-section.md#28-what-makes-one-bus-slower-than-the-next)).
 - If a piece of road is slower than usual today, the next one probably is too, and more so where it's congested ([chapter 4](04-neighbours.md)).
 - When the last few buses were unusually slow, the next one is not just likely to be slow, it's also harder to predict ([chapter 7](07-next-bus.md)).
 

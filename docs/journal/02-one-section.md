@@ -330,6 +330,16 @@ It hardly helps. On one section the line explains 2.6% and the ride another 1.5%
 
 > **Knowing the line and how the ride went so far hardly helps to predict a bus.** ✓ holds
 
-So what remains is mostly chance on the spot. The traffic lights are in there: two buses a whole cycle apart have a correlation of 0.17, so at least about a sixth of it is the light. Our own errors in the stop times are in there too, and they are no risk to a passenger. We can't yet say how large they are.
+### Is the rest really luck?
+
+We can't say that. All we know is that the line and the ride, as we measure them, don't explain it. "The rest" is three things together:
+
+- **Traffic lights.** Two buses a whole cycle apart have a correlation of 0.17, so at least about a sixth of it is the light. A light is only luck to someone who doesn't know its timing.
+- **Things we haven't looked at**, like how many people get on, or a bus just ahead.
+- **Our own errors.** Two buses less than 10 seconds apart meet nearly the same road and the same light, and still the correlation is only 0.37. Part of that gap must be errors in our stop times. They also make the line and the ride look less useful than they are.
+
+How large is it in practice? On one section, buses in the same half hour differ by about 31%, so some 25 seconds if the section takes 80. Over eight sections it's about 14%, so less than two minutes on a ride of 12.
+
+To find out how much is really luck, we first have to fix the stop times, and then do this again.
 
 This is about how a bus differs from the others around it. It doesn't mean live data is useless. Live data tells us how the road is, and on congested roads that's most of it ([2.5](#25-how-much-would-it-help-to-know-the-road)).

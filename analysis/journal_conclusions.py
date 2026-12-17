@@ -207,6 +207,7 @@ NUMBERS = {
     **{f"off_{k}_{w}": (lambda r, n=n, i=i: f"{100 * off(states(r)[i], n):.1f}") for k, n in (("one", "lognormal"), ("two", "two lognormals"), ("any", "no family (smoothed)")) for w, i in (("clear", 0), ("jam", -1))},
     **{f"early_{k}": (lambda r, n=n: f"{100 * early(states(r)[-1], n, 6):.1f}") for k, n in (("one", "lognormal"), ("two", "two lognormals"))},
     **{f"late_s_{k}": (lambda r, n=n: f"{states(r)[-1]['families'][n]['seconds_off'][1][2]:.0f}") for k, n in (("one", "lognormal"), ("two", "two lognormals"))},
+    **{f"bus_sd_{k}": (lambda r, k=k: f"{R(r, 'which_bus')[str(k)]['variance'][0] ** 0.5:.0%}") for k in (1, 8)},
     "normal_99": lambda r: " to ".join(f"{f(v['families']['normal']['over'][4] for v in states(r)) * 100:.1f}" for f in (min, max)),
     "late_one": lambda r: " to ".join(f"{f(v['families']['lognormal']['over'][3] for v in states(r)) * 100:.1f}" for f in (min, max)),
     "groups_apart": lambda r: " to ".join(f"{R(r, 'two_groups')['seconds_apart'][i]:.0f}" for i in (0, 2)),

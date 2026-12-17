@@ -1,0 +1,228 @@
+"""Which family of distributions does the travel time of a bus on a section belong to, and what changes in it with congestion?
+
+The passages of one section are split by how congested it is at that moment, as the other buses of the same half hour show (at least five).
+Each family is fitted by greatest likelihood on every other day, and judged on the days between: the average log score of a bus,
+and how often buses exceed the family's own limits. Every family gets the same small background (0.3%, spread evenly in log time), so that
+single wrong records do not decide. For reference: a smoothed histogram of the same passages, which has no family at all.
+
+Done for single sections and for runs of three.
+
+uv run python analysis/families.py
+"""
+
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
+
+import numpy as np
+import polars as pl
+from departures import CAP, LEFT_OUT, ordinary_days
+from one_section import CACHE, write_runs
+from provenance import save
+from scipy import optimize, special
+
+STATES = [1.1, 1.25, 1.5, 1.8, 2.5]
+NAMES = ["under 1.1", "1.1–1.25", "1.25–1.5", "1.5–1.8", "1.8–2.5", "over 2.5"]
+OTHERS, LEAST, MOST_STRETCHES, BACKGROUND = 5, 250, 700, 0.003
+LIMITS = (0.5, 0.8, 0.9, 0.95, 0.99)
+LENGTHS = [300, 500, 800]
+
+# Every density takes times in units of the cell's middle time, and free parameters in (-inf, inf).
+E = np.exp
+_norm = lambda z: E(-z * z / 2) / np.sqrt(2 * np.pi)
+_lognormal = lambda t, m, s: _norm((np.log(t) - m) / s) / (s * t)
+
+
+def _shifted(t, p):
+    left = special.expit(p[2])  # of the least time seen
+    over = t - left * _shifted.least
+    return np.where(over > 0, _lognormal(np.maximum(over, 1e-9), p[0], E(p[1])), 0)
+
+
+def _burr(t, p):
+    c, k, size = E(p[0]), E(p[1]), E(p[2])
+    u = c * np.log(t / size)
+    return E(np.log(c * k) - np.log(t) + u - (k + 1) * np.logaddexp(0, u))
+
+
+def _student(t, p):
+    s, v = E(p[1]), 1 + E(p[2])
+    z = (np.log(t) - p[0]) / s
+    return E(special.gammaln((v + 1) / 2) - special.gammaln(v / 2) - np.log(np.pi * v) / 2 - (v + 1) / 2 * np.log1p(z * z / v)) / (s * t)
+
+
+def _skew(t, p):
+    s = E(p[1])
+    z = (np.log(t) - p[0]) / s
+    return 2 * _norm(z) * special.ndtr(p[2] * z) / (s * t)
+
+
+FAMILIES = {  # density, starting points, names of the parameters and how to read them
+    "normal": (lambda t, p: _norm((t - p[0]) / E(p[1])) / E(p[1]), [[1, -1.2]], {"middle": lambda p: p[0], "spread": lambda p: E(p[1])}),
+    "Weibull": (lambda t, p: E(p[0] - np.log(t) + E(p[0]) * (np.log(t) - p[1]) - E(np.minimum(E(p[0]) * (np.log(t) - p[1]), 700))), [[1.2, 0.1]], {"shape": lambda p: E(p[0]), "scale": lambda p: E(p[1])}),
+    "gamma": (lambda t, p: E(E(p[0]) * (np.log(t) + p[1]) - np.log(t) - t * E(p[1]) - special.gammaln(E(p[0]))), [[2.3, 2.3]], {"shape": lambda p: E(p[0]), "rate": lambda p: E(p[1])}),
+    "inverse Gaussian": (lambda t, p: np.sqrt(E(p[1]) / (2 * np.pi * t**3)) * E(-E(p[1]) * (t - E(p[0])) ** 2 / (2 * E(2 * p[0]) * t)), [[0.05, 2.3]], {"mean": lambda p: E(p[0]), "shape": lambda p: E(p[1])}),
+    "lognormal": (lambda t, p: _lognormal(t, p[0], E(p[1])), [[0, -1.2]], {"middle": lambda p: E(p[0]), "spread of the log": lambda p: E(p[1])}),
+    "log-logistic": (lambda t, p: E(p[1] - np.log(t) - E(p[1]) * (np.log(t) - p[0]) - 2 * np.logaddexp(0, -E(p[1]) * (np.log(t) - p[0]))), [[0, 1.8]], {"middle": lambda p: E(p[0]), "shape": lambda p: E(p[1])}),
+    "Burr": (_burr, [[1.8, 0, 0], [2.2, -0.7, -0.1]], {"lower shape": lambda p: E(p[0]), "upper shape": lambda p: E(p[1]), "scale": lambda p: E(p[2])}),
+    "lognormal from a least time": (_shifted, [[0, -1.2, -3], [-0.7, -0.7, 0.5]], {"middle of the excess": lambda p: E(p[0]), "spread of the log": lambda p: E(p[1]), "least time": lambda p: float(special.expit(p[2]))}),
+    "skewed lognormal": (_skew, [[0, -1.2, 0], [-0.2, -1, 1.5]], {"place": lambda p: E(p[0]), "spread": lambda p: E(p[1]), "skew": lambda p: p[2]}),
+    "log Student": (_student, [[0, -1.4, 1.5]], {"middle": lambda p: E(p[0]), "spread of the log": lambda p: E(p[1]), "tail": lambda p: 1 + E(p[2])}),
+    "two lognormals": (
+        lambda t, p: special.expit(p[4]) * _lognormal(t, p[0], E(p[1])) + special.expit(-p[4]) * _lognormal(t, p[0] + E(p[2]), E(p[3])),
+        [[-0.1, -1.6, -0.9, -1, 1], [0, -1.6, -3, -0.5, 1.5]],
+        {"first middle": lambda p: E(p[0]), "first spread": lambda p: E(p[1]), "second over first": lambda p: E(E(p[2])), "second spread": lambda p: E(p[3]), "share of the first": lambda p: float(special.expit(p[4]))},
+    ),
+}  # fmt: skip
+SMOOTH = "no family (smoothed)"
+
+
+def density_from(name, shown, t, least):
+    """The density at t (in middle times) from the parameters as they are saved."""
+    v = list(shown.values())
+    if name == "two lognormals":
+        return v[4] * _lognormal(t, np.log(v[0]), v[1]) + (1 - v[4]) * _lognormal(t, np.log(v[0] * v[2]), v[3])
+    if name == "lognormal from a least time":
+        over = t - v[2] * least
+        return np.where(over > 0, _lognormal(np.maximum(over, 1e-9), np.log(v[0]), v[1]), 0)
+    return {"lognormal": lambda: _lognormal(t, np.log(v[0]), v[1]), "normal": lambda: _norm((t - v[0]) / v[1]) / v[1]}[name]()
+
+
+def judge(task):
+    """One stretch in one state: every family, fitted on the one half of the days and scored on the other. Times in seconds."""
+    train, test, info = task
+    unit = float(np.median(train))
+    train, test = (np.clip(v, unit / CAP, unit * CAP) / unit for v in (train, test))
+    _shifted.least = float(np.quantile(train, 0.005))
+    step = 1 / unit  # one second
+    grid = np.arange(1 / CAP, CAP + step, step)
+    back = 1 / (grid * 2 * np.log(CAP))
+    place = lambda v: np.round((v - grid[0]) / step).astype(int).clip(0, len(grid) - 1)
+    many = np.bincount(place(train), minlength=len(grid))
+    seen = np.flatnonzero(many)
+    tested = place(test)
+    out = {}
+
+    def score(pdf):
+        pdf = np.nan_to_num(pdf, nan=0, posinf=0)
+        pdf = (1 - BACKGROUND) * pdf + BACKGROUND * back
+        cdf = np.cumsum(pdf) * step
+        cdf /= cdf[-1]
+        middle = cdf - np.diff(cdf, prepend=0) / 2  # a whole second is half below
+        return float(np.log(np.maximum(pdf[tested], 1e-12)).mean()), [float((middle[tested] > q).mean()) for q in LIMITS]
+
+    with np.errstate(all="ignore"):
+        for name, (density, starts, readable) in FAMILIES.items():
+            loss = lambda p: -float(many[seen] @ np.log(np.maximum((1 - BACKGROUND) * np.nan_to_num(density(grid[seen], p)) + BACKGROUND * back[seen], 1e-300)))
+            found = min((optimize.minimize(loss, s, method="Nelder-Mead", options={"maxiter": 250 * len(s), "xatol": 1e-3, "fatol": 1e-2}) for s in starts), key=lambda r: r.fun)
+            value, over = score(density(grid, found.x))
+            out[name] = {"score": value, "over": over, "parameters": {k: float(f(found.x)) for k, f in readable.items()}}
+        x, width = np.log(grid), 1.06 * np.std(np.log(train)) * len(train) ** -0.2
+        smooth = np.zeros(len(grid))
+        for i in seen:
+            smooth += many[i] * _norm((x - x[i]) / width)
+        value, over = score(smooth / (width * len(train) * grid))
+        out[SMOOTH] = {"score": value, "over": over, "parameters": {}}
+    x = np.log(np.concatenate([train, test]))
+    q05, q50, q95 = np.quantile(x, (0.05, 0.5, 0.95))
+    core = x[np.abs(x - q50) < 1.5]
+    z = (core - core.mean()) / core.std()
+    return {**info, "seconds": unit, "train": len(train), "test": len(test), "families": out, "log_spread": float(core.std()), "log_skew": float((z**3).mean()), "log_kurtosis": float((z**4).mean() - 3), "lean": float((q95 + q05 - 2 * q50) / (q95 - q05))}
+
+
+def tasks(k):
+    """Stretches seen often enough in at least two states, a random sample of them."""
+    files = pl.scan_parquet(CACHE / f"{k}_*.parquet").select("key", "bin", "day", "t", "metres")
+    often = files.group_by("key").agg(n=pl.len()).filter(pl.col("n") >= 8 * LEAST).collect().sort("key")
+    taken = often.sample(min(len(often), 3 * MOST_STRETCHES), seed=1)["key"]
+    r = files.filter(pl.col("key").is_in(taken.implode())).collect().with_columns(x=pl.col("t").cast(pl.Float64).log())
+    r = r.with_columns(n=pl.len().over("key", "bin", "day"), total=pl.col("x").sum().over("key", "bin", "day")).filter(pl.col("n") > OTHERS)
+    level = r.group_by("key", "bin").agg(m=pl.col("x").mean(), c=pl.len()).filter(pl.col("c") >= 100).group_by("key").agg(free=pl.col("m").quantile(0.1))
+    r = r.join(level, on="key").with_columns(now=((pl.col("total") - pl.col("x")) / (pl.col("n") - 1) - pl.col("free")).exp())
+    r = r.with_columns(state=pl.col("now").cut(STATES).to_physical().cast(pl.Int32), half=pl.col("day") % 2)
+    good = r.group_by("key", "state").agg(a=(pl.col("half") == 0).sum(), b=(pl.col("half") == 1).sum()).filter(pl.col("a") >= LEAST, pl.col("b") >= LEAST)
+    good = good.filter(pl.len().over("key") >= 2)
+    stretches = good["key"].unique().sort()
+    stretches = stretches.sample(min(len(stretches), MOST_STRETCHES), seed=2)
+    r = r.join(good.filter(pl.col("key").is_in(stretches.implode())), on=["key", "state"], how="semi").sort("key", "state", "day")
+    for (key, state), g in r.group_by("key", "state", maintain_order=True):
+        t, half = g["t"].to_numpy().astype(float), g["half"].to_numpy()
+        yield t[half == 0], t[half == 1], {"stretch": int(key % 2**53), "state": int(state), "metres": float(g["metres"].median()), "now": float(g["now"].median())}
+
+
+def summary(cells, which=lambda c: True):
+    """Per state: the gain of each family over the lognormal per bus, how often it is the best, and how often its limits are exceeded."""
+    out = {}
+    names = [*FAMILIES, SMOOTH]
+    for s, state in enumerate(NAMES):
+        here = [c for c in cells if c["state"] == s and which(c)]
+        if len(here) < 25:
+            continue
+        w = np.array([c["test"] for c in here], float)
+        scores = np.array([[c["families"][n]["score"] for n in names] for c in here])
+        gain = scores - scores[:, [names.index("lognormal")]]
+        best = scores[:, :-1].argmax(1)
+        mean = (w @ gain) / w.sum()
+        rng = np.random.default_rng(0)
+        again = np.array([(w[i] @ gain[i]) / w[i].sum() for i in rng.integers(0, len(here), (200, len(here)))])
+        out[state] = {"cells": len(here), "buses": int(w.sum()), **{k: np.quantile([c[k] for c in here], (0.25, 0.5, 0.75)) for k in ("log_spread", "log_skew", "log_kurtosis", "lean", "now")},
+            "families": {n: {"gain": float(mean[i]), "gain_error": float(again[:, i].std()), "best": float((best == i).mean()) if n != SMOOTH else None, "over": w @ np.array([c["families"][n]["over"] for c in here]) / w.sum(),
+                             "parameters": {p: np.quantile([c["families"][n]["parameters"][p] for c in here], (0.25, 0.5, 0.75)) for p in here[0]["families"][n]["parameters"]}} for i, n in enumerate(names)}}  # fmt: skip
+    return out
+
+
+def known():
+    """Made-up times from four known families: does the comparison name the right one?"""
+    rng, out = np.random.default_rng(0), {}
+    made = {
+        "lognormal": lambda n: rng.lognormal(4.5, 0.3, n), "gamma": lambda n: rng.gamma(9, 10, n), "lognormal from a least time": lambda n: 50 + rng.lognormal(3.4, 0.7, n),
+        "two lognormals": lambda n: np.where(rng.random(n) < 0.7, rng.lognormal(4.3, 0.15, n), rng.lognormal(5, 0.3, n)),
+    }  # fmt: skip
+    for name, draw in made.items():
+        f = judge((np.round(draw(1500)), np.round(draw(4000)), {}))["families"]
+        order = sorted((n for n in f if n != SMOOTH), key=lambda n: -f[n]["score"])
+        out[name] = {"best": order[0], "behind": f[order[0]]["score"] - f[name]["score"], "gain_over_lognormal": f[name]["score"] - f["lognormal"]["score"]}
+        print(f"made-up {name}: best {order[0]}, the true family is {out[name]['behind']:.4f} behind")
+    return out
+
+
+def main():
+    days = ordinary_days()
+    write_runs(days, [1, 3])
+    result = {"known": known()}
+    for k in (1, 3):
+        work = list(tasks(k))
+        with ProcessPoolExecutor(8, mp_context=get_context("spawn")) as pool:
+            cells = list(pool.map(judge, work, chunksize=4))
+        every = summary(cells)
+        row = result[str(k)] = {"stretches": len({c["stretch"] for c in cells}), "cells": len(cells), "limits": LIMITS, "by_state": every, "by_length": {}}
+        print(f"\n{'one section' if k == 1 else 'three sections'}: {row['stretches']} stretches, {len(cells)} cells of stretch and state, {sum(c['test'] for c in cells):,} buses judged")
+        for a, b in zip([0, *LENGTHS], [*LENGTHS, 1e9]):
+            if k == 1:
+                row["by_length"][f"{a}–{b:.0f} m" if b < 1e9 else f"over {a} m"] = summary(cells, lambda c: a <= c["metres"] < b)
+        for state, r in every.items():
+            print(f"\n  now {state}: {r['cells']} cells, {r['buses']:,} buses; spread of the log {r['log_spread'][1]:.2f}, skew {r['log_skew'][1]:+.2f}, lean {r['lean'][1]:+.2f}, kurtosis {r['log_kurtosis'][1]:+.1f}")
+            for n, f in sorted(r["families"].items(), key=lambda v: -v[1]["gain"]):
+                p = "  ".join(f"{a} {v[1]:.2f}" for a, v in f["parameters"].items())
+                print(f"    {n:28s} {f['gain']:+.4f} ±{f['gain_error']:.4f}  best {f['best'] or 0:4.0%}  over 95%: {f['over'][3]:.1%}, 99%: {f['over'][4]:.1%}   {p}")
+        # The same stretch, clear and jammed.
+        by = {}
+        for c in cells:
+            by.setdefault(c["stretch"], {})[c["state"]] = c
+        row["same_stretch"] = [[v[0][m], v[max(v)][m], v[max(v)]["state"]] for v in by.values() if 0 in v and max(v) >= 3 for m in ("log_spread",)]
+        row["same_stretch_skew"] = [[v[0]["log_skew"], v[max(v)]["log_skew"], v[max(v)]["state"]] for v in by.values() if 0 in v and max(v) >= 3]
+        print(f"\n  {len(row['same_stretch'])} stretches seen both under 1.1 and over 1.5: spread {np.median([v[0] for v in row['same_stretch']]):.2f} -> {np.median([v[1] for v in row['same_stretch']]):.2f}, skew {np.median([v[0] for v in row['same_stretch_skew']]):+.2f} -> {np.median([v[1] for v in row['same_stretch_skew']]):+.2f}")
+        # One well-seen stretch, for the picture: its histogram and the fitted curves in every state it has.
+        if k == 1:
+            most = max(by.values(), key=lambda v: (len(v), sum(c["test"] for c in v.values())))
+            chosen = next(iter(most.values()))["stretch"]
+            row["example"] = []
+            for (train, test, info), c in zip(work, cells):
+                if info["stretch"] == chosen:
+                    t = np.concatenate([train, test])
+                    _shifted.least = float(np.quantile(np.clip(train / c["seconds"], 1 / CAP, CAP), 0.005))
+                    row["example"].append({"state": NAMES[c["state"]], "metres": c["metres"], "seconds": c["seconds"], "least": _shifted.least, "n": len(t), "times": np.bincount(t.astype(int).clip(max=900), minlength=901), "parameters": {n: c["families"][n]["parameters"] for n in FAMILIES}})
+    save("families", result, __file__, days, LEFT_OUT, cap=CAP, least_others=OTHERS, least_buses_per_half=LEAST, most_stretches=MOST_STRETCHES, background=BACKGROUND)
+
+
+if __name__ == "__main__":
+    main()

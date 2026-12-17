@@ -112,7 +112,7 @@ def main():
     ordinary = set(ordinary_days())
     days = sorted(available_days(RideQuality))
     sections = find_sections(read_patterns())
-    with ProcessPoolExecutor(2, mp_context=get_context("spawn"), max_tasks_per_child=4) as pool:  # polars hangs in forked processes
+    with ProcessPoolExecutor(2, mp_context=get_context("spawn")) as pool:  # polars hangs in forked processes
         found = list(pool.map(one_day, [(d, sections, d in ordinary) for d in days]))
     result = {"days": {str(d): f for d, f in zip(days, found)}, "example": example(), "congestion": congestion(sorted(ordinary))}
     save("foundations", result, __file__, sorted(ordinary), LEFT_OUT, cap=CAP)

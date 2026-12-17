@@ -12,21 +12,30 @@ import polars as pl
 from pandera.typing.polars import DataFrame
 
 from transit.schemas import Passage
-from transit.store import BY_PLACE_DIR, available_days, read_days
+from transit.store import BY_PLACE_DIR, available_days, read_rows
 
 KEYS = ["cell_y", "cell_x", "day_part"]
+PARTS = 24
 
 
 def build_by_place(days: list[date]) -> int:
-    """Folders by map cell and part of day, sorted by stop and time inside. Only timed passages."""
-    timed = read_days(Passage, days).filter(pl.col("day_part").is_not_null())
+    """Folders by map cell and part of day, sorted by stop and time inside. Only timed passages.
+
+    Some rows of cells at a time: all passages of many days do not fit in memory.
+    """
     new = BY_PLACE_DIR.with_name("by_place.partial")
     shutil.rmtree(new, ignore_errors=True)
-    in_order = timed.sort("stop_code", "stop_time")
-    in_order.lazy().sink_parquet(pl.PartitionBy(new, key=KEYS, include_key=False), mkdir=True)
+    new.mkdir(parents=True)
+    written = 0
+    for part in range(PARTS):
+        timed = read_rows(Passage, days, pl.col("day_part").is_not_null() & (pl.col("cell_y") % PARTS == part))
+        if timed.height:
+            in_order = timed.sort("stop_code", "stop_time")
+            in_order.lazy().sink_parquet(pl.PartitionBy(new, key=KEYS, include_key=False), mkdir=True)
+            written += timed.height
     shutil.rmtree(BY_PLACE_DIR, ignore_errors=True)
     new.rename(BY_PLACE_DIR)
-    return timed.height
+    return written
 
 
 def read_by_place(condition: pl.Expr) -> DataFrame[Passage]:

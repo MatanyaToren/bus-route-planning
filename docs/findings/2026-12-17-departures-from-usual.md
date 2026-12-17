@@ -184,6 +184,25 @@ The correlations in the third column have a standard error of 0.01.
 
 The direction is what makes the case: backwards it is common, forwards it is nearly absent, with or without a common line. Twenty pairs are few, and about six of them are probably luck.
 
+## How uncertain the next bus is
+
+*35 days. The same section, half an hour later, after at least four buses have shown its state.*
+
+For risk, the spread of the coming travel times matters as much as their average. It has two parts: the luck of the single bus, and what we do not know about the road.
+
+| On a usually clear road, the last buses were | 10% | Half | 90% | 95% | Luck | Unknown state | Width against the same sections' usual |
+|---|---|---|---|---|---|---|---|
+| as usual (within 0.03) | -0.36 | 0.00 | 0.36 | 0.48 | 0.29 | 0.06 | 0.99 |
+| slower by 0.2–0.4 | -0.39 | 0.04 | 0.48 | 0.61 | 0.33 | 0.11 | 1.03 |
+| slower by over 0.4 | -0.35 | 0.14 | 0.81 | 1.10 | 0.36 | 0.30 | **1.30** |
+
+- **Luck is the larger part and nearly constant,** 0.29–0.36 everywhere. No measurement of other buses can remove it.
+- **Sections differ in how erratic they are.** Most of the growth in spread down such a table is this: erratic sections are the ones often found far from their usual. The last column removes it, by comparing each section and half hour with its own spread on the other days.
+- **What remains is the rare jam on a road that is usually clear.** The spread is then 1.3 times the section's own usual, and lopsided: half of the buses are nearly back to normal while one in twenty takes three times as long. The jam has either cleared or it has not. It is about 1% of the buses there. Where roads are usually congested, the same slowness widens the spread by only 4%.
+- **A fixed width fails exactly there.** We took the best straight-line forecast, with the width that is right on average for that level of usual congestion. Its 95% limit is exceeded by 5% of all buses, but by **17%** of those that follow such a jam (19% in between, 11% on usually congested roads).
+
+The forecast and its limits were fitted on the same days they were tested on.
+
 ## What this does and does not show
 
 **Supported:** departures grow with usual congestion, and so does the link between neighbours, on the same roads and at the same hours.
@@ -230,6 +249,7 @@ uv run python analysis/neighbours_figures.py docs/findings/figures      the figu
 uv run python analysis/bends.py                                         pairs that bend, about 2 minutes
 uv run python analysis/bends_figures.py docs/findings/figures           their histograms
 uv run python analysis/roads_that_meet.py                               pairs by how their roads meet, about 4 minutes and 11 GB of memory
+uv run python analysis/spread_ahead.py                                  how uncertain the next bus is, about 2 minutes
 uv run python analysis/queues.py                                        the count of queues, from the last two runs
 ```
 

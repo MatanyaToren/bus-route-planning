@@ -2,40 +2,44 @@
 
 # 6. Roads that meet
 
-**Question.** Are sections linked because their roads meet, or because the same buses drive both?
+Two sections in a row are mostly driven by the same buses. So maybe they're slow together because of the buses, and not because of the road. To find out, we looked at sections that are close to each other but that no line connects.
 
-![One real pair of each kind](figures/kinds-drawing.png)
+![The ways in which two sections can meet, with a real example of each](figures/kinds-drawing.png)
 
-*One real pair of each kind. Circle: start.*
+*The ways in which two sections can meet, with a real example of each. A circle is where a section starts, an arrow where it ends.*
 
-<sub>Data: [roads_that_meet](README.md#results): 38 days, 11 October to 16 December 2026, code 8d0bfa440f91</sub>
+<sub>Data: [roads_that_meet](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 8d0bfa440f91</sub>
 
-![Left: link by kind, at 200–400 m](figures/meet.png)
+![Left: the correlation for each kind, for sections 200–400 m apart](figures/meet.png)
 
-*Left: link by kind, at 200–400 m. Right: neighbours on a line, by the share of buses that drive both.*
+*Left: the correlation for each kind, for sections 200–400 m apart. Right: neighbours on the same line, by how many of their buses drive both.*
 
-<sub>Data: [roads_that_meet](README.md#results): 38 days, 11 October to 16 December 2026, code 8d0bfa440f91</sub>
+<sub>Data: [roads_that_meet](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 8d0bfa440f91</sub>
 
-**Result.** On the same line 0.40 ±0.01; following without a common line 0.21 ±0.01; near but not touching 0.12 ±0.01. Neighbours that share under a quarter of their buses have 0.39, and those that share nearly all 0.41.
+Sections that follow each other without sharing a line still go together (0.21 ±0.01), but less than sections on the same line (0.40 ±0.01). Sections that are just close, without touching, go together even less (0.12 ±0.01).
 
-> **Sections that follow each other are linked even without a common line, but less.** ✓ holds
+> **Sections that follow each other go together even if no line connects them, but less.** ✓ holds
 
-> **The road makes the link, not the shared buses.** ✓ holds
+That sounds as if the buses do matter. But look at neighbours on the same line. Some share almost all of their buses, others less than a quarter, and the correlation is about the same: 0.41 and 0.39. So it's the road.
 
-**Queues between them**
+> **It's the road that ties sections together, not the buses they share.** ✓ holds
 
-![Pairs that look like a queue, per thousand.](figures/meet-queues.png)
+Then why is it weaker when no line connects them? We don't know. If no bus drives from one to the other, maybe few cars do either. Or the cars that turn have their own traffic light.
 
-*Pairs that look like a queue, per thousand.*
+## Do jams back up from one road into another?
 
-<sub>Data: [roads_that_meet](README.md#results): 38 days, 11 October to 16 December 2026, code 8d0bfa440f91</sub>
+We looked for queues as in [chapter 5](05-queues.md).
 
-![Examples without a common line.](figures/meet-examples.png)
+![How many pairs look like a queue, out of every thousand, for each way of meeting.](figures/meet-queues.png)
 
-*Examples without a common line.*
+*How many pairs look like a queue, out of every thousand, for each way of meeting.*
 
-<sub>Data: [roads_that_meet](README.md#results): 38 days, 11 October to 16 December 2026, code 8d0bfa440f91</sub>
+<sub>Data: [roads_that_meet](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 8d0bfa440f91</sub>
 
-**Result.** 12 of 2,068 sections behind without a common line (luck: 6). A weak sign.
+![Six that look like a queue, where no line drives both sections.](figures/meet-examples.png)
 
-**Limits.** Why the link is weaker without a common line is not known. Turning traffic may have its own signal phase.
+*Six that look like a queue, where no line drives both sections.*
+
+<sub>Data: [roads_that_meet](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 8d0bfa440f91</sub>
+
+Maybe, but there isn't much to see. Among sections that follow each other without a common line we found 12 out of 2,068, and we'd get 6 by chance.

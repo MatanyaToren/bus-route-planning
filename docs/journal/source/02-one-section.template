@@ -1,119 +1,143 @@
 # 2. One bus on one section
 
-## 2.1 The unit
+## 2.1 What is a section?
 
-![[section-drawing]] A section is shared by all lines that drive it.
+A single line doesn't run often enough to tell us much about a road at a given time. But many lines drive the same roads, so we put them together. A section is the road from one stop to the next, with every line that drives it.
 
-![[shared]] Lines per section.
+![[section-drawing]] Two lines that share part of the way. Sections A–B and B–C have buses of both lines, C–D only of line 1.
 
-**Result.** {{=sections_shared}} of the sections have two lines or more, and carry {{=buses_shared}} of the passages.
+![[shared]] How many lines drive a section.
+
+{{=sections_shared}} of the sections have two lines or more, and {{=buses_shared}} of the buses drive on those.
 
 {{holds:shared}}
 
-## 2.2 How does travel time change with the hour and congestion?
+## 2.2 Is it the hour, or the traffic?
 
-**Method.** Congestion at a moment is judged by the *other* buses of the same half hour.
+Buses are slower in the rush hour. Is that because of the hour itself, or just because there's more traffic? If it's the traffic, then a jammed road at noon should be as slow as an equally jammed road at 8:00.
 
-![[example-section]] One section of Aluf Sade Street. Black: middle bus. Grey: number of buses.
+To compare them, we need to know how congested the road was when a bus drove it. We can't use the bus's own time for that, because then we'd be explaining its time with itself. So we look at the other buses that drove the section in the same half hour.
 
-![[hour-and-state]] All sections. Red dashes: equal to the other buses.
+![[example-section]] One section, on Aluf Sade Street. The same buses are sorted by hour, by congestion and by line. The black marks are medians, the grey numbers count buses.
 
-![[hour-or-state]] Split by both. Only half hours with over eight other buses.
+![[hour-and-state]] All sections together, by hour and by congestion. On the red dashed line, a bus takes exactly as long as the others around it.
 
-**Result.** The middle bus differs by {{=hour_range_all}} between the best and the worst hour, but by at most {{=hour_range}} between parts of the day at equal congestion.
+![[hour-or-state]] Both at once. Each colour is a part of the day. Left: the median and the range that holds 90% of the buses. Right: how wide that range is.
+
+The median changes by {{=hour_range_all}} between the fastest and the slowest hour. But once we compare roads that are equally congested, morning, midday and afternoon are within {{=hour_range}} of each other. So it's the traffic.
 
 {{holds:hour_is_congestion}}
 
+The right side shows how unsure we are about a single bus, relative to its travel time. That stays about the same until the road gets badly jammed, and then it grows.
+
 {{holds:width_congestion}}
 
-**Limits.** The state is known with some error, which can create part of what is left for the hour.
+### When and where is there traffic?
 
-### When and where is it congested?
+![[congestion]] How much of the bus traffic meets each level of congestion, through the day.
 
-![[congestion]] Share of the bus traffic at each level of congestion.
+![[map]] The usual congestion on each section at three times of the day.
 
-![[map]] Usual congestion at three times.
+### Does a road stay the same for a while?
 
-### Is there a period in which the state is constant?
+It would make life easier if a road were simply "jammed" from three to five and "clear" after that. Then all the buses between three and five would be alike, whether they came two minutes or an hour apart.
 
-![[by-gap]] Difference between two buses, by the time between them.
+![[by-gap]] How much two buses on the same road and day differ, by how far apart they came.
 
-![[one-day]] One stretch on one day. From 15:00 to 19:00 its histogram has two peaks, but in time order it is one road that jams and clears.
+That's not what happens. Buses less than five minutes apart typically differ by {{=gap_5}}. The longer the time between them, the more they differ, up to {{=gap_120}} for buses almost two hours apart. The road keeps changing all the time.
 
-**Result.** No. Two buses differ by {{=gap_5}} when under 5 minutes apart and by {{=gap_120}} at 1.5–2 hours, with no step between.
+![[one-day]] One road on one day. If you put all buses from 15:00 to 19:00 in one histogram you get two peaks, and it looks like there are two kinds of buses. Plotted in order, you can see it's one road that jams and then clears.
 
-## 2.3 Does the line matter?
+## 2.3 Are some lines slower than others?
 
-**Method.** Each line's offset from all buses of the same half hour, on two halves of the days. Chance does not return.
+We put all the lines on a section together. That's only fair if they take about the same time, so we checked how much slower or faster each line is than all the buses around it.
 
-![[lines]] Left: each dot is a line on a section. Right: offsets against chance.
+A line will always look a little slower or faster just by chance. To see what's real, we worked it out twice, each time from half of the days. If a line really is slow, it should be slow in both halves.
 
-**Result.** Offsets return (correlation {{one_section:lines/lasting/correlation|.2f}}). Typical size {{one_section:lines/lasting/size|.0%}}; nine in ten are between {{=line_5}} and +{{=line_95}}. They make up {{=line_of_bus}} of the variance between single buses.
+![[lines]] Left: each dot is one line on one section, measured on one half of the days and on the other. Right: how big the differences are, and how big they would be by chance alone.
+
+The two halves agree very well (correlation {{one_section:lines/lasting/correlation|.2f}}), so lines really do differ. But not by much: {{one_section:lines/lasting/size|.0%}} is typical, and nine out of ten are between {{=line_5}} and +{{=line_95}}. That's only {{=line_of_bus}} of the variance between buses, so we keep putting lines together.
 
 {{holds:line}}
 
-**Limits.** The cause is unknown: bus size, boarding, or how the line reports.
+We don't know why some lines are slower. It could be bigger buses, more passengers, or something in how they report their position.
 
-## 2.4 Which family of distributions?
+## 2.4 What distribution do travel times follow?
 
-**Method.** {{families:1/stretches|d}} busy sections, split by congestion. Each family is fitted on every other day and judged on the days between: by its score per bus, and by how many buses exceed its 95% and 99% limits. On made-up data the method finds the true family.
+Being late is about the slow buses, so we need the whole distribution to be right, and especially its slow end. We tried eleven kinds of distributions on {{families:1/stretches|d}} busy sections, each level of congestion on its own.
 
-![[family-example]] A typical section and the busiest one: clear, in between, jammed.
+We fitted each one on half of the days and tested it on the other half. We looked at two things. How likely does the distribution make the buses we actually saw? And if it says that only 5% of the buses, or 1%, take longer than some time, is that true?
 
-![[families]] Score against the lognormal. Right is better. "No family" is the best one can hope for.
+![[family-example]] A typical section and the busiest one, when clear, in between and jammed.
 
-**Result.** The lognormal's limits hold: {{=over_95}}% of the buses exceed the 95% limit, and {{=over_99}}% the 99% limit. For the normal, {{=normal_99}}% exceed the 99% limit. Having no family at all gains only {{=best_gain}} per bus.
+![[families]] How well each distribution does compared with the lognormal. Further right is better. "No family" is just a smoothed histogram, and shows roughly how well anything could do.
+
+The lognormal does well on both. The smoothed histogram is only {{=best_gain}} better per bus, which is very little. And when the lognormal says that 5% of the buses take longer than some time, {{=over_95}}% really do, depending on congestion. When it says 1%, it's {{=over_99}}%.
 
 {{holds:family}}
 
+The normal distribution is worse, and in the direction that hurts. When it says 1%, it's really {{=normal_99}}%.
+
 {{holds:family_normal}}
+
+Mixing two lognormals works slightly better than one, but hardly enough to be worth the extra parameters.
 
 {{holds:family_two}}
 
-### Its parameters, and how they change with congestion
+### What changes when there's traffic?
 
-Two parameters: the middle time, and the spread of the log.
+A lognormal has two numbers: the median, and how wide it is around the median. The median goes up with traffic, of course. The question is what happens to the width.
 
-![[family-parameters]] By congestion. Band: half of the sections. Right: buses beyond the lognormal's 95% (full) and 99% (dashed) limits.
+![[family-parameters]] How the shape changes with congestion. The bands hold half of the sections. For a perfect lognormal, the skewness and kurtosis would be zero. Bottom right: how many buses take longer than the lognormal's 95% limit (full line) and 99% limit (dashed).
 
-**Result.** From clear to jammed, the spread goes from {{=spread_clear}} to {{=spread_jam}} and the skew of the log from {{=skew_clear}} to {{=skew_jam}}. Over three sections the spread stays at {{=three_spread}}.
+It gets wider, from {{=spread_clear}} on a clear road to {{=spread_jam}} in a jam (this is the standard deviation of the log). So in a jam it's not only slower, it's also harder to say how long a bus will take, even relative to the longer time. ([7.3](07-next-bus.md#73-are-buses-less-predictable-in-traffic) looks at whether that's the buses or the road.) The shape also tilts a bit: in a jam, the odd ones out are more often fast buses than slow ones.
+
+Over three sections in a row it's narrower, {{=three_spread}}, and traffic changes it less.
 
 {{holds:family_changes}}
 
-**Limits.** Busy sections only. Events rarer than 1 in 100 are not tested. On {{=two_groups}} of the sections (by state) two groups of buses are plain to see; the cause is unknown, perhaps a traffic light.
+Two things to keep in mind. We could only test busy sections, and nothing rarer than one bus in a hundred. And on some sections ({{=two_groups}}, depending on congestion) there clearly are two groups of buses. Maybe some catch a green light and others don't, but we haven't checked.
 
-## 2.5 What part of the uncertainty does the road's condition explain?
+## 2.5 How much would it help to know the road?
 
-**Method.** Compare pairs of buses with more and more in common: the section, the half hour, the day, and five minutes. Each step removes the part of the variance that it explains. The rest is the single bus.
+A bus can be slow because the road is slow, or for its own reasons: a red light, a lot of passengers, a careful driver. Other buses can warn us about the road, but not about the rest. So how much is the road?
 
-![[parts]] Left: all hours. Right: place and half hour known.
+Take two buses that drove the same section at any two times, and see how much they differ. Now take two from the same half hour of the day, then from the same day as well, and finally two that came within five minutes of each other. Each time they have more in common, and each time they differ less. How much less tells us how much that thing mattered. Whatever is left at the end is the bus itself.
 
-| Share of the variance | 1 section | 3 sections | 8 sections |
+![[parts]] Left: what the variance is made of, for 1, 3 and 8 sections in a row. Right: what's left once you know the place and the time of day, by how congested the place usually is. The number on each bar says how many sections.
+
+| Where the variance comes from | 1 section | 3 sections | 8 sections |
 |---|---|---|---|
-| Usual pattern of the day | {{one_section:runs/1/all/hour_share/0|.0%}} | {{one_section:runs/3/all/hour_share/0|.0%}} | {{one_section:runs/8/all/hour_share/0|.0%}} |
-| How that day differs | {{one_section:runs/1/all/day_share/0|.0%}} | {{one_section:runs/3/all/day_share/0|.0%}} | {{one_section:runs/8/all/day_share/0|.0%}} |
-| Changes within the half hour | {{one_section:runs/1/all/within_share/0|.0%}} | {{one_section:runs/3/all/within_share/0|.0%}} | {{one_section:runs/8/all/within_share/0|.0%}} |
-| **Condition, together** | **{{=condition_1}}** | **{{=condition_3}}** | **{{=condition_8}}** |
-| The single bus | {{one_section:runs/1/all/bus_share/0|.0%}} | {{one_section:runs/3/all/bus_share/0|.0%}} | {{one_section:runs/8/all/bus_share/0|.0%}} |
+| Time of day | {{one_section:runs/1/all/hour_share/0|.0%}} | {{one_section:runs/3/all/hour_share/0|.0%}} | {{one_section:runs/8/all/hour_share/0|.0%}} |
+| Today is different from other days | {{one_section:runs/1/all/day_share/0|.0%}} | {{one_section:runs/3/all/day_share/0|.0%}} | {{one_section:runs/8/all/day_share/0|.0%}} |
+| The road changes within the half hour | {{one_section:runs/1/all/within_share/0|.0%}} | {{one_section:runs/3/all/within_share/0|.0%}} | {{one_section:runs/8/all/within_share/0|.0%}} |
+| **The road, all together** | **{{=condition_1}}** | **{{=condition_3}}** | **{{=condition_8}}** |
+| The bus itself | {{one_section:runs/1/all/bus_share/0|.0%}} | {{one_section:runs/3/all/bus_share/0|.0%}} | {{one_section:runs/8/all/bus_share/0|.0%}} |
 
-With place and half hour known, the condition of the day explains {{=clear_condition_1}} of the rest on usually clear sections and {{=jam_condition_1}} on usually jammed ones ({{=jam_condition_8}} over 8 sections).
+On one section it's mostly the bus. On a longer ride the differences between buses partly even out, and the road matters more.
 
 {{holds:explained}}
 
+When you plan a trip you already know the place and the time of day. What would it add to know how the road is today? On roads that are usually clear, very little: {{=clear_condition_1}} of the variance that's left. On roads that are usually jammed, a lot: {{=jam_condition_1}}. So live data is worth having where there's traffic.
+
 {{holds:explained_jam}}
 
-**Also.** Luck averages out slowly: its spread is {{=luck_1}} on one section and {{=luck_8}} over 8, not the {{=luck_8_alone}} of independent sections. Adding sections as independent would understate the risk.
+One warning for later. If being slow on one section said nothing about the next, the scatter would shrink from {{=luck_1}} on one section to {{=luck_8_alone}} over eight. It only shrinks to {{=luck_8}}, because a slow bus tends to stay a bit slow. If we just added up sections as if they were unrelated, we'd think a long ride is safer than it is.
 
-**Limits.** This is the condition known exactly. A forecast knows it only from earlier buses ([chapter 7](07-next-bus.md)).
+Also, these numbers are for someone who knows exactly how the road is. In real life all you know is how the last few buses did. That's [chapter 7](07-next-bus.md).
 
-## 2.6 Is luck only our timing error?
+## 2.6 Are we just seeing our own timing errors?
 
-**Method.** Noise in stop times would push the luck of two sections that share a stop in *opposite* directions. Blur would push it in the *same* direction.
+Our stop times are off by several seconds ([1.2](01-data.md#12-how-far-off-are-these-times)). Could that be why buses look so different from each other?
 
-![[timing]] By the time between reports (left, middle), and by distance (right).
+Here is how to tell. Two sections in a row share a stop. Say we put the bus at that stop too late. Then the first section looks too long and the second too short, so a bus that seems slow on one would seem fast on the next.
 
-**Result.** With reports under 25 s apart, luck on the next section goes with this one as much as luck on the section after it ({{one_section:timing/shared_stop/next/0/0|.0f}} and {{one_section:timing/shared_stop/one_apart/0/0|.0f}} s²). With the usual {{=gap_3}} s it does so more ({{one_section:timing/shared_stop/next/3/0|.0f}} and {{one_section:timing/shared_stop/one_apart/3/0|.0f}}).
+It could also go the other way. We assume a steady speed between reports, so if a bus gets stuck near the stop, we spread the delay over both sections. Then a bus that seems slow on one would seem slow on the next too.
+
+![[timing]] Left: how much buses differ, by the time between reports. Middle: how much a bus's delay on one section goes along with its delay on the next (red), and on the one after that (grey). Right: the same, further down the road.
+
+The section after the next one doesn't share a stop with the first, so it shows what we'd get without timing errors. When reports come very often, the two are the same ({{one_section:timing/shared_stop/next/0/0|.0f}} and {{one_section:timing/shared_stop/one_apart/0/0|.0f}} s²). When they come about a minute apart, the next section goes along with the first one more strongly ({{one_section:timing/shared_stop/next/3/0|.0f}} against {{one_section:timing/shared_stop/one_apart/3/0|.0f}} s²). So it's the second story: our errors spread delays out, and they don't make equal buses look different.
 
 {{holds:blur}}
 
-So luck is real. On one section it is about {{=blurred}} larger in variance than measured; over three or more the blur hardly matters.
+In other words, the differences between buses are real. On a single section they're even bigger than we measure, because we smooth some of them away. How much bigger, we can't say well. From the middle figure it should be about {{=blurred}} in variance. But on the left, buses with very frequent reports differ far more than that on a single section. Those are only about 1% of the buses, and they may drive on other kinds of roads. Over three sections or more the line is nearly flat, so there it hardly matters.

@@ -75,7 +75,7 @@ FAMILIES = {  # density, starting points, names of the parameters and how to rea
     "log Student": (_student, [[0, -1.4, 1.5]], {"middle": lambda p: E(p[0]), "spread of the log": lambda p: E(p[1]), "tail": lambda p: 1 + E(min(p[2], 5))}),
     "two lognormals": (
         _two,
-        [[-0.1, -1.6, -0.9, -1, 1], [0, -1.6, -3, -0.5, 1.5]],
+        [[-0.1, -1.6, -0.9, -1, 1], [0, -1.6, -3, -0.5, 1.5], [-0.18, -1.5, -1.4, -2.3, 0], [-0.05, -1.5, -2.2, -2.3, 0.4]],  # several, since some fits stay at a poor one
         {"first middle": lambda p: E(p[0]), "first spread": lambda p: 0.05 + E(p[1]), "second over first": lambda p: E(E(p[2])), "second spread": lambda p: 0.05 + E(p[3]), "share of the first": lambda p: float(special.expit(p[4]))},
     ),
 }  # fmt: skip

@@ -1,7 +1,7 @@
 """Builds the research journal, docs/journal/, from the saved results. Nothing here measures; every number and drawing comes from docs/journal/results.
 
 The text is written in docs/journal/source/*.template. In it
-  {{luck:now/over 3.00/log|.2f}}   a number: result file, path in it, format. `pm` gives "value ±error" of a pair
+  {{luck:now/over 3.00/log|.2f}}   a number: result file, path in it, format. `pm` gives "value ±error" of a pair, `pct` a log as a percentage
   {{=name}}                        a number worked out from results, in NUMBERS below
   ![[name]] caption                a figure, drawn by the function of that name in journal_figures.py, with its data under it
   {{holds:name}}                   a conclusion and whether it holds: text and condition are in CONCLUSIONS
@@ -10,6 +10,7 @@ The text is written in docs/journal/source/*.template. In it
 uv run python analysis/journal.py
 """
 
+import math
 import re
 import sys
 from datetime import date
@@ -35,7 +36,7 @@ def show(v, form):
     if form.startswith("pm"):
         digits, share = form[2:].rstrip("%") or "2", form.endswith("%")
         return f"{v[0]:.{digits}%} ±{v[1] * 100:.{digits}f}" if share else f"{v[0]:.{digits}f} ±{v[1]:.{digits}f}"
-    return format(v, form)
+    return f"{math.exp(v) - 1:.0%}" if form == "pct" else format(v, form)
 
 
 def short_days(days):
@@ -44,7 +45,7 @@ def short_days(days):
 
 
 def made_from(results, names):
-    one = lambda n: f"[{n}](README.md#results): {short_days(results[n]['made']['days'])}, code {results[n]['made']['code']}"
+    one = lambda n: f"[{n}](README.md#where-the-numbers-come-from): {short_days(results[n]['made']['days'])}, code {results[n]['made']['code']}"
     return "<sub>Data: " + " · ".join(map(one, names)) + "</sub>"
 
 

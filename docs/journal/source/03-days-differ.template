@@ -1,43 +1,51 @@
 # 3. How days differ
 
-## 3.1 Is the difference real, or are there too few buses?
+The same road at the same hour can be fine on Monday and terrible on Tuesday. How big are these differences, where do they happen, and how long do they last?
 
-![[departure-drawing]] The departure belongs to the road, luck to one bus.
+## 3.1 Are the differences real?
 
-**Method.** Averages of few buses move by luck. Products of two *different* buses do not: take them within a day, and subtract those between days.
+Say only three buses pass in a half hour, and one of them was held up. The average for that half hour goes up, even though the road was no slower than on other days. With few buses, days will always look different from each other.
 
-![[pairs-drawing]] Two buses of one day share the day, not their luck.
+![[deviation-drawing]] The two things we want to keep apart. The whole road is slower than usual today (red), and one bus is slower than the others (orange).
 
-![[scarcity]] The same places with buses thrown away at random.
+So we don't use averages. We take two different buses from the same half hour of the same day, see how much slower than usual each one was, and multiply the two numbers. If one bus was held up by a red light, that has nothing to do with the other bus, and over many pairs it cancels out. If the whole road was slow, both buses were slow, and that doesn't cancel.
 
-**Result.** From {{neighbours:scarcity/0/buses|.0f}} buses per half hour down to {{neighbours:scarcity/2/buses|.0f}}, the plain size grows from {{neighbours:scarcity/0/plain_size|.2f}} to {{neighbours:scarcity/2/plain_size|.2f}}. Ours stays at {{neighbours:scarcity/0/size/0|.3f}} and {{neighbours:scarcity/2/size/0|.3f}}.
+![[pairs-drawing]] An average still has the trouble of single buses in it. A product of two buses only keeps what they share. Pairs from different days share nothing, so we use them as the zero point.
+
+Does it work? We took busy sections and threw away most of the buses. The roads didn't change, so the answer shouldn't either.
+
+![[scarcity]] The same roads with fewer and fewer buses. Orange uses averages, blue uses pairs of buses.
+
+With {{neighbours:scarcity/0/buses|.0f}} buses in a half hour, averages say that days typically differ by {{neighbours:scarcity/0/plain_size|pct}}. With {{neighbours:scarcity/2/buses|.0f}} buses they say {{neighbours:scarcity/2/plain_size|pct}}. Pairs of buses say {{neighbours:scarcity/0/size/0|pct}} both times. So the differences are real, and we use pairs from here on.
 
 {{holds:scarcity}}
 
-## 3.2 What does the size depend on?
+## 3.2 Where and when do days differ most?
 
-![[departure-size]] Size of a departure, by hour and by usual congestion.
+![[deviation-size]] How much days typically differ, by hour and by how congested the road usually is.
 
-**Result.** {{neighbours:size_by_hour/6/0|.2f}} at 06:00, {{neighbours:size_by_hour/8/0|.2f}} at 08:00, {{neighbours:size_by_hour/16/0|.2f}} at 16:00. From {{neighbours:size_by_state/0/0|.2f}} on clear roads to {{neighbours:size_by_state/4/0|.2f}} on jammed ones.
+In the rush hours, and on roads that are usually congested. At 6:00 days differ by {{neighbours:size_by_hour/6/0|pct}}, at 8:00 by {{neighbours:size_by_hour/8/0|pct}}. On roads that are usually clear it's {{neighbours:size_by_state/0/0|pct}}, on jammed ones {{neighbours:size_by_state/4/0|pct}}.
 
 {{holds:size_congestion}}
 
+Again it's mostly the traffic and not the hour: on the right, the colours lie close together. Only between 6:00 and 7:00 do days differ less than the traffic would suggest.
+
 {{holds:size_hour}}
 
-## 3.3 Does the day of the week explain it?
+## 3.3 Is it the day of the week?
 
-**Method.** Compare buses on two days of the same name with buses on any two days.
-
-**Result.** It accounts for {{neighbours:weekday_share|pm0%}} points of the variance.
+If it were, two Sundays would be more alike than a Sunday and a Tuesday. They are, but barely: the day of the week explains {{neighbours:weekday_share|pm0%}}% of how days differ.
 
 {{holds:weekday}}
 
-**Limits.** Seven or eight of each weekday.
+We only have seven or eight of each weekday, and no Fridays or Saturdays, so this could still change.
 
-## 3.4 How long does a departure last?
+## 3.4 If the road is slow now, for how long?
 
-![[lasting]] Correlation of a departure with itself, later that day. "All" includes hours between which the road goes from clear to congested, so it can lie below both.
+![[lasting]] How well the road now tells you about the same road later that day. The orange line also has the cases where a road goes from clear to congested in between. Those are harder to tell, so it's the lowest.
 
-**Result.** {{neighbours:lasting/0/all/0|.2f}} after half an hour, {{neighbours:lasting/1/all/0|.2f}} after one, {{neighbours:lasting/3/all/0|.2f}} after two, {{neighbours:lasting/5/all/0|.2f}} after four.
+Not long. After half an hour the correlation is {{neighbours:lasting/0/all/0|.2f}}, after an hour {{neighbours:lasting/1/all/0|.2f}}, after two hours {{neighbours:lasting/3/all/0|.2f}}. You might think that a jam on a busy road lasts longer than a hiccup on a quiet one, but we see no sign of that.
 
 {{holds:lasting}}
+
+So looking at live data helps for the next hour or so. For later than that, you might as well go by what's usual.

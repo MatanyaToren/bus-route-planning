@@ -1,39 +1,43 @@
 # 5. Queues
 
-## 5.1 Are there places where a jam spills back?
+## 5.1 Are there places where a jam backs up?
 
-![[queue-drawing]] Once a queue is longer than the section, the one behind slows down too.
+Think of a queue in front of a traffic light. As long as it's short, only the section with the light is slow. Once it reaches back past the stop, the section behind gets slow too.
 
-**Method.** Fit the time on one section against its neighbour's, with a bend. It counts as a queue when the bend exceeds three standard errors and the slope at the slow end is over {{=rise}}. Made-up straight data gives the number expected by luck.
+![[queue-drawing]] What a queue does, and what it would look like in our data: the section behind doesn't care how slow the one ahead is, up to a point. Then it does.
 
-![[bends-count]] Pairs that look like a queue.
+So for every two sections in a row we drew the time on one against the time on the other, and looked for a curve that starts flat and then goes up. We only count clear cases. The bend has to be more than three standard errors, and the rise at the end has to be steeper than {{=rise}}. Some pairs will pass by chance, and to know how many, we did the same on simulated data without any bends.
 
-**Result.** {{bends:plain_behind/queues|d}} of {{bends:plain_behind/pairs|,d}} sections behind (luck: {{bends:plain_behind/queues_by_luck|d}}), in {{bends:places|d}} places. Ahead: {{bends:plain_ahead/queues|d}} (luck: {{bends:plain_ahead/queues_by_luck|d}}). Far away: {{bends:plain_far/queues|d}} (luck: {{bends:plain_far/queues_by_luck|d}}).
+![[bends-count]] How many pairs look like a queue, and how many we'd get by chance.
 
-![[queue-examples]] The clearest six. Titles: the stops before, between, and after the two sections. The fit is drawn over the middle 80% of the half hours.
+We found {{bends:plain_behind/queues|d}} pairs where the section behind acts like this, out of {{bends:plain_behind/pairs|,d}}. By chance we'd get {{bends:plain_behind/queues_by_luck|d}}. They are in {{bends:places|d}} different places.
+
+![[queue-examples]] The six clearest ones. The titles give the stops before, between and after the two sections.
 
 {{holds:queues}}
 
+If these really are queues, it should happen behind a slow section and not in front of it. That's mostly so: the other way round we found {{bends:plain_ahead/queues|d}} (by chance {{bends:plain_ahead/queues_by_luck|d}}), and for roads far apart {{bends:plain_far/queues|d}} (by chance {{bends:plain_far/queues_by_luck|d}}).
+
 {{holds:queues_behind}}
 
-## 5.2 Do the same places return?
+## 5.2 Is it always the same places?
 
-**Result.** Of {{=again_found}} found on half of the days, {{=again_again}} show it on the other half. Of all pairs, {{=again_all}} do.
+We split the days in two and searched each half on its own. Counting both halves we found {{=again_found}} pairs, and {{=again_again}} of them also showed up in the other half. If you pick any pair at all, the chance is only {{=again_all}}. So yes, it's something about the place.
 
 {{holds:queues_again}}
 
-## 5.3 Is it only the hour?
+## 5.3 Or is it just the rush hour?
 
-**Method.** The same after taking off the usual of the hour.
+There's a simpler explanation. Maybe both sections get slow in the rush hour, each for its own reasons, and the one behind only at the very peak. That would give the same curve without any queue. So we took out what's usual for each hour, and looked only at how each day was different.
 
-**Result.** In these places {{bends:day_slope_queues|.2f}} of a day's departure ahead is passed on, against {{bends:day_slope_straight|.2f}} elsewhere. {{bends:departures_behind/queues|d}} pairs still bend (luck: {{bends:departures_behind/queues_by_luck|d}}), but only {{=day_again_again}} of {{=day_again_found}} return on other days.
+If a bad day ahead backs up, it should show behind. In the places we found, {{bends:day_slope_queues|.0%}} of it does. Elsewhere it's {{bends:day_slope_straight|.0%}}. That fits a queue.
 
 {{holds:queues_day}}
 
-**Limits.** The bend within equal hours is not yet tied to places. And we see travel times, not queues: a signal plan could leave the same trace.
+The bend itself is less clear. We still find {{bends:departures_behind/queues|d}} pairs with one (by chance {{bends:departures_behind/queues_by_luck|d}}), but when we split the days in two, only {{=day_again_again}} of {{=day_again_found}} come back. So we can't yet say at which places it happens. And we never see the queue itself, only travel times. A traffic light that changes its timing in the rush hour could look the same.
 
-## 5.4 The other pairs
+## 5.4 What do the other pairs look like?
 
-![[straight-examples]] A link without a bend.
+![[straight-examples]] Most pairs are like this. The slower one section is, the slower the other, with no bend.
 
-![[flatter-examples]] Links that flatten: the slope at least halves.
+![[flatter-examples]] A few go the other way: the curve starts steep and then flattens.

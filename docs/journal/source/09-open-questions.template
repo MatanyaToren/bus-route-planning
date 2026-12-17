@@ -1,33 +1,36 @@
 # 9. Open questions
 
-## 9.1 The hypothesis so far
+## 9.1 So, was our guess right?
 
-| | For | Against or missing |
-|---|---|---|
-| **A.** The link depends on congestion, not the hour | Grows with congestion for the same pairs and within the same hours ([4.3](04-neighbours.md#43-is-it-congestion-the-place-or-the-hour)) | Fails at 06 and in the evening |
-| **B.** Congestion depends on the hour | The hour is the largest part of the road's condition ([2.5](02-one-section.md#25-what-part-of-the-uncertainty-does-the-roads-condition-explain)) | Days differ, most where it is congested ([3.2](03-days-differ.md#32-what-does-the-size-depend-on)) |
+**Part A, that roads are tied together by traffic and not by the hour**, holds during the day. The same two sections go together more when they're congested, and clear and congested roads differ within the same hours ([4.3](04-neighbours.md#43-or-is-it-the-place-or-the-hour)). It doesn't hold at 6:00 and in the evening, and we don't know why.
 
-## 9.2 A way to the estimate (proposal)
+**Part B, that traffic depends on the hour**, is true but not the whole story. The hour is the biggest single thing we know about a road ([2.5](02-one-section.md#25-how-much-would-it-help-to-know-the-road)). But the same hour can be quite different from day to day, and most of all where there's traffic ([3.2](03-days-differ.md#32-where-and-when-do-days-differ-most)).
+
+## 9.2 How we might build a forecast
+
+This is a proposal. Nothing here has been built.
+
+What we want is the distribution of one bus's travel time, given everything we've seen today. One way is to go through the road: what the buses so far say about the road now, what the road will be like when our bus gets there, and how long a bus takes on such a road.
 
 p(t | {t}, θ) = ∫∫ p(t | road later) · p(road later | road now, θ) · p(road now | {t}, θ)
 
-![[estimate-drawing]] {t}: all measurements so far. θ: learned from past days.
+![[estimate-drawing]] {t} is every travel time we've seen so far today, and θ is what we've learned from past days.
 
-| Step | What the measurements ask for |
-|---|---|
-| Road now | Many weighted states, not one best guess. Buses still on the way count too: "not there after 4 minutes" |
-| Road later | Either still jammed or cleared ([7.1](07-next-bus.md#71-what-do-the-last-buses-say-about-the-next)), so not a fixed width |
-| The bus | Lognormal ([2.4](02-one-section.md#24-which-family-of-distributions)), spread by section, wider in unusual jams |
-| Along the route | Luck is not independent between sections ([2.5](02-one-section.md#25-what-part-of-the-uncertainty-does-the-roads-condition-explain)) |
+What we measured says a few things about how to do it:
 
-Judged on unseen days: are 10% of the buses later than the 10% limit, also in jams?
+- **The road now.** Keep several possibilities, each with a probability, not one best guess. A bus that hasn't arrived yet also tells us something: if it's been four minutes, the road isn't clear.
+- **The road later.** A jam may have cleared by then, or not ([7.1](07-next-bus.md#71-the-last-few-buses-were-slow-now-what)). One best guess with a fixed margin can't say that.
+- **The bus.** A lognormal will do ([2.4](02-one-section.md#24-what-distribution-do-travel-times-follow)). Each section needs its own width, and unusual jams a larger one.
+- **The whole ride.** We can't treat sections as unrelated, because a slow bus tends to stay slow ([2.5](02-one-section.md#25-how-much-would-it-help-to-know-the-road)).
 
-## 9.3 Not answered
+We'd test it on days it hasn't seen. When it says there's a 10% chance of being late, are we late 10% of the time? And is that also true in a jam?
 
-- How does luck add up over a whole ride?
+## 9.3 What we still don't know
+
+- How do the differences between buses add up over a whole ride?
 - What do the slowest buses have in common?
-- What sets apart the two groups of buses on some sections: the line, or a traffic light?
-- Does the bend of queue places hold within single days, taken together?
-- What differs at 06 and in the evening?
-- Why is the record of 29 November weak?
-- Waiting time at the stop, weekends, holidays, other seasons: no data yet.
+- On some sections there are two groups of buses. Is it the line, or a traffic light?
+- Do queues back up on particular days at particular places? We have too few days to say for one place, but we could put places together.
+- What's different at 6:00 and in the evening?
+- Why is so much data missing on 29 November?
+- How long do you wait at the stop? And what about weekends, holidays and the rest of the year? We have no data on those yet.

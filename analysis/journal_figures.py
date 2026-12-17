@@ -142,7 +142,7 @@ def timed_by_hour(f):
     rides = np.array([[get(v, h, "rides") / 1000 for h in hours] for v in use])
     for ax, t, title in ((a, rides, ("Rides by the hour they start", "hour of the day", "thousand rides")), (b, timed, ("Stops that got a time", "hour of the day", "% of planned stops"))):
         low, mid, high = np.nanquantile(t, (0.1, 0.5, 0.9), axis=0)
-        ax.fill_between(hours, low, high, color=BLUES[0], lw=0, label="10% to 90% of the days"), ax.plot(hours, mid, color=MIDDLE, label="middle day")
+        ax.fill_between(hours, low, high, color=BLUES[0], lw=0, label="10% to 90% of the days"), ax.plot(hours, mid, color=MIDDLE, label="median day")
         named(ax, *title), ax.set_ylim(0), ax.set_xticks(range(6, 24, 3))
     b.legend(loc="lower right")
     return fig
@@ -155,13 +155,13 @@ def hidden(f):
     get = lambda c: np.array([[dict((r["part"], r[c]) for r in v).get(p, np.nan) for p in range(7)] for v in use])
     fig, (a, b) = panels(2, w=9.5, h=3.2)
     n = np.nansum(get("n"), 0)
-    a.bar(range(7), 100 * n / n.sum(), color=MIDDLE, width=0.7), named(a, "How far apart the reports around a hidden one are", "seconds between the two reports", "% of the hidden reports")
-    for c, color, name in (("middle", MIDDLE, "half are closer than"), ("nine", JAM, "nine in ten are closer than")):
+    a.bar(range(7), 100 * n / n.sum(), color=MIDDLE, width=0.7), named(a, "Time between the two reports around a hidden one", "seconds between the two reports", "% of the hidden reports")
+    for c, color, name in (("middle", MIDDLE, "half are less off than this"), ("nine", JAM, "nine in ten are less off than this")):
         v = np.nanmedian(get(c), 0)
         b.plot(range(7), v, "o-", color=color, mec=PAPER, label=name)
         for i in (1, 3):
             b.annotate(f"{v[i]:.0f}", (i, v[i]), textcoords="offset points", xytext=(0, 7 if c == "nine" else -13), ha="center", fontsize=8)
-    named(b, "Error of the estimated time", "seconds between the two reports", "error, seconds (log scale)"), b.set_yscale("log"), b.set_yticks([5, 10, 20, 50, 100, 200], ["5", "10", "20", "50", "100", "200"]), b.minorticks_off(), b.legend()
+    named(b, "How far off the estimate is", "seconds between the two reports", "error, seconds (log scale)"), b.set_yscale("log"), b.set_yticks([5, 10, 20, 50, 100, 200], ["5", "10", "20", "50", "100", "200"]), b.minorticks_off(), b.legend()
     for x in (a, b):
         x.set_xticks(range(7), names, rotation=30, ha="right")
     return fig
@@ -220,7 +220,7 @@ def example_section(o):
     hours = [(f"{h:02d}–{h + 2:02d}", (minute // 60 >= h) & (minute // 60 < h + 2)) for h in range(6, 22, 2)]
     ridges(ax[0], hours, [MIDDLE] * 8), named(ax[0], "By hour", "seconds on the section", "hour of the day")
     cuts = np.quantile(others, np.linspace(0, 1, 7))
-    ridges(ax[1], [(f"{a:.0f}–{b:.0f} s", (others >= a) & (others < b)) for a, b in zip(cuts[:-1], cuts[1:])], [BLUES[min(i, 4)] for i in (0, 1, 2, 2, 3, 4)]), named(ax[1], "By congestion", "seconds on the section", "average of the other buses in that half hour")
+    ridges(ax[1], [(f"{a:.0f}–{b:.0f} s", (others >= a) & (others < b)) for a, b in zip(cuts[:-1], cuts[1:])], [BLUES[min(i, 4)] for i in (0, 1, 2, 2, 3, 4)]), named(ax[1], "By congestion", "seconds on the section", "time the other buses took")
     names, n = np.unique(line, return_counts=True)
     ridges(ax[2], [(f"line {v}", line == v) for v in names[np.argsort(-n)][:6]], [PURPLE] * 6), named(ax[2], "By line, all hours", "seconds on the section", "line")
     return fig
@@ -234,7 +234,7 @@ def hour_and_state(o):
     def bands(ax, x, rows, color):
         ok = [(v, r["quantiles"]) for v, r in zip(x, rows) if r.get("quantiles")]
         x, q = np.array([v for v, _ in ok], float), np.exp(np.array([r for _, r in ok]))
-        ax.fill_between(x, q[:, 0], q[:, 4], color=BLUES[0], lw=0, label="90% of the buses"), ax.fill_between(x, q[:, 1], q[:, 3], color=BLUES[1], lw=0, label="half of the buses"), ax.plot(x, q[:, 2], color=color, label="middle bus")
+        ax.fill_between(x, q[:, 0], q[:, 4], color=BLUES[0], lw=0, label="90% of the buses"), ax.fill_between(x, q[:, 1], q[:, 3], color=BLUES[1], lw=0, label="half of the buses"), ax.plot(x, q[:, 2], color=color, label="median")
         ax.axhline(1, color=INK, lw=0.8, ls=":")
 
     bands(a, [r["hour"] + 0.5 for r in s["by_hour"]], s["by_hour"], JAM)
@@ -258,7 +258,7 @@ def hour_or_state(o):
             x, q = np.array([r[0] for r in rows]), np.array([r[1] for r in rows])
             a.plot(x + (j - 2) * 0.09, np.exp(q[:, 2]), "o", color=c, mec=PAPER, label=p), a.vlines(x + (j - 2) * 0.09, np.exp(q[:, 0]), np.exp(q[:, 4]), color=c, lw=1.6)
             b.plot(x, q[:, 4] - q[:, 0], "o-", color=c, mec=PAPER, label=p)
-    named(a, "Middle bus (dot) and 90% of the buses (line)", "congestion now (the other buses ÷ free road)", "travel time ÷ time on a free road"), a.set_yscale("log"), a.set_yticks([0.5, 1, 2, 4], ["0.5", "1", "2", "4"]), a.minorticks_off()
+    named(a, "Median (dot) and 90% of the buses (line)", "congestion now (the other buses ÷ free road)", "travel time ÷ time on a free road"), a.set_yscale("log"), a.set_yticks([0.5, 1, 2, 4], ["0.5", "1", "2", "4"]), a.minorticks_off()
     named(b, "How wide the 90% range is", "congestion now (the other buses ÷ free road)", "width of the range (log)"), b.set_ylim(0), b.legend(title="hours", ncols=2)
     for x in (a, b):
         x.set_xticks(range(len(states)), states, rotation=25, ha="right")
@@ -272,20 +272,20 @@ def lines(o):
     h = np.array(v["halves"])
     lim = 0.35
     a.plot([-lim, lim], [-lim, lim], color=RED, lw=1, ls="--"), a.scatter(h[:, 0], h[:, 1], s=4, color=MIDDLE, alpha=0.35, lw=0), a.set_xlim(-lim, lim), a.set_ylim(-lim, lim), a.set_aspect("equal")
-    named(a, "Does a line's offset return? (dot: a line on a section)", "offset on one half of the days (log)", "offset on the other half (log)")
+    named(a, "Lines, on two halves of the days", "how much slower, one half (log)", "how much slower, other half (log)")
     off = np.array(v["offsets"])
     edges = np.linspace(-0.4, 0.4, 81)
     b.hist(off.clip(-0.4, 0.4), edges, density=True, color=CLEAR, label="lines, over all days")
     x = np.linspace(-0.4, 0.4, 300)
-    b.plot(x, np.exp(-((x / v["chance"]) ** 2) / 2) / (v["chance"] * np.sqrt(2 * np.pi)), color=INK, lw=1.4, label="what chance alone would give")
-    named(b, "How large the offsets are", "offset of a line from all buses of the half hour (log)", "share of the lines (density)"), b.legend()
+    b.plot(x, np.exp(-((x / v["chance"]) ** 2) / 2) / (v["chance"] * np.sqrt(2 * np.pi)), color=INK, lw=1.4, label="by chance alone")
+    named(b, "How much lines differ", "how much slower than all buses (log)", "share of the lines (density)"), b.legend()
     return fig
 
 
 @figure("parts", "one_section")
 def parts(o):
     fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 4.2), gridspec_kw={"width_ratios": [1, 1.25]})
-    kinds = (("hour", "usual pattern of the day", CLEAR), ("day", "how that day differs", MIDDLE), ("within", "changes within the half hour", JAM), ("bus", "the single bus", GREY))
+    kinds = (("hour", "time of day", CLEAR), ("day", "today is different", MIDDLE), ("within", "changes within the half hour", JAM), ("bus", "the bus itself", GREY))
     runs = [("1", "1 section"), ("3", "3 sections"), ("8", "8 sections")]
     left = np.zeros(3)
     for k, name, c in kinds:
@@ -295,8 +295,8 @@ def parts(o):
             if v[i] > 6:
                 a.text(left[i] + v[i] / 2, i, f"{v[i]:.0f}%", ha="center", va="center", fontsize=8, color=PAPER if c in (MIDDLE, JAM) else INK)
         left += v
-    a.set_yticks(range(3), [f"{n}\n({o['runs'][r]['metres'] / 1000:.1f} km, {o['runs'][r]['minutes']:.0f} min)" for r, n in runs]), a.invert_yaxis(), named(a, "What explains the variance, all hours", "% of the variance of the log travel time", "length of the stretch"), a.grid(axis="y", visible=False)
-    fig.legend(*a.get_legend_handles_labels(), loc="outside lower center", ncols=4)
+    a.set_yticks(range(3), [f"{n}\n({o['runs'][r]['metres'] / 1000:.1f} km, {o['runs'][r]['minutes']:.0f} min)" for r, n in runs]), a.invert_yaxis(), named(a, "Where the variance comes from", "% of the variance of the log travel time", "length of the ride"), a.grid(axis="y", visible=False)
+    fig.legend(*a.get_legend_handles_labels(), loc="outside upper center", ncols=4)
     for j, (r, n) in enumerate(runs):
         rows = o["runs"][r]["by_usual"]
         x = np.arange(5) + (j - 1) * 0.27
@@ -306,8 +306,8 @@ def parts(o):
             b.bar(x, v, bottom=base, width=0.24, color=c, edgecolor=PAPER, lw=0.8)
             base += v
         for i in range(5):
-            b.text(x[i], base[i], n[0], ha="center", va="bottom", fontsize=8, color=MUTED)
-    b.set_xticks(range(5), USUAL), named(b, "What is left when place and half hour are known (1, 3, 8 sections)", "usual congestion at that place and half hour", "variance of the log travel time"), b.grid(axis="x", visible=False)
+            b.text(x[i], base[i], n.split()[0], ha="center", va="bottom", fontsize=8, color=MUTED)
+    b.set_xticks(range(5), USUAL), named(b, "What's left when you know place and time", "usual congestion at that place and half hour", "variance of the log travel time"), b.grid(axis="x", visible=False)
     return fig
 
 
@@ -319,11 +319,11 @@ def timing(o):
     for k, c, name in (("1", JAM, "1 section"), ("3", MIDDLE, "3 sections"), ("8", CLEAR, "8 sections")):
         v = t["gaps"][k]
         dots(axes[0], v["gap"], [[np.sqrt(a), e / 2 / np.sqrt(a)] for a, e in v["log_var"]], c, name)
-    named(axes[0], "Spread between buses", "seconds between reports at the ends", "spread of luck (log)"), axes[0].set_ylim(0), axes[0].legend()
+    named(axes[0], "How much buses differ", "seconds between reports at the ends", "scatter (standard deviation, log)"), axes[0].set_ylim(0), axes[0].legend()
     dots(axes[1], x, t["shared_stop"]["next"], RED, "the next section"), dots(axes[1], x, t["shared_stop"]["one_apart"], GREY, "the one after it")
-    axes[1].axhline(0, color=INK, lw=0.8), named(axes[1], "One bus, two sections", "seconds between reports at the stop", "covariance of luck (s²)"), axes[1].set_ylim(0, 260), axes[1].legend(title="luck here against luck on", loc="upper left")
+    axes[1].axhline(0, color=INK, lw=0.8), named(axes[1], "One bus, two sections", "seconds between reports at the stop", "covariance of the delays (s²)"), axes[1].set_ylim(0, 260), axes[1].legend(title="delay here and delay on", loc="upper left")
     lag = [r["lag"] for r in t["lags"]]
-    axes[2].bar(lag, [r["corr_log"] for r in t["lags"]], color=[RED, *[MIDDLE] * 7], width=0.6), named(axes[2], "The same, further along", "sections apart", "correlation of luck"), axes[2].grid(axis="x", visible=False)
+    axes[2].bar(lag, [r["corr_log"] for r in t["lags"]], color=[RED, *[MIDDLE] * 7], width=0.6), named(axes[2], "One bus, further down the road", "sections apart", "correlation of the delays"), axes[2].grid(axis="x", visible=False)
     return fig
 
 
@@ -342,7 +342,7 @@ def families(m):
             ax.plot([max(1000 * r["families"][n]["gain"], -100) for n in order], np.arange(len(order)) + (i - 2.5) * 0.11, "o", ms=5, color=CONGESTION(i / max(len(rows) - 1, 1)), mec=PAPER, mew=0.5, label=state)
         ax.axvline(0, color=INK, lw=0.9), ax.set_yticks(range(len(order)), order), named(ax, title, "score per bus above the lognormal's, × 1000 (right: better)", "family"), ax.set_xlim(-104, None)
     axes[1].set_ylabel(" ")
-    fig.legend(*axes[0].get_legend_handles_labels(), loc="outside lower center", ncols=6, title="congestion now")
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="outside upper center", ncols=6, title="congestion now")
     return fig
 
 
@@ -352,7 +352,7 @@ def family_example(m):
     from families import density_from
 
     fig, axes = plt.subplots(2, 3, figsize=(10.5, 5.6))
-    for line, (kind, title) in zip(axes, (("typical", "Typical section"), ("busiest", "Busiest section"))):
+    for line, (kind, title) in zip(axes, (("typical", "Typical"), ("busiest", "Busiest"))):
         rows = m["1"]["examples"][kind]
         for ax, r in zip(line, (rows[0], rows[len(rows) // 2], rows[-1])):
             n, width = np.array(r["times"], float), 4
@@ -363,7 +363,7 @@ def family_example(m):
             for name in ("lognormal", "two lognormals", "normal"):
                 assert name in F
                 ax.plot(fine * r["seconds"], density_from(name, r["parameters"][name], fine, r["least"]) / r["seconds"], color=SHOWN[name], lw=1.5, label=name)
-            ax.set_xlim(0, np.searchsorted(np.cumsum(n), 0.99 * n.sum()) * 1.15), ax.set_title(f"{title}, now {r['state']}  ({r['n']:,} buses)", fontsize=9), ax.set_yticks([]), ax.grid(axis="y", visible=False)
+            ax.set_xlim(0, np.searchsorted(np.cumsum(n), 0.99 * n.sum()) * 1.15), ax.set_title(f"{title}, congestion {r['state']}", fontsize=9.5), ax.text(0.98, 0.5, f"{r['n']:,} buses", transform=ax.transAxes, ha="right", fontsize=8.5, color=MUTED), ax.set_yticks([]), ax.grid(axis="y", visible=False)
     axes.flat[0].legend()
     fig.supxlabel("seconds on the section", fontsize=9.5), fig.supylabel("share of the buses (density)", fontsize=9.5)
     return fig
@@ -406,7 +406,7 @@ def by_gap(f):
     x[0] = 2.5
     for r in use:
         ax.plot(x, r, color=GREY, lw=0.6, alpha=0.7)
-    ax.plot(x, np.nanmedian(use, 0), "o-", color=JAM, mec=PAPER), ax.set_ylim(0), named(ax, "How different two buses are (grey: single days)", "minutes between the two buses, same stretch and day", "typical difference (log)")
+    ax.plot(x, np.nanmedian(use, 0), "o-", color=JAM, mec=PAPER), ax.set_ylim(0), named(ax, "How much two buses differ (grey: single days)", "minutes between the two buses, same stretch and day", "typical difference (log)")
     return fig
 
 
@@ -437,8 +437,8 @@ def congestion_map(f):
 # --- 3. days differ ---------------------------------------------------------------------------------------------------------------
 
 
-@figure("departure-drawing")
-def departure_drawing():
+@figure("deviation-drawing")
+def deviation_drawing():
     rng = np.random.default_rng(4)
     t = np.linspace(6, 22, 300)
     usual = 1 + 0.55 * np.exp(-((t - 8.2) ** 2) / 2) + 0.65 * np.exp(-((t - 16.8) ** 2) / 4)
@@ -446,19 +446,19 @@ def departure_drawing():
     fig, ax = panels(1, w=8.5, h=3)
     buses = np.sort(rng.uniform(6.2, 21.8, 70))
     y = np.interp(buses, t, today) * np.exp(rng.normal(0, 0.1, 70))
-    ax.plot(t, usual, color=MUTED, ls="--", label="the usual of this section at this hour"), ax.plot(t, today, color=MIDDLE, label="the road today"), ax.plot(buses, y, "o", ms=4.5, color=JAM, mec=PAPER, mew=0.6, label="single buses today")
+    ax.plot(t, usual, color=MUTED, ls="--", label="usual time at this hour"), ax.plot(t, today, color=MIDDLE, label="the road today"), ax.plot(buses, y, "o", ms=4.5, color=JAM, mec=PAPER, mew=0.6, label="buses today")
     k = 187
-    ax.annotate("", (t[k], usual[k]), (t[k], today[k]), arrowprops={"arrowstyle": "<->", "color": RED, "lw": 1.5}), ax.text(t[k] + 0.4, 1.2, "departure of the road", ha="center", color=RED, va="center", fontsize=8.5)
+    ax.annotate("", (t[k], usual[k]), (t[k], today[k]), arrowprops={"arrowstyle": "<->", "color": RED, "lw": 1.5}), ax.text(t[k] + 0.4, 1.2, "day deviation", ha="center", color=RED, va="center", fontsize=8.5)
     i = int(np.argmax(np.where(buses > 18, y - np.interp(buses, t, today), 0)))
-    ax.annotate("", (buses[i], np.interp(buses[i], t, today)), (buses[i], y[i]), arrowprops={"arrowstyle": "<->", "color": ORANGE, "lw": 1.5}), ax.text(buses[i], y[i] + 0.08, "luck of one bus", color=INK, va="bottom", ha="center", fontsize=8.5)
-    named(ax, "Departure and luck on one section and one day", "hour of the day", "travel time on the section"), ax.set_yticks([]), ax.legend(loc="upper left", fontsize=8.5), ax.set_ylim(0.7, 2.6)
+    ax.annotate("", (buses[i], np.interp(buses[i], t, today)), (buses[i], y[i]), arrowprops={"arrowstyle": "<->", "color": ORANGE, "lw": 1.5}), ax.text(buses[i], y[i] + 0.08, "scatter", color=INK, va="bottom", ha="center", fontsize=8.5)
+    named(ax, "One section on one day", "hour of the day", "travel time on the section"), ax.set_yticks([]), ax.legend(loc="upper left", fontsize=8.5), ax.set_ylim(0.7, 2.6)
     return fig
 
 
 @figure("pairs-drawing")
 def pairs_drawing():
     fig, axes = plt.subplots(1, 2, figsize=(10, 3.3))
-    for ax, title, rows in ((axes[0], "Plain way: one average per day", False), (axes[1], "Our way: products of two different buses", True)):
+    for ax, title, rows in ((axes[0], "Averages: one number per day", False), (axes[1], "Pairs: products of two different buses", True)):
         bare(ax), ax.set_title(title), ax.set_xlim(0, 6.2), ax.set_ylim(-0.35, 2.6)
         for d, y in (("Sunday", 1.7), ("Monday", 0.4)):
             ax.text(0, y, d, va="center", fontsize=8.5), ax.add_patch(Rectangle((1.1, y - 0.42), 4.9, 0.84, fc="#f3f4f6", ec="none"))
@@ -466,25 +466,25 @@ def pairs_drawing():
             for x in xs:
                 ax.plot(x, y, "s", ms=13, color=MIDDLE if d == "Sunday" else ORANGE, mec=PAPER)
             if not rows:
-                arrow(ax, (4.2 if d == "Sunday" else 3.1, y), (4.75, y), MUTED), ax.text(5.4, y, "average =\nday + some luck", ha="center", va="center", fontsize=8)
+                arrow(ax, (4.2 if d == "Sunday" else 3.1, y), (4.75, y), MUTED), ax.text(5.4, y, "road and\nsome scatter", ha="center", va="center", fontsize=8)
             elif d == "Sunday":
                 for a, b in ((1.6, 2.7), (2.7, 3.8)):
                     ax.add_patch(FancyArrowPatch((a, y + 0.14), (b, y + 0.14), connectionstyle="arc3,rad=-0.5", arrowstyle="-", color=RED, lw=1.6, zorder=6))
-                ax.text(4.2, y, "same day: share the day,\nnot the luck", va="center", fontsize=8.5, color=RED)
+                ax.text(4.2, y, "same day: share the\nroad, not the scatter", va="center", fontsize=8.5, color=RED)
         if rows:
-            ax.add_patch(FancyArrowPatch((1.6, 1.52), (2.7, 0.6), arrowstyle="-", color=INK, lw=1.6, zorder=6)), ax.text(3.2, 0.4, "different days: share\nneither", va="center", fontsize=8.5)
+            ax.add_patch(FancyArrowPatch((1.6, 1.52), (2.7, 0.6), arrowstyle="-", color=INK, lw=1.6, zorder=6)), ax.text(3.2, 0.4, "different days:\nshare neither", va="center", fontsize=8.5)
     return fig
 
 
-@figure("departure-size", "neighbours")
-def departure_size(n):
+@figure("deviation-size", "neighbours")
+def deviation_size(n):
     fig, (a, b) = panels(2, w=10, h=3.2)
     hours = [int(h) for h in n["size_by_hour"]]
-    dots(a, hours, n["size_by_hour"].values(), JAM, "all of it"), dots(a, hours, n["local_size_by_hour"].values(), CLEAR, "without the part common to the whole city")
-    named(a, "How much days differ, by hour", "hour of the day", "size of a departure (log)"), a.set_ylim(0), a.legend(), a.set_xticks(range(6, 24, 3))
+    dots(a, hours, n["size_by_hour"].values(), JAM, "all of it"), dots(a, hours, n["local_size_by_hour"].values(), CLEAR, "without what the whole city shares")
+    named(a, "How much days differ, by hour", "hour of the day", "typical day deviation (log)"), a.set_ylim(0), a.legend(), a.set_xticks(range(6, 24, 3))
     for p, (row, c) in enumerate(zip(n["size_by_period_state"], PERIOD_COLORS)):
         dots(b, np.arange(5) + (p - 2) * 0.07, row, c, ["06–07", "07–10", "10–14", "14–19", "19–23"][p], lw=1.2)
-    named(b, "By usual congestion, in different hours", "usual congestion", "size of a departure (log)"), b.set_ylim(0), b.set_xticks(range(5), USUAL), b.legend(title="hours", ncols=2)
+    named(b, "By usual congestion, in different hours", "usual congestion", "typical day deviation (log)"), b.set_ylim(0), b.set_xticks(range(5), USUAL), b.legend(title="hours", ncols=2)
     return fig
 
 
@@ -492,8 +492,8 @@ def departure_size(n):
 def scarcity(n):
     fig, (a, b) = panels(2, w=9, h=3)
     x = [r["buses"] for r in n["scarcity"]]
-    for ax, plain, ours, title in ((a, "plain_size", "size", ("Size of departures", "size (log)")), (b, "plain_link", "link", ("Link of neighbours", "link (correlation)"))):
-        ax.plot(x, [r[plain] for r in n["scarcity"]], "o--", color=ORANGE, mec=PAPER, label="plain, from averages of each day"), dots(ax, x, [r[ours] for r in n["scarcity"]], JAM, "from products of different buses")
+    for ax, plain, ours, title in ((a, "plain_size", "size", ("How much days differ", "typical day deviation (log)")), (b, "plain_link", "link", ("Correlation of neighbours", "correlation of day deviations"))):
+        ax.plot(x, [r[plain] for r in n["scarcity"]], "o--", color=ORANGE, mec=PAPER, label="from averages"), dots(ax, x, [r[ours] for r in n["scarcity"]], JAM, "from pairs of buses")
         ax.set_xscale("log"), ax.set_xticks(x, [f"{v:.0f}" if v > 5 else f"{v:.1f}" for v in x]), ax.minorticks_off(), ax.invert_xaxis(), ax.set_ylim(0), named(ax, title[0], "buses per half hour that were kept", title[1])
     a.legend()
     return fig
@@ -503,9 +503,9 @@ def scarcity(n):
 def lasting(n):
     fig, ax = panels(1, w=6.4, h=3)
     x = [r["minutes"] / 60 for r in n["lasting"]]
-    for k, c, name in (("clear", CLEAR, "usually clear at both times"), ("congested", JAM, "usually congested at both times"), ("all", ORANGE, "all, also from one to the other")):
+    for k, c, name in (("clear", CLEAR, "usually clear both times"), ("congested", JAM, "usually congested both times"), ("all", ORANGE, "all, also from one to the other")):
         dots(ax, x, [r[k] for r in n["lasting"]], c, name)
-    ax.axhline(0, color=INK, lw=0.8), ax.set_ylim(-0.03), named(ax, "How long a departure lasts", "hours later, the same day", "correlation with the departure now"), ax.legend()
+    ax.axhline(0, color=INK, lw=0.8), ax.set_ylim(-0.03), named(ax, "How long a day deviation lasts", "hours later, the same day", "correlation with now"), ax.legend()
     return fig
 
 
@@ -521,7 +521,7 @@ def road_link(f):
         for r in v:
             ax.plot(np.arange(4) + off, r, "o", ms=2.5, color=c, alpha=0.5, mew=0)
         ax.plot(np.arange(4) + off, np.nanmedian(v, 0), "o-", color=c, mec=PAPER, ms=7, label={"touching, downstream": "the next stretch", "touching, upstream": "the stretch before", "over 8 km apart": "a stretch over 8 km away"}[k])
-    ax.axhline(0, color=INK, lw=0.8), ax.set_xticks(range(4), ["under 1.1", "1.1–1.3", "1.3–1.6", "over 1.6"]), named(ax, "How much of one stretch's slowness another shows (dots: days)", "congestion on the one stretch (÷ its evening level)", "share shown by the other (slope)"), ax.legend()
+    ax.axhline(0, color=INK, lw=0.8), ax.set_xticks(range(4), ["under 1.1", "1.1–1.3", "1.3–1.6", "over 1.6"]), named(ax, "How much of a delay shows on another stretch (dots: days)", "congestion on the first stretch (compared with its evening)", "part of it on the other (slope)"), ax.legend()
     return fig
 
 
@@ -532,7 +532,7 @@ def same_bus(f):
     for i in range(9):
         ax.plot(np.full(len(v), i) + np.linspace(-0.15, 0.15, len(v)), v[:, i], "o", ms=3, color=BLUES[1], mew=0), ax.plot([i - 0.28, i + 0.28], [np.nanmedian(v[:, i])] * 2, color=JAM, lw=2.5)
     s = ["clear", "usual", "slow"]
-    ax.axhline(0, color=INK, lw=0.8), ax.set_xticks(range(9), [f"{a}→\n{b}" for a in s for b in s], fontsize=8), named(ax, "Does a slow bus stay slow? (dots: days, bar: middle day)", "state of the first → of the second stretch", "correlation of the bus's luck"), ax.grid(axis="x", visible=False)
+    ax.axhline(0, color=INK, lw=0.8), ax.set_xticks(range(9), [f"{a}→\n{b}" for a in s for b in s], fontsize=8), named(ax, "Does a slow bus stay slow? (dots: days, bar: median day)", "first stretch → second stretch", "correlation for one bus"), ax.grid(axis="x", visible=False)
     return fig
 
 
@@ -542,11 +542,11 @@ def link_by_congestion(n):
     x = np.arange(5)
     dots(a, x, n["close_link_by_state"], JAM, "neighbours, 250–450 m"), dots(a, x, n["far_by_state"], GREY, "over 8 km apart")
     made = n["check"][1]["by_state"]
-    dots(a, x, made, ORANGE, f"made-up data with a fixed link of {n['check'][1]['truth']}", ls=":")
-    named(a, "Link of neighbours by congestion", "usual congestion of both sections", "link (correlation of departures)"), a.set_xticks(x, USUAL), a.axhline(0, color=INK, lw=0.8), a.legend(fontsize=8.5)
+    dots(a, x, made, ORANGE, f"simulated, set to {n['check'][1]['truth']}", ls=":")
+    named(a, "Correlation of neighbours, by congestion", "usual congestion of both sections", "correlation of day deviations"), a.set_xticks(x, USUAL), a.axhline(0, color=INK, lw=0.8), a.legend(fontsize=8.5)
     for p, (row, c) in enumerate(zip(n["link_by_period_state"], PERIOD_COLORS)):
         dots(b, x + (p - 2) * 0.07, row, c, ["06–07", "07–10", "10–14", "14–19", "19–23"][p], lw=1.2)
-    named(b, "The same, in different hours", "usual congestion of both sections", "link (correlation of departures)"), b.set_xticks(x, USUAL), b.legend(title="hours", ncols=3, fontsize=8.5)
+    named(b, "The same, in different hours", "usual congestion of both sections", "correlation of day deviations"), b.set_xticks(x, USUAL), b.legend(title="hours", ncols=3, fontsize=8.5)
     return fig
 
 
@@ -560,10 +560,10 @@ def same_pairs(n):
             a.errorbar(q[0], y, xerr=q[1], color=c, marker="o", ms=9, mec=PAPER), a.text(q[0], y + 0.14, f"{q[0]:.2f}", ha="center", fontsize=8, va="bottom")
             if y == 0:
                 a.text(q[0], y - 0.14, t, ha="center", fontsize=8, va="top", color=MUTED)
-    a.set_yticks([0, 1], ["the pairs", "the hours"]), a.set_ylim(-0.6, 1.6), a.set_xlim(0, 0.65), named(a, "Link of neighbours, with one thing fixed", "link (correlation of departures)", "what is held fixed"), a.grid(axis="y", visible=False)
+    a.set_yticks([0, 1], ["the pairs", "the hours"]), a.set_ylim(-0.6, 1.6), a.set_xlim(0, 0.65), named(a, "Correlation of neighbours", "correlation of day deviations", "what stays the same"), a.grid(axis="y", visible=False)
     h = [int(k) for k in n["link_by_hour"]]
-    dots(b, h, n["link_by_hour"].values(), JAM, "measured"), b.plot(h, list(n["link_by_hour_predicted"].values()), "o--", color=ORANGE, mec=PAPER, label="foretold from congestion alone, the hour unused")
-    b.set_ylim(0), named(b, "Link of neighbours by hour", "hour of the day", "link (correlation of departures)"), b.legend(), b.set_xticks(range(6, 24, 3))
+    dots(b, h, n["link_by_hour"].values(), JAM, "measured"), b.plot(h, list(n["link_by_hour_predicted"].values()), "o--", color=ORANGE, mec=PAPER, label="predicted from congestion alone")
+    b.set_ylim(0), named(b, "Correlation of neighbours, by hour", "hour of the day", "correlation of day deviations"), b.legend(), b.set_xticks(range(6, 24, 3))
     return fig
 
 
@@ -572,10 +572,10 @@ def reach(n):
     fig, (a, b) = panels(2, w=10, h=3.2, sharey=True)
     x = [r["road_m"] / 1000 for r in n["along"]]
     dots(a, x, [r["local"] for r in n["along"]], ORANGE, "all"), dots(a, x, [r["clear"] for r in n["along"]], CLEAR, "usually clear"), dots(a, x, [r["congested"] for r in n["along"]], JAM, "usually congested")
-    named(a, "Two sections of one line", "km of road between their middles", "link (correlation of departures)"), a.axhline(0, color=INK, lw=0.8), a.legend()
+    named(a, "Two sections of one line", "km of road between their middles", "correlation of day deviations"), a.axhline(0, color=INK, lw=0.8), a.legend()
     y = [np.sqrt(max(r["low"], 100) * r["high"]) / 1000 for r in n["rings"]]
-    dots(b, y, [r["raw"] for r in n["rings"]], GREY, "with the part common to the whole city"), dots(b, y, [r["local"] for r in n["rings"]], JAM, "without it")
-    named(b, "Two sections with no common line", "km between them, in a straight line", "link (correlation of departures)"), b.set_xscale("log"), b.set_xticks([0.2, 0.5, 1, 2, 5, 10], ["0.2", "0.5", "1", "2", "5", "10"]), b.minorticks_off(), b.axhline(0, color=INK, lw=0.8), b.legend()
+    dots(b, y, [r["raw"] for r in n["rings"]], GREY, "with what the whole city shares"), dots(b, y, [r["local"] for r in n["rings"]], JAM, "without it")
+    named(b, "Two sections with no common line", "km between them, in a straight line", "correlation of day deviations"), b.set_xscale("log"), b.set_xticks([0.2, 0.5, 1, 2, 5, 10], ["0.2", "0.5", "1", "2", "5", "10"]), b.minorticks_off(), b.axhline(0, color=INK, lw=0.8), b.legend()
     return fig
 
 
@@ -584,8 +584,8 @@ def direction(n):
     fig, ax = panels(1, w=6.6, h=3)
     rows = n["direction"]
     x = np.arange(len(rows))
-    dots(ax, x - 0.08, [r["ahead_first"] for r in rows], MIDDLE, "the section ahead first, then the one behind", ls=""), dots(ax, x + 0.08, [r["behind_first"] for r in rows], ORANGE, "the section behind first, then the one ahead", ls="")
-    ax.set_xticks(x, [f"{r['steps']} apart,\n{r['minutes']} min" for r in rows]), ax.axhline(0, color=INK, lw=0.8), named(ax, "Which of two sections is slow first?", "sections apart, and time between the two looks", "link (correlation of departures)"), ax.legend()
+    dots(ax, x - 0.08, [r["ahead_first"] for r in rows], MIDDLE, "the one ahead now, the one behind later", ls=""), dots(ax, x + 0.08, [r["behind_first"] for r in rows], ORANGE, "the one behind now, the one ahead later", ls="")
+    ax.set_xticks(x, [f"{r['steps']} apart,\n{r['minutes']} min" for r in rows]), ax.axhline(0, color=INK, lw=0.8), named(ax, "Which of two sections gets slow first?", "how far apart the sections are, and how much later", "correlation of day deviations"), ax.legend()
     return fig
 
 
@@ -598,8 +598,8 @@ def on_the_day(n):
         dots(a, [q["own"][0] for q in v if q], [q["other"] for q in v if q], c, name)
         f = n["on_the_day"][f"over 8 km apart, {name}"]["bins"]
         dots(b, [q["own"][0] for q in f if q], [q["other"] for q in f if q], c, name)
-    for ax, t in ((a, "The neighbour of the section"), (b, "A section over 8 km away")):
-        ax.axhline(0, color=INK, lw=0.8), ax.axvline(0, color=INK, lw=0.8), named(ax, t, "departure of a section (log)", "departure of the other section (log)"), ax.set_ylim(-0.14, 0.27)
+    for ax, t in ((a, "Its neighbour"), (b, "A section over 8 km away")):
+        ax.axhline(0, color=INK, lw=0.8), ax.axvline(0, color=INK, lw=0.8), named(ax, t, "day deviation of a section (log)", "day deviation of the other (log)"), ax.set_ylim(-0.14, 0.27)
     a.legend()
     return fig
 
@@ -620,7 +620,7 @@ def queue_drawing():
         a.text(0, y + 0.42, t, fontsize=8)
     a.text(1.5, -0.45, "section behind", ha="center", fontsize=8, color=MUTED), a.text(4.5, -0.45, "section ahead", ha="center", fontsize=8, color=MUTED), arrow(a, (6.15, -0.45), (6.55, -0.45), MUTED), a.text(6.1, -0.45, "driving", ha="right", va="center", fontsize=8, color=MUTED)
     x = np.linspace(1, 3, 100)
-    b.plot(x, 1 + 0.75 * np.maximum(0, x - 1.9) ** 1.25, color=RED, label="with a queue that spills back"), b.plot(x, 1 + 0.25 * (x - 1), color=MIDDLE, ls="--", label="straight")
+    b.plot(x, 1 + 0.75 * np.maximum(0, x - 1.9) ** 1.25, color=RED, label="a queue that backs up"), b.plot(x, 1 + 0.25 * (x - 1), color=MIDDLE, ls="--", label="no queue")
     named(b, "The trace it leaves", "section ahead ÷ free road", "section behind ÷ free road"), b.legend(fontsize=8.5), b.set_ylim(0.9, 2)
     return fig
 
@@ -628,9 +628,9 @@ def queue_drawing():
 @figure("bends-count", "bends")
 def bends_count(r):
     fig, ax = panels(1, w=8.6, h=3.1)
-    rows = [("plain_behind", "the section behind"), ("plain_ahead", "the section ahead"), ("plain_far", "a section over 8 km away"), ("departures_behind", "the section behind,\nusual of the hour taken off"), ("departures_ahead", "the section ahead,\nusual of the hour taken off")]
+    rows = [("plain_behind", "the section behind"), ("plain_ahead", "the section ahead"), ("plain_far", "a section over 8 km away"), ("departures_behind", "the section behind,\ncompared with its usual time"), ("departures_ahead", "the section ahead,\ncompared with its usual time")]
     y = np.arange(len(rows))
-    ax.barh(y - 0.18, [r[k]["queues"] for k, _ in rows], height=0.34, color=JAM, label="found"), ax.barh(y + 0.18, [r[k]["queues_by_luck"] for k, _ in rows], height=0.34, color=GREY, label="in made-up straight data: luck alone")
+    ax.barh(y - 0.18, [r[k]["queues"] for k, _ in rows], height=0.34, color=JAM, label="found"), ax.barh(y + 0.18, [r[k]["queues_by_luck"] for k, _ in rows], height=0.34, color=GREY, label="by chance (simulated)")
     for i, (k, _) in enumerate(rows):
         ax.text(r[k]["queues"] + 1, i - 0.18, r[k]["queues"], va="center", fontsize=8), ax.text(r[k]["queues_by_luck"] + 1, i + 0.18, r[k]["queues_by_luck"], va="center", fontsize=8, color=MUTED)
     ax.set_yticks(y, [n for _, n in rows]), ax.invert_yaxis(), ax.legend(loc="lower right"), ax.grid(axis="y", visible=False), named(ax, "Pairs of sections that look like a queue", f"pairs (of {r['plain_behind']['pairs']:,} behind, {r['plain_ahead']['pairs']:,} ahead, {r['plain_far']['pairs']:,} far)", "where the second section is")
@@ -664,12 +664,12 @@ def queue_examples(r):
 
 @figure("straight-examples", "bends")
 def straight_examples(r):
-    return _examples(r["examples"]["straight"], "Pairs with a link that is straight")
+    return _examples(r["examples"]["straight"], "Pairs without a bend")
 
 
 @figure("flatter-examples", "bends")
 def flatter_examples(r):
-    return _examples(r["examples"]["flatter"], "Pairs whose slope at least halves")
+    return _examples(r["examples"]["flatter"], "Pairs that flatten")
 
 
 # --- 6. roads that meet -----------------------------------------------------------------------------------------------------------
@@ -703,12 +703,12 @@ def meet(m):
         for key, c, s in (("fixed_clear", CLEAR, 6), ("fixed", ORANGE, 8), ("fixed_congested", JAM, 6)):
             if r[key]:
                 a.errorbar(r[key][0], y, xerr=r[key][1], color=c, marker="o", ms=s, mec=PAPER, ls="", label={"fixed_clear": "usually clear", "fixed": "all", "fixed_congested": "usually congested"}[key] if y == 0 else None)
-    a.axvline(0, color=INK, lw=0.8), a.set_yticks(range(len(kinds)), [KIND_NAMES[k] for k in kinds]), a.invert_yaxis(), named(a, "Link of two sections 200–400 m apart", "link (correlation of departures)", "how their roads meet"), a.legend(loc="upper left", bbox_to_anchor=(0.66, 0.7))
+    a.axvline(0, color=INK, lw=0.8), a.set_yticks(range(len(kinds)), [KIND_NAMES[k] for k in kinds]), a.invert_yaxis(), named(a, "Two sections 200–400 m apart", "correlation of day deviations", "how their roads meet"), a.legend(loc="upper left", bbox_to_anchor=(0.66, 0.7))
     rows = m["in_common"]
     x = np.arange(len(rows))
     for i, c, name in ((1, CLEAR, "usually clear"), (0, ORANGE, "all"), (2, JAM, "usually congested")):
         dots(b, x + (i - 1) * 0.06, [r["link"][i] for r in rows], c, name)
-    b.set_xticks(x, [f"{100 * r['low']:.0f}–{100 * min(r['high'], 1):.0f}" for r in rows]), b.set_ylim(0), named(b, "Neighbours on a line", "share of the buses that drive both (%)", "link (correlation of departures)")
+    b.set_xticks(x, [f"{100 * r['low']:.0f}–{100 * min(r['high'], 1):.0f}" for r in rows]), b.set_ylim(0), named(b, "Neighbours on a line", "share of the buses that drive both (%)", "correlation of day deviations")
     return fig
 
 
@@ -718,7 +718,7 @@ def meet_queues(m):
     rows = list(m["bends"].items())
     share = lambda r, k: 1000 * r[k] / r["pairs"]
     y = np.arange(len(rows))
-    ax.barh(y - 0.18, [share(r, "queues") for _, r in rows], height=0.34, color=JAM, label="found"), ax.barh(y + 0.18, [share(r, "queues_by_luck") for _, r in rows], height=0.34, color=GREY, label="by luck alone")
+    ax.barh(y - 0.18, [share(r, "queues") for _, r in rows], height=0.34, color=JAM, label="found"), ax.barh(y + 0.18, [share(r, "queues_by_luck") for _, r in rows], height=0.34, color=GREY, label="by chance (simulated)")
     for i, (_, r) in enumerate(rows):
         ax.text(share(r, "queues") + 0.3, i - 0.18, f"{r['queues']} of {r['pairs']:,}", va="center", fontsize=8.5), ax.text(share(r, "queues_by_luck") + 0.3, i + 0.18, r["queues_by_luck"], va="center", fontsize=8.5, color=MUTED)
     ax.set_yticks(y, [KIND_NAMES.get(k, k) for k, _ in rows]), ax.invert_yaxis(), named(ax, "Pairs of sections that look like a queue", "queues per thousand pairs (written: number of pairs)", "how the roads meet"), ax.legend(loc="lower right"), ax.grid(axis="y", visible=False)
@@ -742,8 +742,8 @@ def ahead(s):
         rows = [r for r in s["rows"] if r["when"] == "the next half hour" and r["where"] == where]
         x = np.arange(len(rows))
         q = np.array([r["quantiles"] for r in rows])
-        ax.fill_between(x, q[:, 0], q[:, 2], color=c, alpha=0.3, lw=0, label="10% to 90%"), ax.plot(x, q[:, 1], "o-", color=c, mec=PAPER, label="middle"), ax.plot(x, q[:, 3], "--", color=RED, lw=1.4, label="95%")
-        ax.set_xticks(x, [r["seen"].replace(" to ", "…") for r in rows], rotation=45, ha="right", fontsize=8), ax.axhline(0, color=INK, lw=0.8), named(ax, where[0].upper() + where[1:], "departure the last buses showed (log)", "the next buses, against the usual (log)")
+        ax.fill_between(x, q[:, 0], q[:, 2], color=c, alpha=0.3, lw=0, label="10% to 90%"), ax.plot(x, q[:, 1], "o-", color=c, mec=PAPER, label="median"), ax.plot(x, q[:, 3], "--", color=RED, lw=1.4, label="95%")
+        ax.set_xticks(x, [r["seen"].replace(" to ", "…") for r in rows], rotation=45, ha="right", fontsize=8), ax.axhline(0, color=INK, lw=0.8), named(ax, where[0].upper() + where[1:], "how slow the last buses were (log)", "the next buses, vs. usual (log)")
     axes[0].legend()
     return fig
 
@@ -756,7 +756,7 @@ def ahead_limit(s):
         x = np.arange(len(rows))
         a.plot(x, [100 * r["over"] for r in rows], "o-", color=c, mec=PAPER, label=where), b.plot(x, [r["against_own"] for r in rows], "o-", color=c, mec=PAPER)
     a.axhline(5, color=RED, lw=1.2, ls="--"), a.text(3.5, 5.3, "promised: 5%", color=RED, fontsize=8.5, va="bottom", ha="center"), b.axhline(1, color=RED, lw=1.2, ls="--")
-    a.set_ylim(0), named(a, "Buses beyond a 95% limit of fixed width", "departure the last buses showed (log)", "% of the next buses"), named(b, "True width of the range", "departure the last buses showed (log)", "width ÷ the usual width"), a.legend(title="the road is")
+    a.set_ylim(0), named(a, "Buses that exceed a fixed margin", "how slow the last buses were (log)", "% of the next buses"), named(b, "How wide it should have been", "how slow the last buses were (log)", "width ÷ the usual width"), a.legend(title="the road is")
     for ax in (a, b):
         ax.set_xticks(x, [r["seen"].replace(" to ", "…") for r in rows], rotation=45, ha="right", fontsize=8)
     return fig
@@ -768,13 +768,13 @@ def luck(r):
     a, b, c = axes
     names = list(r["now"])
     x = np.arange(len(names))
-    a.plot(x, [r["now"][k]["times_free"] for k in names], "o-", color=ORANGE, mec=PAPER, label="÷ time on the free road"), a.plot(x, [r["now"][k]["log"] for k in names], "o-", color=JAM, mec=PAPER, label="share of its travel time (log)")
-    a.set_ylim(0), a.set_xticks(x, names, rotation=45, ha="right", fontsize=8), named(a, "Luck of one bus", "congestion now", "spread between buses"), a.legend()
+    a.plot(x, [r["now"][k]["times_free"] for k in names], "o-", color=ORANGE, mec=PAPER, label="compared with a free road"), a.plot(x, [r["now"][k]["log"] for k in names], "o-", color=JAM, mec=PAPER, label="as a share of their time (log)")
+    a.set_ylim(0), a.set_xticks(x, names, rotation=45, ha="right", fontsize=8), named(a, "How much two buses differ", "congestion now", "scatter (standard deviation)"), a.legend()
     for (w, color), k in zip(WHERE, ("usually clear", "in between", "usually congested")):
         rows = r[k]
         dots(b, range(len(rows)), [[v["own"], v["own_error"]] for v in rows.values()], color, k)
-    b.axhline(1, color=INK, lw=0.8, ls=":"), b.set_xticks(range(len(rows)), rows, rotation=45, ha="right", fontsize=8), named(b, "Against the section's own luck", "departure now (log)", "spread ÷ usual spread"), b.legend(title="the road is")
-    c.hist(np.clip(r["change"], 0.4, 2), np.linspace(0.4, 2, 41), color=CLEAR), c.axvline(1, color=INK, lw=0.9), c.axvline(np.median(r["change"]), color=RED, lw=1.6, label=f"middle: {np.median(r['change']):.2f}"), c.legend(), named(c, "Each section against itself", "luck when jammed ÷ when clear", "number of sections")
+    b.axhline(1, color=INK, lw=0.8, ls=":"), b.set_xticks(range(len(rows)), rows, rotation=45, ha="right", fontsize=8), named(b, "Compared with normal for the section", "how slow the road is today (log)", "scatter ÷ its usual scatter"), b.legend(title="the road is")
+    c.hist(np.clip(r["change"], 0.4, 2), np.linspace(0.4, 2, 41), color=CLEAR), c.axvline(1, color=INK, lw=0.9), c.axvline(np.median(r["change"]), color=RED, lw=1.6, label=f"median: {np.median(r['change']):.2f}"), c.legend(), named(c, "Each section, jammed and clear", "scatter when jammed ÷ when clear", "number of sections")
     return fig
 
 
@@ -786,9 +786,9 @@ def cap(n, n4, b, b4):
     fig, axes = plt.subplots(1, 3, figsize=(10.5, 3.2), gridspec_kw={"width_ratios": [1, 1, 0.9]})
     for v, c, name in ((n, JAM, "15 times (now)"), (n4, ORANGE, "4 times (before)")):
         dots(axes[0], range(5), v["size_by_state"], c, name), dots(axes[1], range(5), v["close_link_by_state"], c, name)
-    for ax, t in zip(axes, (("Size of departures", "size (log)"), ("Link of neighbours", "link (correlation)"))):
+    for ax, t in zip(axes, (("How much days differ", "typical day deviation (log)"), ("Correlation of neighbours", "correlation of day deviations"))):
         ax.set_xticks(range(5), USUAL, rotation=30, ha="right"), ax.set_ylim(0), named(ax, t[0], "usual congestion", t[1])
-    axes[0].legend(title="times over this many times\nthe middle are cut to it", fontsize=8.5, title_fontsize=8.5)
+    axes[0].legend(title="times are cut at this many\ntimes the median", fontsize=8.5, title_fontsize=8.5)
     keys = [("plain_behind", "behind"), ("plain_ahead", "ahead"), ("plain_far", "far")]
     for i, (v, c) in enumerate(((b, JAM), (b4, ORANGE))):
         axes[2].bar(np.arange(3) + (i - 0.5) * 0.36, [v[k]["queues"] for k, _ in keys], width=0.34, color=c)
@@ -804,10 +804,10 @@ def estimate_drawing():
     def box(x, y, w, h, text, c=PAPER, ink=INK):
         ax.add_patch(Rectangle((x, y), w, h, fc=c, ec=INK, lw=1.1, zorder=3)), ax.text(x + w / 2, y + h / 2, text, ha="center", va="center", fontsize=8.5, zorder=4, color=ink)
 
-    box(0, 2.6, 2.5, 1.1, "buses that passed,\nbuses still on the way\n{t}"), box(3.6, 2.6, 2.5, 1.1, "the road now:\nmany possible states,\neach with a weight", CLEAR), box(7.2, 2.6, 2.5, 1.1, "the road when\nthe bus gets there", MIDDLE, PAPER), box(10.6, 2.6, 2, 1.1, "the bus:\np(t | …)", JAM, PAPER)
+    box(0, 2.6, 2.5, 1.1, "buses that passed,\nbuses still on the way\n{t}"), box(3.6, 2.6, 2.5, 1.1, "the road now:\nseveral possibilities,\neach with a probability", CLEAR), box(7.2, 2.6, 2.5, 1.1, "the road when\nthe bus gets there", MIDDLE, PAPER), box(10.6, 2.6, 2, 1.1, "the bus:\np(t | …)", JAM, PAPER)
     for a, b in ((2.5, 3.6), (6.1, 7.2), (9.7, 10.6)):
         arrow(ax, (a, 3.15), (b, 3.15))
-    for x, t, to in ((1.8, "how buses scatter\naround a state", 3.05), (5.2, "how states change:\nover time, and from\nneighbours", 6.65), (9, "how buses scatter\naround a state", 10.15)):
+    for x, t, to in ((1.8, "how much buses differ\non such a road", 3.05), (5.2, "how a road changes\nover time, and with\nits neighbours", 6.65), (9, "how much buses differ\non such a road", 10.15)):
         box(x, 0.2, 2.5, 1.2, t, "#f3f4f6"), arrow(ax, (x + 1.25, 1.4), (to, 3.05), MUTED, 1)
     ax.text(6.3, -0.25, "learned from past days, θ", ha="center", fontsize=8.5, color=MUTED)
     return fig

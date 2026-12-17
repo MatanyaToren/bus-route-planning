@@ -2,36 +2,54 @@
 
 # 7. The next bus
 
-## 7.1 What do the last buses say about the next?
+This is what it's all for. Some buses have just passed. What do they tell us about the one we want to take?
 
-**Method.** The next half hour's buses, by the average departure of at least four buses before them.
+## 7.1 The last few buses were slow. Now what?
 
-*(Figure to come: the measurement spread_ahead has not run yet.)*
+We took every half hour with at least four buses, looked at how much slower than usual they were on average, and then at the buses of the next half hour.
 
-**Result.** After buses over 0.4 slower than usual on a usually clear road, the middle bus is ⚠ MISSING, 10% are below ⚠ MISSING, and 5% above ⚠ MISSING. Most are nearly back to the usual, and a few are still twice as slow.
+![Across: how much slower than usual the last buses were](figures/ahead.png)
 
-## 7.2 Can a forecast have a fixed width?
+*Across: how much slower than usual the last buses were. Up: how the next ones did. The band holds 80% of the buses, and 5% are above the red line.*
 
-*(Figure to come: the measurement spread_ahead has not run yet.)*
+<sub>Data: [spread_ahead](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 3bd695ae4fb5</sub>
 
-**Result.** After such slow buses ⚠ MISSING, ⚠ MISSING and ⚠ MISSING exceed it (clear, in between, congested roads) instead of 5%.
+Take a road that's usually clear, where the last buses were at least 50% slower than usual. Half of the next buses take less than 1.1 times the usual time, so for them it's mostly over. But one in twenty takes more than 2.9 times as long. On a normal day, one in twenty takes more than 1.6 times as long.
 
-> **A forecast of fixed width promises too much when the road is slower than usual.** ? NOT CHECKED
+So the jam has usually cleared, but if it hasn't, it's bad. An average would hide that.
 
-**Limits.** Judged on the days it was fitted on, so the true failure is slightly worse.
+## 7.2 Can we just add a fixed margin?
 
-## 7.3 Does luck change with congestion?
+The simplest forecast would be a best guess plus a margin that's always the same. We made the best one we could, with a margin that only 5% of the buses should exceed.
 
-**Method.** Two buses 2–10 minutes apart. The state comes from the others.
+![Left: how many buses really exceed it](figures/ahead-limit.png)
 
-![Left: by congestion now](figures/luck.png)
+*Left: how many buses really exceed it. Right: how wide the margin should have been, compared with usual.*
 
-*Left: by congestion now. Middle: against the section's own luck. Right: each section, jammed against clear.*
+<sub>Data: [spread_ahead](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 3bd695ae4fb5</sub>
 
-<sub>Data: [luck](README.md#results): 37 days, 12 October to 16 December 2026, code 2d23fec23249</sub>
+Most of the time it's fine. But after unusually slow buses, 16% of the next ones exceed it on clear roads, 18% on average ones and 12% on congested ones. That's two to four times as many as promised, and just when you'd want to rely on it. So the margin has to depend on what's going on.
 
-**Result.** As a share 0.30 on a clear road and 0.29 at three times slower; in time 0.37 and 1.10 of the free road's time. Unusual jams raise it 1.16 times on usually clear roads, and 0.97 on congested ones.
+> **A fixed margin fails just when the road is slow.** ✓ holds
 
-> **Luck is the same share of the travel time in every state, so in minutes it grows with congestion.** ✓ holds
+We tested this on the same days that we used to make the forecast. On new days it would do a bit worse.
 
-> **Luck grows in a jam where the road is usually clear, and not where jams are usual.** ✓ holds
+## 7.3 Are buses less predictable in traffic?
+
+Here we ask about the bus, not the road. Two buses drive the same section a few minutes apart, so they meet the same road. How much do they differ, and does that change when there's traffic?
+
+![Left: how much they differ, by congestion](figures/luck.png)
+
+*Left: how much they differ, by congestion. Middle: the same, compared with what's normal for that section. Right: each section's jammed hours compared with its own clear hours. Left of 1 means they differ less in a jam.*
+
+<sub>Data: [luck](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 204fda962364</sub>
+
+As a percentage it hardly changes. Two such buses differ by about 30% on a clear road and by about 29% when it takes three times as long. But a third of ten minutes is more than a third of three, so in minutes it does grow with the traffic.
+
+That may sound odd after [2.4](02-one-section.md#what-changes-when-theres-traffic), where travel times spread out more in a jam. The difference is that there we took all the buses of a half hour, and here only buses that come right after each other. A jammed road changes a lot within half an hour ([2.5](02-one-section.md#25-how-much-would-it-help-to-know-the-road)). So the extra spread seems to come from the road and not from the buses.
+
+> **As a percentage, buses differ about as much in traffic as on a clear road, so in minutes they differ more.** ✓ holds
+
+There's one exception: jams in places where there usually aren't any. There, buses differ 1.16 times as much as they normally do on that section. Where jams are normal, it's 0.98 times, so no real change.
+
+> **A jam where there usually isn't one makes buses less predictable; a jam where it's normal doesn't.** ✓ holds

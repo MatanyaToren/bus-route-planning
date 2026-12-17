@@ -2,46 +2,48 @@
 
 # 1. The data
 
-## 1.1 From reports to stop times
+## 1.1 How do we know when a bus was at a stop?
 
-Buses report their place about once a minute (61 s). The time at a stop is read off between the reports before and after it. 88% of the planned stops get a time.
+We don't, exactly. Buses report where they are about once a minute, not when they reach a stop. So we take the report just before the stop and the one just after it, and assume the bus drove at a steady speed in between. That gives us a time for 88% of the planned stops.
 
 ![One ride](figures/ride.png)
 
-*One ride. Blue: reports. Red: stops.*
+*One ride. Blue dots are the reports, red diamonds are the stop times we worked out. On the right, five of the stops up close.*
 
-<sub>Data: [foundations](README.md#results): 38 days, 11 October to 16 December 2026, code bac5219e2e70</sub>
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code bac5219e2e70</sub>
 
-## 1.2 How exact is a stop time?
+## 1.2 How far off are these times?
 
-**Method.** Hide a report whose time we know and estimate it from the two around it.
+To find out, we play a trick. We hide one report, work out from its two neighbours when the bus should have been there, and compare that with the real time.
 
-![Error of the estimate](figures/hidden.png)
+![Left: how much time there was between the two neighbours](figures/hidden.png)
 
-*Error of the estimate. Real stops lie between reports about a minute apart.*
+*Left: how much time there was between the two neighbours. Right: how far off we were.*
 
-<sub>Data: [foundations](README.md#results): 38 days, 11 October to 16 December 2026, code bac5219e2e70</sub>
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code bac5219e2e70</sub>
 
-**Result.** Half of the errors are under 7 s with reports 45–75 s apart, and under 14 s with 105–150 s.
+Around a real stop, the two reports are about a minute apart. In that case (45–75 s) we are off by less than 7 seconds half of the time, and by less than 21 seconds nine times out of ten.
 
-> **A stop time is known to within 10–20 seconds.** ✓ holds
+> **Nine out of ten stop times are less than about 20 seconds off.** ✓ holds
 
-**Limits.** A section takes about 80 s, so this is not small. Its effect is measured in [2.6](02-one-section.md#26-is-luck-only-our-timing-error).
+That's not nothing, since a section only takes about 80 seconds to drive. We come back to this in [2.6](02-one-section.md#26-are-we-just-seeing-our-own-timing-errors).
 
-## 1.3 Which days are usable?
+## 1.3 Which days did we use?
 
-![Rides and timed stops by day](figures/days.png)
+Some days have hours with a lot of data missing. We dropped those days completely, because they would make some hours and days look different when they aren't.
 
-*Rides and timed stops by day. Grey: left out.*
+![Rides and timed stops on each day](figures/days.png)
 
-<sub>Data: [foundations](README.md#results): 38 days, 11 October to 16 December 2026, code bac5219e2e70</sub>
+*Rides and timed stops on each day. We dropped the grey ones.*
 
-![The same by hour.](figures/timed-by-hour.png)
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code bac5219e2e70</sub>
 
-*The same by hour.*
+![The same, by hour, for the days we kept](figures/timed-by-hour.png)
 
-<sub>Data: [foundations](README.md#results): 38 days, 11 October to 16 December 2026, code bac5219e2e70</sub>
+*The same, by hour, for the days we kept. The band covers 80% of the days.*
 
-38 days are used, 7 are left out ([list and reasons](README.md#the-days)).
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code bac5219e2e70</sub>
 
-**Limits.** Autumn and early winter only; no Fridays, Saturdays, or school holidays.
+We kept 38 days and dropped 7. The [list of days](README.md#the-days) says why.
+
+Keep in mind that this is all autumn and early winter, with no Fridays, Saturdays or school holidays.

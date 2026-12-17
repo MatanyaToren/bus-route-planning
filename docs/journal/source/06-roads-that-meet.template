@@ -1,23 +1,27 @@
 # 6. Roads that meet
 
-**Question.** Are sections linked because their roads meet, or because the same buses drive both?
+Two sections in a row are mostly driven by the same buses. So maybe they're slow together because of the buses, and not because of the road. To find out, we looked at sections that are close to each other but that no line connects.
 
-![[kinds-drawing]] One real pair of each kind. Blue and orange: the two sections. Circle: start; arrow: end.
+![[kinds-drawing]] The ways in which two sections can meet, with a real example of each. A circle is where a section starts, an arrow where it ends.
 
-![[meet]] Left: link by kind, at 200–400 m. Right: neighbours on a line, by the share of buses that drive both. Clear and congested: both sections are; "all" includes mixed pairs.
+![[meet]] Left: the correlation for each kind, for sections 200–400 m apart. Right: neighbours on the same line, by how many of their buses drive both.
 
-**Result.** On the same line {{roads_that_meet:kinds/the same line/fixed|pm}}; following without a common line {{roads_that_meet:kinds/follows/fixed|pm}}; near but not touching {{roads_that_meet:kinds/near/fixed|pm}}. Neighbours that share under a quarter of their buses have {{roads_that_meet:in_common/0/link/0/0|.2f}}, and those that share nearly all {{roads_that_meet:in_common/4/link/0/0|.2f}}.
+Sections that follow each other without sharing a line still go together ({{roads_that_meet:kinds/follows/fixed|pm}}), but less than sections on the same line ({{roads_that_meet:kinds/the same line/fixed|pm}}). Sections that are just close, without touching, go together even less ({{roads_that_meet:kinds/near/fixed|pm}}).
 
 {{holds:meet_linked}}
 
+That sounds as if the buses do matter. But look at neighbours on the same line. Some share almost all of their buses, others less than a quarter, and the correlation is about the same: {{roads_that_meet:in_common/4/link/0/0|.2f}} and {{roads_that_meet:in_common/0/link/0/0|.2f}}. So it's the road.
+
 {{holds:meet_not_buses}}
 
-**Queues between them**
+Then why is it weaker when no line connects them? We don't know. If no bus drives from one to the other, maybe few cars do either. Or the cars that turn have their own traffic light.
 
-![[meet-queues]] Pairs that look like a queue, per thousand.
+## Do jams back up from one road into another?
 
-![[meet-examples]] Examples without a common line.
+We looked for queues as in [chapter 5](05-queues.md).
 
-**Result.** {{roads_that_meet:bends/follows, the section behind/queues|d}} of {{roads_that_meet:bends/follows, the section behind/pairs|,d}} sections behind without a common line (luck: {{roads_that_meet:bends/follows, the section behind/queues_by_luck|d}}). A weak sign.
+![[meet-queues]] How many pairs look like a queue, out of every thousand, for each way of meeting.
 
-**Limits.** Why the link is weaker without a common line is not known. Turning traffic may have its own signal phase.
+![[meet-examples]] Six that look like a queue, where no line drives both sections.
+
+Maybe, but there isn't much to see. Among sections that follow each other without a common line we found {{roads_that_meet:bends/follows, the section behind/queues|d}} out of {{roads_that_meet:bends/follows, the section behind/pairs|,d}}, and we'd get {{roads_that_meet:bends/follows, the section behind/queues_by_luck|d}} by chance.

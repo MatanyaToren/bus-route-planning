@@ -2,60 +2,64 @@
 
 # 5. Queues
 
-## 5.1 Are there places where a jam spills back?
+## 5.1 Are there places where a jam backs up?
 
-![Once a queue is longer than the section, the one behind slows down too.](figures/queue-drawing.png)
+Think of a queue in front of a traffic light. As long as it's short, only the section with the light is slow. Once it reaches back past the stop, the section behind gets slow too.
 
-*Once a queue is longer than the section, the one behind slows down too.*
+![What a queue does, and what it would look like in our data: the section behind doesn't care how slow the one ahead is, up to a point](figures/queue-drawing.png)
+
+*What a queue does, and what it would look like in our data: the section behind doesn't care how slow the one ahead is, up to a point. Then it does.*
 
 <sub>Illustration, no data.</sub>
 
-**Method.** Fit the time on one section against its neighbour's, with a bend. It counts as a queue when the bend exceeds three standard errors and the slope at the slow end is over 0.3. Made-up straight data gives the number expected by luck.
+So for every two sections in a row we drew the time on one against the time on the other, and looked for a curve that starts flat and then goes up. We only count clear cases. The bend has to be more than three standard errors, and the rise at the end has to be steeper than 0.3. Some pairs will pass by chance, and to know how many, we did the same on simulated data without any bends.
 
-![Pairs that look like a queue.](figures/bends-count.png)
+![How many pairs look like a queue, and how many we'd get by chance.](figures/bends-count.png)
 
-*Pairs that look like a queue.*
+*How many pairs look like a queue, and how many we'd get by chance.*
 
-<sub>Data: [bends](README.md#results): 38 days, 11 October to 16 December 2026, code e050ef127534</sub>
+<sub>Data: [bends](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code e050ef127534</sub>
 
-**Result.** 142 of 6,016 sections behind (luck: 12), in 113 places. Ahead: 38 (luck: 18). Far away: 2 (luck: 2).
+We found 142 pairs where the section behind acts like this, out of 6,016. By chance we'd get 12. They are in 113 different places.
 
-![The clearest six](figures/queue-examples.png)
+![The six clearest ones](figures/queue-examples.png)
 
-*The clearest six. Each title: the stops before, between, and after the two sections.*
+*The six clearest ones. The titles give the stops before, between and after the two sections.*
 
-<sub>Data: [bends](README.md#results): 38 days, 11 October to 16 December 2026, code e050ef127534</sub>
+<sub>Data: [bends](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code e050ef127534</sub>
 
-> **In over a hundred pairs the section behind is free until the one ahead is slow, and then follows it, like a queue spilling back.** ✓ holds
+> **In over a hundred pairs, the section behind is fine until the one ahead gets really slow, and then it gets slow too, as if a queue backed up into it.** ✓ holds
 
-> **This happens behind the slow section, not ahead of it or far away.** ✓ holds
+If these really are queues, it should happen behind a slow section and not in front of it. That's mostly so: the other way round we found 38 (by chance 18), and for roads far apart 2 (by chance 2).
 
-## 5.2 Do the same places return?
+> **It happens behind the slow section, rarely in front of it, and not between roads far apart.** ✓ holds
 
-**Result.** Of 203 found on half of the days, 93 show it on the other half. Of all pairs, 4% do.
+## 5.2 Is it always the same places?
 
-> **The same places show it on other days.** ✓ holds
+We split the days in two and searched each half on its own. Counting both halves we found 203 pairs, and 93 of them also showed up in the other half. If you pick any pair at all, the chance is only 4%. So yes, it's something about the place.
 
-## 5.3 Is it only the hour?
+> **It keeps happening at the same places.** ✓ holds
 
-**Method.** The same after taking off the usual of the hour.
+## 5.3 Or is it just the rush hour?
 
-**Result.** In these places 0.82 of a day's departure ahead is passed on, against 0.28 elsewhere. 53 pairs still bend (luck: 5), but only 5 of 54 return on other days.
+There's a simpler explanation. Maybe both sections get slow in the rush hour, each for its own reasons, and the one behind only at the very peak. That would give the same curve without any queue. So we took out what's usual for each hour, and looked only at how each day was different.
 
-> **There, most of a bad day ahead is passed on; elsewhere about a quarter.** ✓ holds
+If a bad day ahead backs up, it should show behind. In the places we found, 82% of it does. Elsewhere it's 28%. That fits a queue.
 
-**Limits.** The bend within equal hours is not yet tied to places. And we see travel times, not queues: a signal plan could leave the same trace.
+> **At these places, a bad day ahead mostly reaches the section behind; elsewhere only a small part does.** ✓ holds
 
-## 5.4 The other pairs
+The bend itself is less clear. We still find 53 pairs with one (by chance 5), but when we split the days in two, only 5 of 54 come back. So we can't yet say at which places it happens. And we never see the queue itself, only travel times. A traffic light that changes its timing in the rush hour could look the same.
 
-![A link without a bend.](figures/straight-examples.png)
+## 5.4 What do the other pairs look like?
 
-*A link without a bend.*
+![Most pairs are like this](figures/straight-examples.png)
 
-<sub>Data: [bends](README.md#results): 38 days, 11 October to 16 December 2026, code e050ef127534</sub>
+*Most pairs are like this. The slower one section is, the slower the other, with no bend.*
 
-![A link that flattens.](figures/flatter-examples.png)
+<sub>Data: [bends](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code e050ef127534</sub>
 
-*A link that flattens.*
+![A few go the other way: the curve starts steep and then flattens.](figures/flatter-examples.png)
 
-<sub>Data: [bends](README.md#results): 38 days, 11 October to 16 December 2026, code e050ef127534</sub>
+*A few go the other way: the curve starts steep and then flattens.*
+
+<sub>Data: [bends](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code e050ef127534</sub>

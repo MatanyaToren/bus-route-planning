@@ -1,26 +1,38 @@
 # Research journal
 
-What the travel time of a bus depends on, and how uncertain it is. The aim is to plan routes with an accepted risk of arriving late.
+We want to plan bus routes that are quick but don't leave you late more often than you can accept. For that, knowing the average travel time isn't enough. You need to know how much it varies, and what makes it vary. This journal collects what we've measured about that so far, on buses in the Tel Aviv area.
 
-**Hypothesis.** **A:** the link between the travel times of close stretches depends on congestion, not on the hour. **B:** congestion depends on the hour.
+We started from a guess in two parts:
 
-## Words
+- **A.** When one piece of road is slow, the roads near it tend to be slow too. How strongly they are tied together depends on how congested they are, not on the time of day.
+- **B.** How congested they are does depend on the time of day.
 
-| | |
-|---|---|
-| **Section** | The road from one stop to the next, for all lines that drive it |
-| **Usual** | The section's travel time at that half hour, averaged over the days |
-| **Congestion** | Travel time ÷ time on the free road: 1.5 is one and a half times slower |
-| **Departure** | How far a day is from the usual there, for buses in general |
-| **Luck** | How far one bus is from the others of that section and half hour |
-| **Link** | Correlation of the departures of two sections, always from different buses |
+## What we found so far
 
-Departures and luck are logs: 0.10 is about 10% slower, 0.40 about 50%, 0.69 twice. After ± is one standard error, from leaving out one day at a time.
+- The time of day matters only because it brings traffic. Two equally congested roads give almost the same travel times at 8:00 and at noon ([2.2](02-one-section.md#22-is-it-the-hour-or-the-traffic)).
+- However congested the road is, travel times follow a lognormal distribution quite closely ([2.4](02-one-section.md#24-what-distribution-do-travel-times-follow)).
+- On a short piece of road, most of the uncertainty is about the bus itself: the road explains only {{=condition_1}} of the variance. On a longer ride the road matters more, {{=condition_8}} over eight sections ([2.5](02-one-section.md#25-how-much-would-it-help-to-know-the-road)).
+- If a piece of road is slower than usual today, the next one probably is too, and more so where it's congested ([chapter 4](04-neighbours.md)).
+- When the last few buses were unusually slow, the next one is not just likely to be slow, it's also harder to predict ([chapter 7](07-next-bus.md)).
+
+## A few words we use
+
+**Section**: the road from one stop to the next. We put together all the lines that drive it.
+
+**Usual time**: how long a section takes on average at a given half hour of the day.
+
+**Congestion**: how long a section takes now, compared with when the road is free. A congestion of 1.5 means it takes one and a half times as long.
+
+**Day deviation**: how much slower or faster than usual a section is today. Every bus that drives it in that half hour feels it.
+
+**Scatter**: how much buses differ from each other on the same section in the same half hour.
+
+Many figures have a log scale, because we care about ratios: 0.1 is about 10% slower, 0.4 is about 50% slower, 0.7 is twice as slow. The number after a ± is the standard error.
 
 ## Chapters
 
 1. [The data](01-data.md)
-2. [One bus on one section](02-one-section.md): hour, congestion, line; family of distributions; share explained
+2. [One bus on one section](02-one-section.md)
 3. [How days differ](03-days-differ.md)
 4. [Neighbouring sections](04-neighbours.md)
 5. [Queues](05-queues.md)
@@ -29,20 +41,20 @@ Departures and luck are logs: 0.10 is about 10% slower, 0.40 about 50%, 0.69 twi
 8. [Corrections](08-corrections.md)
 9. [Open questions](09-open-questions.md)
 
-## Conclusions
+## All the conclusions in one table
 
-The conditions are checked again each time the journal is built.
+Every conclusion comes with a test that the code runs each time the journal is built. If we add days and a conclusion stops being true, it shows up here.
 
 {{conclusions}}
 
-## Results
+## Where the numbers come from
 
-Every figure and number comes from these files. Repeat all: `bash analysis/run_journal.sh`.
+All figures and numbers are made by code from these files. To redo everything, run `bash analysis/run_journal.sh`.
 
 {{results}}
 
 ## The days
 
-Buses in Gush Dan, 06:00–23:00, Sunday to Thursday: {{=days_used}} days, {{=passages_million}} million passages over a section. A day is left out when any three hours have under 85% of the usual rides or timed stops. The fingerprint is a hash of the day's raw files.
+We use {{=days_used}} days, Sunday to Thursday, from 06:00 to 23:00. Together they have {{=passages_million}} million cases of a bus driving a section. We dropped a day if, for any three hours, more than 15% of the usual rides or stop times were missing. The fingerprint is a hash of that day's raw files, so you can check that you have the same data.
 
 {{days}}

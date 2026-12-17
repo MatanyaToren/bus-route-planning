@@ -1,8 +1,8 @@
 {
  "made": {
   "script": "analysis/spread_ahead.py",
-  "at": "2026-12-17 21:51",
-  "commit": "4a69074",
+  "at": "2026-12-17 22:10",
+  "commit": "b120c89",
   "code": "3bd695ae4fb5",
   "days": [
    "2026-10-11",

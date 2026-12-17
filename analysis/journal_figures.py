@@ -17,6 +17,7 @@ CLEAR, MIDDLE, JAM = "#86b6ef", "#3987e5", "#0d366b"
 GREEN, ORANGE, PURPLE, RED, GREY = "#1baf7a", "#eda100", "#4a3aa7", "#e34948", "#b6bcc6"
 PERIOD_COLORS = [GREY, GREEN, ORANGE, PURPLE, RED]
 USUAL = ["under 1.1", "1.1–1.25", "1.25–1.5", "1.5–1.8", "over 1.8"]
+NOW, USUAL_NAME = "the other buses' time ÷ time on a free road", "usual time ÷ time on a free road"  # congestion on the day, and what is normal for that half hour
 DEPTH = LinearSegmentedColormap.from_list("blue", [PAPER, *BLUES[1:]])
 CONGESTION = LinearSegmentedColormap.from_list("congestion", ["#cfe3fa", "#86b6ef", "#3987e5", "#1f5fb0", "#0d366b"])
 FIGURES = {}
@@ -241,7 +242,7 @@ def hour_and_state(o):
     bands(b, [r["middle"] for r in s["by_state"]], s["by_state"], JAM)
     x = [r["middle"] for r in s["by_state"]]
     b.plot(x, x, color=RED, lw=1, ls="--", label="equal to the other buses")
-    named(a, "All sections, by hour", "hour of the day", "travel time ÷ time on a free road"), named(b, "All sections, by congestion", "congestion now (the other buses ÷ free road)", "travel time ÷ time on a free road")
+    named(a, "All sections, by hour", "hour of the day", "travel time ÷ time on a free road"), named(b, "All sections, by congestion", NOW, "travel time ÷ time on a free road")
     a.set_xticks(range(6, 24, 3)), a.set_yscale("log"), a.set_yticks([0.5, 1, 2, 4], ["0.5", "1", "2", "4"]), a.minorticks_off()
     b.legend(loc="upper left")
     return fig
@@ -258,8 +259,8 @@ def hour_or_state(o):
             x, q = np.array([r[0] for r in rows]), np.array([r[1] for r in rows])
             a.plot(x + (j - 2) * 0.09, np.exp(q[:, 2]), "o", color=c, mec=PAPER, label=p), a.vlines(x + (j - 2) * 0.09, np.exp(q[:, 0]), np.exp(q[:, 4]), color=c, lw=1.6)
             b.plot(x, q[:, 4] - q[:, 0], "o-", color=c, mec=PAPER, label=p)
-    named(a, "Median (dot) and 90% of the buses (line)", "congestion now (the other buses ÷ free road)", "travel time ÷ time on a free road"), a.set_yscale("log"), a.set_yticks([0.5, 1, 2, 4], ["0.5", "1", "2", "4"]), a.minorticks_off()
-    named(b, "How wide the 90% range is", "congestion now (the other buses ÷ free road)", "width of the range (log)"), b.set_ylim(0), b.legend(title="hours", ncols=2)
+    named(a, "Median (dot) and 90% of the buses (line)", NOW, "travel time ÷ time on a free road"), a.set_yscale("log"), a.set_yticks([0.5, 1, 2, 4], ["0.5", "1", "2", "4"]), a.minorticks_off()
+    named(b, "How wide the 90% range is", NOW, "width of the range (log)"), b.set_ylim(0), b.legend(title="hours", ncols=2)
     for x in (a, b):
         x.set_xticks(range(len(states)), states, rotation=25, ha="right")
     return fig
@@ -307,7 +308,7 @@ def parts(o):
             base += v
         for i in range(5):
             b.text(x[i], base[i], n.split()[0], ha="center", va="bottom", fontsize=8, color=MUTED)
-    b.set_xticks(range(5), USUAL), named(b, "What's left when you know place and time", "usual congestion at that place and half hour", "variance of the log travel time"), b.grid(axis="x", visible=False)
+    b.set_xticks(range(5), USUAL), named(b, "What's left when you know place and time", USUAL_NAME, "variance of the log travel time"), b.grid(axis="x", visible=False)
     return fig
 
 
@@ -342,7 +343,7 @@ def families(m):
             ax.plot([max(1000 * r["families"][n]["gain"], -100) for n in order], np.arange(len(order)) + (i - 2.5) * 0.11, "o", ms=5, color=CONGESTION(i / max(len(rows) - 1, 1)), mec=PAPER, mew=0.5, label=state)
         ax.axvline(0, color=INK, lw=0.9), ax.set_yticks(range(len(order)), order), named(ax, title, "score per bus above the lognormal's, × 1000 (right: better)", "family"), ax.set_xlim(-104, None)
     axes[1].set_ylabel(" ")
-    fig.legend(*axes[0].get_legend_handles_labels(), loc="outside upper center", ncols=6, title="congestion now")
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="outside upper center", ncols=6, title=NOW)
     return fig
 
 
@@ -379,11 +380,11 @@ def family_parameters(m):
         x = np.arange(len(rows))
         for ax, (c, title, y) in zip(axes, items):
             q = np.array([r[c] for r in rows.values()])
-            ax.fill_between(x, q[:, 0], q[:, 2], color=color, alpha=0.15, lw=0), ax.plot(x, q[:, 1], "o-", color=color, mec=PAPER, label=name), named(ax, title, "congestion now", y)
+            ax.fill_between(x, q[:, 0], q[:, 2], color=color, alpha=0.15, lw=0), ax.plot(x, q[:, 1], "o-", color=color, mec=PAPER, label=name), named(ax, title, NOW, y)
         axes[3].plot(x, [100 * r["families"]["lognormal"]["over"][3] for r in rows.values()], "o-", color=color, mec=PAPER), axes[3].plot(x, [100 * r["families"]["lognormal"]["over"][4] for r in rows.values()], "o--", color=color, mec=PAPER)
     for ax in axes:
         ax.set_xticks(range(len(m["1"]["by_state"])), m["1"]["by_state"], rotation=0)
-    axes[3].axhline(5, color=INK, lw=0.9, ls=":"), axes[3].axhline(1, color=INK, lw=0.9, ls=":"), axes[3].set_ylim(0, 6), named(axes[3], "Buses beyond the lognormal's limits", "congestion now", "% of the buses")
+    axes[3].axhline(5, color=INK, lw=0.9, ls=":"), axes[3].axhline(1, color=INK, lw=0.9, ls=":"), axes[3].set_ylim(0, 6), named(axes[3], "Buses beyond the lognormal's limits", NOW, "% of the buses")
     axes[3].text(0, 5.1, "promised by the 95% limit: 5%", fontsize=8, color=MUTED, va="bottom"), axes[3].text(0, 1.1, "promised by the 99% limit: 1%", fontsize=8, color=MUTED, va="bottom")
     axes[1].axhline(0, color=INK, lw=0.8), axes[2].axhline(0, color=INK, lw=0.8), axes[0].set_ylim(0), axes[0].legend(fontsize=8.5)
     return fig
@@ -417,7 +418,7 @@ def congestion(f):
     t = 6 + 0.5 * np.arange(len(c["now"])) + 0.25
     ax.stackplot(t, 100 * np.array(c["now"]).T, colors=BLUES, labels=["under 1.1", "1.1–1.25", "1.25–1.5", "1.5–1.8", "over 1.8"], edgecolor=PAPER, lw=0.6)
     ax.set_ylim(0, 100), ax.set_xlim(t[0], t[-1]), named(ax, "Congestion that buses meet through the day", "hour of the day", "% of the bus passages"), ax.grid(visible=False), ax.set_xticks(range(7, 23, 2))
-    ax.legend(loc="center left", bbox_to_anchor=(1, 0.5), reverse=True, title="congestion now")
+    ax.legend(loc="center left", bbox_to_anchor=(1, 0.5), reverse=True, title="their average time\n÷ time on a free road")
     return fig
 
 
@@ -484,7 +485,7 @@ def deviation_size(n):
     named(a, "How much days differ, by hour", "hour of the day", "typical day deviation (log)"), a.set_ylim(0), a.legend(), a.set_xticks(range(6, 24, 3))
     for p, (row, c) in enumerate(zip(n["size_by_period_state"], PERIOD_COLORS)):
         dots(b, np.arange(5) + (p - 2) * 0.07, row, c, ["06–07", "07–10", "10–14", "14–19", "19–23"][p], lw=1.2)
-    named(b, "By usual congestion, in different hours", "usual congestion", "typical day deviation (log)"), b.set_ylim(0), b.set_xticks(range(5), USUAL), b.legend(title="hours", ncols=2)
+    named(b, "By usual congestion, in different hours", USUAL_NAME, "typical day deviation (log)"), b.set_ylim(0), b.set_xticks(range(5), USUAL), b.legend(title="hours", ncols=2)
     return fig
 
 
@@ -543,10 +544,10 @@ def link_by_congestion(n):
     dots(a, x, n["close_link_by_state"], JAM, "neighbours, 250–450 m"), dots(a, x, n["far_by_state"], GREY, "over 8 km apart")
     made = n["check"][1]["by_state"]
     dots(a, x, made, ORANGE, f"simulated, set to {n['check'][1]['truth']}", ls=":")
-    named(a, "Correlation of neighbours, by congestion", "usual congestion of both sections", "correlation of day deviations"), a.set_xticks(x, USUAL), a.axhline(0, color=INK, lw=0.8), a.legend(fontsize=8.5)
+    named(a, "Correlation of neighbours, by congestion", f"{USUAL_NAME}, both sections", "correlation of day deviations"), a.set_xticks(x, USUAL), a.axhline(0, color=INK, lw=0.8), a.legend(fontsize=8.5)
     for p, (row, c) in enumerate(zip(n["link_by_period_state"], PERIOD_COLORS)):
         dots(b, x + (p - 2) * 0.07, row, c, ["06–07", "07–10", "10–14", "14–19", "19–23"][p], lw=1.2)
-    named(b, "The same, in different hours", "usual congestion of both sections", "correlation of day deviations"), b.set_xticks(x, USUAL), b.legend(title="hours", ncols=3, fontsize=8.5)
+    named(b, "The same, in different hours", f"{USUAL_NAME}, both sections", "correlation of day deviations"), b.set_xticks(x, USUAL), b.legend(title="hours", ncols=3, fontsize=8.5)
     return fig
 
 
@@ -769,7 +770,7 @@ def luck(r):
     names = list(r["now"])
     x = np.arange(len(names))
     a.plot(x, [r["now"][k]["times_free"] for k in names], "o-", color=ORANGE, mec=PAPER, label="compared with a free road"), a.plot(x, [r["now"][k]["log"] for k in names], "o-", color=JAM, mec=PAPER, label="as a share of their time (log)")
-    a.set_ylim(0), a.set_xticks(x, names, rotation=45, ha="right", fontsize=8), named(a, "How much two buses differ", "congestion now", "scatter (standard deviation)"), a.legend()
+    a.set_ylim(0), a.set_xticks(x, names, rotation=45, ha="right", fontsize=8), named(a, "How much two buses differ", NOW, "scatter (standard deviation)"), a.legend()
     for (w, color), k in zip(WHERE, ("usually clear", "in between", "usually congested")):
         rows = r[k]
         dots(b, range(len(rows)), [[v["own"], v["own_error"]] for v in rows.values()], color, k)
@@ -787,7 +788,7 @@ def cap(n, n4, b, b4):
     for v, c, name in ((n, JAM, "15 times (now)"), (n4, ORANGE, "4 times (before)")):
         dots(axes[0], range(5), v["size_by_state"], c, name), dots(axes[1], range(5), v["close_link_by_state"], c, name)
     for ax, t in zip(axes, (("How much days differ", "typical day deviation (log)"), ("Correlation of neighbours", "correlation of day deviations"))):
-        ax.set_xticks(range(5), USUAL, rotation=30, ha="right"), ax.set_ylim(0), named(ax, t[0], "usual congestion", t[1])
+        ax.set_xticks(range(5), USUAL, rotation=30, ha="right"), ax.set_ylim(0), named(ax, t[0], USUAL_NAME, t[1])
     axes[0].legend(title="times are cut at this many\ntimes the median", fontsize=8.5, title_fontsize=8.5)
     keys = [("plain_behind", "behind"), ("plain_ahead", "ahead"), ("plain_far", "far")]
     for i, (v, c) in enumerate(((b, JAM), (b4, ORANGE))):

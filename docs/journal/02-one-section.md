@@ -16,7 +16,7 @@ A single line doesn't run often enough to tell us much about a road at a given t
 
 *How many lines drive a section.*
 
-<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code bac5219e2e70</sub>
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
 
 64% of the sections have two lines or more, and 91% of the buses drive on those.
 
@@ -26,7 +26,7 @@ A single line doesn't run often enough to tell us much about a road at a given t
 
 Buses are slower in the rush hour. Is that because of the hour itself, or just because there's more traffic? If it's the traffic, then a jammed road at noon should be as slow as an equally jammed road at 8:00.
 
-To compare them, we need to know how congested the road was when a bus drove it. We can't use the bus's own time for that, because then we'd be explaining its time with itself. So we look at the other buses that drove the section in the same half hour.
+To compare them, we need to know how congested the road was when a bus drove it. We can't use the bus's own time for that, because then we'd be explaining its time with itself. So we take the other buses that drove the section in the same half hour of that day, and divide their average time by the time it takes on a free road. If the answer is 1.5, the others took one and a half times as long as on a free road.
 
 ![One section, on Aluf Sade Street](figures/example-section.png)
 
@@ -60,13 +60,13 @@ The right side shows how unsure we are about a single bus, relative to its trave
 
 *How much of the bus traffic meets each level of congestion, through the day.*
 
-<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code bac5219e2e70</sub>
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
 
 ![The usual congestion on each section at three times of the day.](figures/map.png)
 
 *The usual congestion on each section at three times of the day.*
 
-<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code bac5219e2e70</sub>
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
 
 ### Does a road stay the same for a while?
 
@@ -76,7 +76,7 @@ It would make life easier if a road were simply "jammed" from three to five and 
 
 *How much two buses on the same road and day differ, by how far apart they came.*
 
-<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code bac5219e2e70</sub>
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
 
 That's not what happens. Buses less than five minutes apart typically differ by 19%. The longer the time between them, the more they differ, up to 29% for buses almost two hours apart. The road keeps changing all the time.
 
@@ -84,7 +84,7 @@ That's not what happens. Buses less than five minutes apart typically differ by 
 
 *One road on one day. If you put all buses from 15:00 to 19:00 in one histogram you get two peaks, and it looks like there are two kinds of buses. Plotted in order, you can see it's one road that jams and then clears.*
 
-<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code bac5219e2e70</sub>
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
 
 ## 2.3 Are some lines slower than others?
 

@@ -16,7 +16,7 @@ A single line doesn't run often enough to tell us much about a road at a given t
 
 Buses are slower in the rush hour. Is that because of the hour itself, or just because there's more traffic? If it's the traffic, then a jammed road at noon should be as slow as an equally jammed road at 8:00.
 
-To compare them, we need to know how congested the road was when a bus drove it. We can't use the bus's own time for that, because then we'd be explaining its time with itself. So we look at the other buses that drove the section in the same half hour.
+To compare them, we need to know how congested the road was when a bus drove it. We can't use the bus's own time for that, because then we'd be explaining its time with itself. So we take the other buses that drove the section in the same half hour of that day, and divide their average time by the time it takes on a free road. If the answer is 1.5, the others took one and a half times as long as on a free road.
 
 ![[example-section]] One section, on Aluf Sade Street. The same buses are sorted by hour, by congestion and by line. The black marks are medians, the grey numbers count buses.
 

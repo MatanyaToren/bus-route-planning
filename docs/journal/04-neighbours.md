@@ -10,7 +10,7 @@ This is part A of our guess: roads close to each other are slow together, and ho
 
 *Say a stretch of road is 10% slower than it is in the evening. How much of that do you see on the next stretch? 1 means all of it, 0 nothing. Each small dot is one day.*
 
-<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code bac5219e2e70</sub>
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
 
 Quite a lot: on a clear road, 88% of it shows on the next stretch. But 64% of it also shows on a road 8 km away. Those two roads have nothing to do with each other, except that the whole city fills up in the morning and empties at night. That's not what we're after. So from here on we compare each road with its own usual time at that hour, and look only at how today is different.
 
@@ -98,6 +98,6 @@ So far we used different buses on the two sections. Now we follow one bus: if it
 
 *The correlation for one bus on two stretches, by how the road was on each. Each dot is one day.*
 
-<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code bac5219e2e70</sub>
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
 
 A little. The correlation is 0.26 when both stretches are clear and 0.15 when both are slow. So we can't tell much about a bus from how it did before, but it isn't nothing.

@@ -10,7 +10,7 @@ We don't, exactly. Buses report where they are about once a minute, not when the
 
 *One ride. Blue dots are the reports, red diamonds are the stop times we worked out. On the right, five of the stops up close.*
 
-<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code bac5219e2e70</sub>
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
 
 ## 1.2 How far off are these times?
 
@@ -20,7 +20,7 @@ To find out, we play a trick. We hide one report, work out from its two neighbou
 
 *Left: how much time there was between the two neighbours. Right: how far off we were.*
 
-<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code bac5219e2e70</sub>
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
 
 Around a real stop, the two reports are about a minute apart. In that case (45–75 s) we are off by less than 7 seconds half of the time, and by less than 21 seconds nine times out of ten.
 
@@ -36,13 +36,13 @@ Some days have hours with a lot of data missing. We dropped those days completel
 
 *Rides and timed stops on each day. We dropped the grey ones.*
 
-<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code bac5219e2e70</sub>
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
 
 ![The same, by hour, for the days we kept](figures/timed-by-hour.png)
 
 *The same, by hour, for the days we kept. The band covers 80% of the days.*
 
-<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code bac5219e2e70</sub>
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
 
 We kept 38 days and dropped 7. The [list of days](README.md#the-days) says why.
 

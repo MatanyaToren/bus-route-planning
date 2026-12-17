@@ -23,7 +23,14 @@ We started from a guess in two parts:
 
 **Usual time**: how long a section takes on average at a given half hour of the day.
 
-**Congestion**: how long a section takes now, compared with when the road is free. A congestion of 1.5 means it takes one and a half times as long.
+**Congestion**: how long a section takes compared with a free road. A congestion of 1.5 means it takes one and a half times as long. The time on a free road is the section's usual time in its quietest hours: we sort the half hours of the day from quick to slow, and take the one that only a tenth of them beat.
+
+We need congestion in two versions:
+
+- **Congestion at the moment** is about one half hour on one day. For every bus, we look at the other buses on the same section in the same half hour, and divide their average time by the time on a free road. The bus itself is left out, or its own delay would count as congestion.
+- **Usual congestion** is about a normal day. It's the section's usual time at that half hour, divided by the time on a free road.
+
+So a road can have a usual congestion of 1.2 at 8:00, and still be at 2 this morning.
 
 **Day deviation**: how much slower or faster than usual a section is today. Every bus that drives it in that half hour feels it.
 
@@ -89,7 +96,7 @@ All figures and numbers are made by code from these files. To redo everything, r
 |---|---|---|---|---|---|
 | [bends](results/bends.json) | [bends.py](../../analysis/bends.py) | 38 days, 11 October to 16 December 2026 | cap 15.0, least buses 4, least cells 120, least days 15, least spread 0.08, rise 0.3 | e050ef127534 | 2026-12-17 21:40 |
 | [families](results/families.json) | [families.py](../../analysis/families.py) | 38 days, 11 October to 16 December 2026 | cap 15.0, least others 5, least buses per half 250, most stretches 700, background 0.003, two groups from 0.05 | 811f4cc9a13c | 2026-12-17 22:05 |
-| [foundations](results/foundations.json) | [foundations.py](../../analysis/foundations.py) | 38 days, 11 October to 16 December 2026 | cap 15.0 | bac5219e2e70 | 2026-12-17 21:20 |
+| [foundations](results/foundations.json) | [foundations.py](../../analysis/foundations.py) | 38 days, 11 October to 16 December 2026 | cap 15.0 | 7922d0830266 | 2026-12-17 22:14 |
 | [luck](results/luck.json) | [luck.py](../../analysis/luck.py) | 38 days, 11 October to 16 December 2026 | cap 15.0, minutes apart [2, 10], least others 4 | 204fda962364 | 2026-12-17 22:11 |
 | [neighbours](results/neighbours.json) | [neighbours.py](../../analysis/neighbours.py) | 38 days, 11 October to 16 December 2026 | cap 15.0 | 151e9b1adc43 | 2026-12-17 21:35 |
 | [one_section](results/one_section.json) | [one_section.py](../../analysis/one_section.py) | 38 days, 11 October to 16 December 2026 | cap 15.0, least buses in cell 4, least days 10, near minutes 5, least others for hour against state 8 | 59437a847343 | 2026-12-17 22:03 |

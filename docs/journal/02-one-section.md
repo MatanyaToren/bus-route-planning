@@ -325,7 +325,7 @@ So we tested it as a forecast. We compared every bus with the others in its half
 
 *How much of the differences between buses we could have guessed.*
 
-<sub>Data: [which_bus](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7d637c6adb8d</sub>
+<sub>Data: [which_bus](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 05868c09255d</sub>
 
 Each of them helps a little. On one section the line explains 2.6%, the gaps 1.1% and the ride 1.0%. Over eight sections the gaps and the ride are worth more, 2.8% and 3.5%, because they work in the same direction all the way, while other differences partly even out. Together the three explain 8% there.
 
@@ -335,11 +335,13 @@ Each of them helps a little. On one section the line explains 2.6%, the gaps 1.1
 
 ![How much slower or faster a bus is, by the time since the last bus came to the same stop](figures/bunching.png)
 
-*How much slower or faster a bus is, by the time since the last bus came to the same stop. Left: the last bus of its own line, compared with the line's usual gap there at that time of day. Right: the last bus of any line.*
+*How much slower or faster a bus is, by the time since the last bus came to the same stop. Left: the last bus of its own line, where the gap is compared with the line's usual one there at that time of day. Right: the last bus of any line.*
 
-<sub>Data: [which_bus](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7d637c6adb8d</sub>
+<sub>Data: [which_bus](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 05868c09255d</sub>
 
-Bunching is clearly there. A bus that comes at 0.1 to 0.4 of the usual gap is 5% faster on one section, and one that comes after 1.5 to 3 times the usual gap is 3% slower. Over eight sections it's 3% faster and 3% slower.
+To be fair, on the left we only compare buses of the same line, on the same section, in the same half hour of the same day. That way it can't be a difference between lines, or between quiet and busy hours.
+
+Bunching is clearly there. A bus that comes at 0.1 to 0.4 of the usual gap is 5% faster on one section, and one that comes after 1.5 to 3 times the usual gap is 4% slower. Over eight sections it's 3% faster and 4% slower.
 
 > **A bus close behind another one of its line is faster, and one after a long gap is slower.** ✓ holds
 

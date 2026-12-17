@@ -7,6 +7,7 @@ Then we guess this difference for days that were not used to learn from:
   there at that time of day, and how long before it the last bus of any line came
   from the ride as well: how much slower than its line the same bus was on five sections before this one. The very last section is left out,
   since it shares a stop time with this one, and an error in that would be in both.
+For bunching there is also a stricter comparison, only between buses of the same line on the same section, in the same half hour of the same day.
 What no guess takes away is left to the single pass: lights, passengers, and our own errors in the stop times.
 
 Done for one section, and for rides of 3 and 8. Only buses with at least six sections behind them count, in all the guesses.
@@ -64,13 +65,24 @@ def of_day(k, d):
     """One day: every bus less the mean of the others in its half hour."""
     x = pl.col("x")
     r = pl.read_parquet(CACHE / f"{k}_{d:03d}.parquet", columns=["key", "ride", "line", "seq", "bin", "t"]).with_columns(x=pl.col("t").cast(pl.Float64).log(), n=pl.len().over("key", "bin")).filter(pl.col("n") >= LEAST_CELL)
-    return r.select("key", "ride", "line", "seq", "n", off=(x - (x.sum().over("key", "bin") - x) / (pl.col("n") - 1)).clip(-1.5, 1.5))
+    return r.select("key", "bin", "ride", "line", "seq", "n", off=(x - (x.sum().over("key", "bin") - x) / (pl.col("n") - 1)).clip(-1.5, 1.5))
 
 
 def usual_of_lines(k, days):
     """How each line usually differs on each stretch, for the two halves of the days apart."""
     sums = [pl.concat([of_day(k, d).group_by("key", "line").agg(s=pl.col("off").sum(), c=pl.len()) for d in days if d % 2 == half]).group_by("key", "line").agg(pl.col("s", "c").sum()) for half in (0, 1)]
     return [s.select("key", "line", usual=pl.col("s") / (pl.col("c") + STEADY)) for s in sums]
+
+
+def within_line(r):
+    """Sums for comparing buses only with others of the same line, section, half hour and day: by class of gap, everything less the mean of those."""
+    r = r.filter(pl.col("by_line") <= len(LINE_GAPS)).with_columns(m=pl.len().over("key", "line", "bin")).filter(pl.col("m") >= 2)
+    group = r.select(pl.struct("key", "line", "bin").rank("dense").cast(pl.Int64) - 1).to_series().to_numpy()
+    kind, y, size, kinds = r["by_line"].to_numpy(), r["off"].to_numpy().astype(float), np.bincount(group), len(LINE_GAPS) + 1
+    count = np.zeros((len(size), kinds))
+    np.add.at(count, (group, kind), 1)
+    mean = np.bincount(group, y) / size
+    return np.column_stack([np.diag(count.sum(0)) - count.T @ (count / size[:, None]), np.bincount(kind, y - mean[group], kinds), count.sum(0)])
 
 
 def main():
@@ -80,7 +92,7 @@ def main():
     lines, usual_gap = {k: usual_of_lines(k, n_days) for k in RUNS}, usual_gaps(days)
     every = np.arange(len(days))
     # Per day: buses, variance of a bus, what the line takes away, and two sums for the ride. Per class of gaps: buses, what is left after the line, and the ride so far.
-    sums, cells = {k: np.zeros((len(days), 5)) for k in RUNS}, {k: np.zeros((len(days), *CELLS, 3)) for k in RUNS}
+    sums, cells, strict = {k: np.zeros((len(days), 5)) for k in RUNS}, {k: np.zeros((len(days), *CELLS, 3)) for k in RUNS}, {k: np.zeros((len(days), len(LINE_GAPS) + 1, len(LINE_GAPS) + 3)) for k in RUNS}
     for d, day in enumerate(days):
         learnt, gaps = 1 - d % 2, classes(gaps_of(day), usual_gap[1 - d % 2])
         behind = of_day(1, d).join(lines[1][learnt], on=["key", "line"], how="left").select("ride", "seq", own=pl.col("off") - pl.col("usual").fill_null(0)).sort("ride", "seq")
@@ -89,6 +101,7 @@ def main():
             r = of_day(k, d).join(lines[k][learnt], on=["key", "line"], how="left").with_columns(pl.col("usual").fill_null(0)).join(behind.drop("own", "whole"), on=["ride", "seq"]).drop_nulls()
             y, n, usual, b = (r[c].to_numpy().astype(float) for c in ("off", "n", "usual", "behind"))
             left = y - usual
+            strict[k][d] = within_line(r)
             sums[k][d] = len(y), (y * y * (n - 1) / n).sum(), (y * y - left * left).sum(), (left * b).sum(), (b * b).sum()
             np.add.at(cells[k][d], tuple(r[c].to_numpy() for c in ("by_line", "by_usual", "by_any")), np.column_stack([np.ones(len(y)), left, b]))
 
@@ -110,17 +123,24 @@ def main():
             c = cells[k][which].sum(0)
             return [(v := c.sum(others))[:, 1] / np.maximum(v[:, 0], 1) for others in ((1, 2), (0, 1))]
 
+        def same_line(which):
+            s = strict[k][which].sum(0)
+            found = np.linalg.lstsq(s[:, :-2], s[:, -2], rcond=None)[0]  # only differences between the classes can be known
+            return found - found @ s[:, -1] / s[:, -1].sum()
+
         blocks = [every[every % BLOCKS != b] for b in range(BLOCKS)]
         spread = lambda v: np.sqrt((BLOCKS - 1) / BLOCKS * ((v - v.mean(0)) ** 2).sum(0))
         full, error = result(every), spread(np.array([result(w) for w in blocks]))
         row = out["runs"][str(k)] = {"buses": int(sums[k][:, 0].sum()), **{n: [float(v), float(e)] for n, v, e in zip(("line", "gap", "ride", "pass", "variance", "slope"), full, error)}}
         for a, name in enumerate(("by_line_gap", "by_any_gap")):
             row[name] = {"slower": curves(every)[a], "error": spread(np.array([curves(w)[a] for w in blocks])), "share": cells[k].sum((0, 2, 3) if a == 0 else (0, 1, 2))[:, 0] / cells[k][..., 0].sum()}
+        number = strict[k][..., -1].sum(0)
+        row["same_line"] = {"slower": same_line(every), "error": spread(np.array([same_line(w) for w in blocks])), "share": number / number.sum(), "buses": int(number.sum())}
         c = cells[k].sum((0, 3))
         row["by_usual_gap"] = c[..., 1] / np.maximum(c[..., 0], 1)  # for lines that come often and seldom apart
         print(f"{k} sections, {row['buses']:,} buses: line {full[0]:.1%}, gaps {full[1]:.1%} ±{error[1]:.1%}, ride {full[2]:.1%} ±{error[2]:.1%}, the rest {full[3]:.1%}; standard deviation {full[4] ** 0.5:.3f}; slope {full[5]:.2f}", flush=True)
-        for name in ("by_line_gap", "by_any_gap"):
-            print("  ", name, np.round(row[name]["slower"], 3), "share", np.round(row[name]["share"], 2))
+        for name in ("by_line_gap", "by_any_gap", "same_line"):
+            print("  ", name, np.round(row[name]["slower"], 3), "error", np.round(row[name]["error"], 4).max(), "share", np.round(row[name]["share"], 2))
     save("which_bus", out, __file__, days, LEFT_OUT, cap=CAP, least_others=LEAST_CELL, steady=STEADY, usual_gap_per_min=PART_MIN, sections_before=[BEFORE[0], BEFORE[1] - 1])
 
 

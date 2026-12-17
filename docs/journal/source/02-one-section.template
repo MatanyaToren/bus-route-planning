@@ -243,7 +243,9 @@ Each of them helps a little. On one section the line explains {{which_bus:runs/1
 
 ### How much does bunching do?
 
-![[bunching]] How much slower or faster a bus is, by the time since the last bus came to the same stop. Left: the last bus of its own line, compared with the line's usual gap there at that time of day. Right: the last bus of any line.
+![[bunching]] How much slower or faster a bus is, by the time since the last bus came to the same stop. Left: the last bus of its own line, where the gap is compared with the line's usual one there at that time of day. Right: the last bus of any line.
+
+To be fair, on the left we only compare buses of the same line, on the same section, in the same half hour of the same day. That way it can't be a difference between lines, or between quiet and busy hours.
 
 Bunching is clearly there. A bus that comes at 0.1 to 0.4 of the usual gap is {{=bunch_near_1}} faster on one section, and one that comes after 1.5 to 3 times the usual gap is {{=bunch_far_1}} slower. Over eight sections it's {{=bunch_near_8}} faster and {{=bunch_far_8}} slower.
 

@@ -471,14 +471,14 @@ def which_bus(m):
 @figure("bunching", "which_bus")
 def bunching(m):
     fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 4), sharey=True)
-    for ax, kind, edges, title, x in ((a, "by_line_gap", m["line_gaps"], "The last bus of the same line", "time since then ÷ what's usual for the line"), (b, "by_any_gap", m["any_gaps"], "The last bus of any line", "minutes since then")):
+    for ax, kind, edges, title, x, y in ((a, "same_line", m["line_gaps"], "The last bus of the same line", "time since then ÷ what's usual for the line", "% slower than others of its line in the half hour"), (b, "by_any_gap", m["any_gaps"], "The last bus of any line", "minutes since then", "% slower than all others in the half hour")):
         names = [f"under {edges[0]:g}", *(f"{u:g}–{v:g}" for u, v in zip(edges[:-1], edges[1:])), f"over {edges[-1]:g}"]
         for k, color in zip(m["runs"], (CLEAR, MIDDLE, JAM)):
             r = m["runs"][k][kind]
             keep = [i for i in range(len(names)) if r["share"][i] > 0.004]
             ax.errorbar(keep, [100 * np.expm1(r["slower"][i]) for i in keep], [200 * r["error"][i] for i in keep], fmt="o-", color=color, mec=PAPER, label=f"{k} section{'s' if k != '1' else ''}")
         shown = [i for i in range(len(names)) if any(r[kind]["share"][i] > 0.004 for r in m["runs"].values())]
-        ax.axhline(0, color=INK, lw=0.8), ax.set_xticks(shown, [names[i] for i in shown], rotation=45, ha="right", fontsize=8), named(ax, title, x, "% slower than the others in the half hour")
+        ax.axhline(0, color=INK, lw=0.8), ax.set_xticks(shown, [names[i] for i in shown], rotation=45, ha="right", fontsize=8), named(ax, title, x, y)
     a.legend(fontsize=8.5)
     return fig
 

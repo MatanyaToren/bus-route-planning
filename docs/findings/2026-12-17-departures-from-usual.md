@@ -1,6 +1,6 @@
 # How days differ, and whether close sections differ together
 
-*17 December 2026. Buses in Gush Dan, 06:00–23:00, on 12 ordinary weekdays: 22–26 and 30 November, 1–3 and 13–15 December. 7,364 sections, 12.7 million bus passages. More weeks are being downloaded, and all of this will be repeated on them.*
+*17 December 2026. Buses in Gush Dan, 06:00–23:00, on 12 ordinary weekdays: 22–26 and 30 November, 1–3 and 13–15 December. 7,364 sections, 12.7 million bus passages. More weeks are being downloaded, and all of this will be repeated on them. A repeat on 24 days (add 1–5, 8–12 and 15–17 November, leave out the 23rd) gave the same picture: the link between neighbours was again 0.23 to 0.53 from clear to congested, and 0.31 against 0.47 for the same pairs at their clear and congested hours.*
 
 The question is the study's hypothesis: **the link between the travel times of close stretches depends on how congested they are, not on the hour.** The pilot could not answer it, because most of the link it saw was the whole city filling and emptying at the same hours. With 12 days we can remove what is usual for each place and time, and look only at how a day departs from it.
 
@@ -10,9 +10,10 @@ The question is the study's hypothesis: **the link between the travel times of c
 2. **The size of these differences follows congestion, not the hour:** about 6% on a usually clear road, 24% on one that is usually over 1.8 times slower than when free.
 3. **Neighbouring sections depart together, and more so when congested.** The correlation climbs from 0.23 to 0.55 with usual congestion. The same pairs of sections have 0.29 at their clear hours and 0.48 at their congested hours. This supports the hypothesis.
 4. **The hour adds little once congestion is known,** but the test of this is not yet sharp, and 06:00 and the evening do not fit well.
-5. **It is the *usual* congestion that matters here.** We have not seen the link grow on a day that is worse than usual: within each level of usual congestion, a neighbour takes on the same share of small and large departures.
-6. **The link is short.** It is strong for the next section (about 380 m), weak for the one after it, and nearly gone beyond 1–2 km.
-7. **A departure fades within hours.** Half of it is still there after half an hour, a fifth after two hours.
+5. **On average there is no bend:** within each level of usual congestion, a neighbour takes on the same share of small and large departures.
+6. **But about a hundred places do bend, and they look like queues.** There the section *behind* stays free until the section ahead is about twice as slow, and then jams quickly.
+7. **The link is short.** It is strong for the next section (about 380 m), weak for the one after it, and nearly gone beyond 1–2 km.
+8. **A departure fades within hours.** Half of it is still there after half an hour, a fifth after two hours.
 
 ## What is measured
 
@@ -98,7 +99,36 @@ If congestion *on the day* strengthened the link, a section twice as far from it
 | in between | 0.39 ±0.01 | 0.37 ±0.02 |
 | congested (over 1.5) | 0.47 ±0.01 | 0.46 ±0.01 |
 
-The lines are steeper where roads are usually congested, but each is straight. So a normally clear road that jams today does not share the jam with its neighbour any more than usual. This limits what we can claim: the link depends on the congestion that is *usual* for the place and time. These are averages over thousands of pairs, and a bend in some of them could be hidden.
+The lines are steeper where roads are usually congested, but each is straight. So on average, a normally clear road that jams today does not share the jam with its neighbour any more than usual. But these are averages over thousands of pairs, and they hide the ones that do bend.
+
+### Pairs that bend
+
+*25 days: the 24 above and 29 October.*
+
+For each pair of neighbours we took the travel times of **different buses in the same half hour** and fitted a curve: the time on one section against the time on the other, both relative to a free road. Only products of different buses enter the fit, so that the scatter of single buses neither flattens nor bends it. A pair counts as bent when the bend is over three standard errors, leaving out one day at a time.
+
+With thousands of pairs some look bent by luck. So we repeated the test on made-up data in which every pair follows a straight line and keeps its real deviations from it. Pairs over 8 km apart are the second control.
+
+| Second section | Pairs | Steeper when slow | by luck | Flatter when slow | by luck |
+|---|---|---|---|---|---|
+| behind the first | 5,778 | **126** | 20 | 633 | 78 |
+| ahead of the first | 5,812 | 48 | 21 | 1,015 | 98 |
+| over 8 km away | 4,345 | 19 | 9 | 504 | 21 |
+
+**Steeper when slow: a jam that reaches the section behind it.** It happens mostly backwards, which is how a queue grows, and hardly ever between distant sections.
+
+![Steeper](figures/bends_steeper.png)
+
+*Colour: pairs of buses, each half hour counting the same. Black: measured averages, with half hours sorted by how slow the first section is. Red: the fitted curve; its dip at the start comes from the simple shape of the curve.*
+
+- *It repeats.* Of the pairs found on half of the days, 46–47% were clearly steeper again on the other half. For distant pairs it was 14–22%, of very few.
+- *It comes with heavy congestion.* Where the section ahead never gets 1.6 times slower, the bent pairs are no more than luck gives. They are 2% of pairs when it reaches 1.6–2 times, 6% at 2–3 times and 18% beyond that. Part of this rise is only that a bend is easier to detect over a wide range.
+- *It is not only two roads that fill at the same hours.* Taking off what is usual for the hour, the section behind takes on 0.65 of a day's departure in these pairs, against 0.29 in pairs without a bend.
+- They are about 105 separate places, roughly 2% of the pairs.
+
+**Flatter when slow says little.** It is the most common bend, but it is as common between sections 8 km apart (21% of pairs over two standard errors, against 19–27% for neighbours). It is what two roads with different rush hours look like. The figure is in `figures/bends_flatter.png`.
+
+**After taking off what is usual for the hour, no bend could be confirmed.** Few pairs bend, and only 5–9% of the steeper ones did so again on the other half of the days. The test is weak, though: a typical pair's bend is only known to ±0.28, about the size of the slope itself.
 
 ## Reach and duration
 
@@ -118,8 +148,8 @@ The lines are steeper where roads are usually congested, but each is straight. S
 
 **Not shown:**
 - that the hour adds nothing beyond congestion;
-- that the link depends on the congestion of the day itself;
-- why neighbours are linked. A queue, a shared junction and buses bunching together would all look the same here;
+- that the link depends on the congestion of the day itself. The bent pairs suggest it for about a hundred places, but the test that takes off the usual of the hour is too weak to confirm it;
+- why neighbours are linked in general. A shared junction and buses bunching together would look the same here. Only the bent pairs point to queues;
 - anything about other seasons, Fridays, Saturdays or holidays.
 
 **For route planning, if it holds:** delays on consecutive sections add up more in congestion, twice over. Each section varies more, and they vary together. Treating sections as independent would understate the risk of arriving late most where it is highest.
@@ -127,25 +157,22 @@ The lines are steeper where roads are usually congested, but each is straight. S
 ## Next
 
 1. **Repeat everything on the longer period.**
-2. **Look for pairs that bend.** For each pair of neighbours with enough buses, draw the two-dimensional histogram of their travel times and test whether one grows in proportion to the other. Points to settle:
-   - *Different buses in the same half hour,* because one slow bus is slow on both sections.
-   - *Both plain travel times and departures from the usual.* Plain times also bend when the two sections fill at different hours.
-   - *A straight-line comparison per pair.* Among thousands of pairs some will look bent by chance, so the number found must be compared with the number in made-up straight data.
-   - *Days, not buses, are what is scarce.* One jammed day can bend a pair's histogram, so a bend must hold when any single day is left out.
-3. **Shorter time steps on the busiest roads,** to see whether jams spread backwards.
+2. **Pool the bent places** to test whether they bend on the day itself, which single pairs are too uncertain to show.
+3. **Shorter time steps at those places,** to see whether the jam reaches the section behind later, as a queue would.
 
 ## Mistakes to avoid
 
 - **Do not compare a bus with a usual level that it helped to make.** An earlier version of the "bend" table did, and the largest slowdowns came out at 0.4–0.5 at every level of congestion. Taking the usual from other days changed this to 0.29, 0.37 and 0.46.
 - **Do not check the method by shifting the days of one section.** With few days the result is not expected to be zero. Use made-up data with a known answer.
-- **Do not let section numbers change during a run.** A running download adds routes and renumbers the sections; the scripts now fix them at the start.
+- **Do not rely on section numbers.** A running download adds routes and renumbers the sections. The scripts fix them at the start of a run, and saved results name sections by their stops and length.
 
 ## Days left out
 
 | Day | Why |
 |---|---|
 | 10 December | Hanukkah |
-| 19 November | the archive has almost no reports from about 04:00 to 17:00 |
+| 18 and 19 November | the archive has almost no reports from about 22:00 on the 18th to 17:00 on the 19th |
+| 23 November | in the repeat only: fewer timed stops than usual in one part of the day (83% of the usual) |
 | 29 November | morning reports are sparse; 68% of the usual stops could be timed in the worst part of the day. Cause unknown |
 
 A day is left out automatically when the rides or the share of timed stops fall under 85% of the usual in any three hours.
@@ -155,6 +182,8 @@ A day is left out automatically when the rides or the share of timed stops fall 
 ```
 uv run python analysis/neighbours.py                                    all the numbers, about 4 minutes
 uv run python analysis/neighbours_figures.py docs/findings/figures      the figures, from the last run
+uv run python analysis/bends.py                                         pairs that bend, about 2 minutes
+uv run python analysis/bends_figures.py docs/findings/figures           their histograms
 ```
 
 The measure itself is in `analysis/departures.py`.

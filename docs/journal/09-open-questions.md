@@ -40,4 +40,5 @@ We'd test it on days it hasn't seen. When it says there's a 10% chance of being 
 - Do queues back up on particular days at particular places? We have too few days to say for one place, but we could put places together.
 - What's different at 6:00 and in the evening?
 - Why is so much data missing on 29 November?
+- How much does bunching change the time you wait at the stop? We only know what it does to the driving ([2.8](02-one-section.md#how-much-does-bunching-do)).
 - How long do you wait at the stop? And what about weekends, holidays and the rest of the year? We have no data on those yet.

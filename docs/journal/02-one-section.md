@@ -315,28 +315,45 @@ We didn't use any data about where the lights are or how they're set, so this is
 Two buses on the same road at the same time still differ, and on a single section that's most of the variance ([2.5](#25-how-much-would-it-help-to-know-the-road)). Is it the line, the particular ride, or just chance? That matters, because we know them at different times:
 
 - **The line** is known in advance, so we can plan with it.
-- **The ride** (its driver, how full it is) shows once the bus is on its way. Then it could help a live forecast.
-- **Chance**, like catching a red light, can't be known in advance. It has to be part of the risk.
+- **The gap to the bus ahead** is known a little before the bus comes. This is bunching: a bus close behind another one should find fewer passengers waiting, and get through faster.
+- **The ride** (its driver, how full it is) shows once the bus is on its way. Like the gap, it could help a live forecast.
+- **Chance** can't be known in advance. It has to be part of the risk.
 
-So we tested it as a forecast. We compared every bus with the others in its half hour. Then we tried to guess the difference, first from how its line usually does on that section, and then also from how slow this ride was on the sections before. We learned from half of the days and tested on the others.
+So we tested it as a forecast. We compared every bus with the others in its half hour. Then we tried to guess the difference: first from how its line usually does on that section, then also from the gaps, and then also from how slow this ride was on the sections before. We learned from half of the days and tested on the others.
 
 ![How much of the differences between buses we could have guessed.](figures/which-bus.png)
 
 *How much of the differences between buses we could have guessed.*
 
-<sub>Data: [which_bus](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 5a6f6ec4887d</sub>
+<sub>Data: [which_bus](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7d637c6adb8d</sub>
 
-It hardly helps. On one section the line explains 2.6% and the ride another 1.5%. Over eight sections the ride is worth a bit more, 5.1%, because a slow bus stays a bit slow and the chance partly evens out. But even there, 93% remains.
+Each of them helps a little. On one section the line explains 2.6%, the gaps 1.1% and the ride 1.0%. Over eight sections the gaps and the ride are worth more, 2.8% and 3.5%, because they work in the same direction all the way, while other differences partly even out. Together the three explain 8% there.
 
-> **Knowing the line and how the ride went so far hardly helps to predict a bus.** ✓ holds
+> **The line, the gap to the bus ahead and the ride so far explain only a small part of how buses differ.** ✓ holds
+
+### How much does bunching do?
+
+![How much slower or faster a bus is, by the time since the last bus came to the same stop](figures/bunching.png)
+
+*How much slower or faster a bus is, by the time since the last bus came to the same stop. Left: the last bus of its own line, compared with the line's usual gap there at that time of day. Right: the last bus of any line.*
+
+<sub>Data: [which_bus](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7d637c6adb8d</sub>
+
+Bunching is clearly there. A bus that comes at 0.1 to 0.4 of the usual gap is 5% faster on one section, and one that comes after 1.5 to 3 times the usual gap is 3% slower. Over eight sections it's 3% faster and 3% slower.
+
+> **A bus close behind another one of its line is faster, and one after a long gap is slower.** ✓ holds
+
+Right behind a bus of any line it's the other way around: 15 to 30 seconds behind it, a bus is 4% slower. Perhaps it has to wait for that bus at the stop, but we haven't checked.
+
+So why does bunching explain so little? Because a few percent is small next to the 31% by which buses differ on one section. It may matter more than this shows, for two reasons. If our stop time is too late, the gap looks too long and the section too quick, and that hides part of the effect. And here we only look at the driving. Bunching also decides how long you wait at the stop, and that's probably where it matters most. We haven't measured waiting yet.
 
 ### Is the rest really luck?
 
-We can't say that. All we know is that the line and the ride, as we measure them, don't explain it. "The rest" is three things together:
+We can't say that. All we know is that the line, the gaps and the ride, as we measure them, don't explain it. "The rest" is three things together:
 
 - **Traffic lights.** Two buses a whole cycle apart have a correlation of 0.17, so at least about a sixth of it is the light. A light is only luck to someone who doesn't know its timing.
-- **Things we haven't looked at**, like how many people get on, or a bus just ahead.
-- **Our own errors.** Two buses less than 10 seconds apart meet nearly the same road and the same light, and still the correlation is only 0.37. Part of that gap must be errors in our stop times. They also make the line and the ride look less useful than they are.
+- **Things we haven't looked at**, like the driver, or how many people get on apart from what the gap tells us.
+- **Our own errors.** Two buses less than 10 seconds apart meet nearly the same road and the same light, and still the correlation is only 0.37. Part of that gap must be errors in our stop times. They also make the line, the gaps and the ride look less useful than they are.
 
 How large is it in practice? On one section, buses in the same half hour differ by about 31%, so some 25 seconds if the section takes 80. Over eight sections it's about 14%, so less than two minutes on a ride of 12.
 

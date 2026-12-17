@@ -454,16 +454,32 @@ def lights_sections(m):
 
 @figure("which-bus", "which_bus")
 def which_bus(m):
-    fig, ax = panels(1, w=8.5, h=2.9)
-    y, left = np.arange(len(m))[::-1], np.zeros(len(m))
-    for k, color, name in (("line", GREEN, "its line (known in advance)"), ("ride", ORANGE, "how its ride went so far (known once it drives)"), ("pass", GREY, "not predictable from these")):
-        v = np.array([100 * r[k][0] for r in m.values()])
+    rows = m["runs"]
+    fig, ax = panels(1, w=8.5, h=3)
+    y, left = np.arange(len(rows))[::-1], np.zeros(len(rows))
+    for k, color, name in (("line", GREEN, "its line"), ("gap", PURPLE, "the gap to the bus ahead"), ("ride", ORANGE, "how its ride went so far"), ("pass", GREY, "not explained by these")):
+        v = np.array([100 * r[k][0] for r in rows.values()])
         ax.barh(y, v, left=left, color=color, height=0.6, edgecolor=PAPER, label=name)
         left += v
-    for i, r in enumerate(m.values()):
-        ax.text(left[i] - 100 * r["pass"][0] + 2, y[i], f"line {100 * r['line'][0]:.1f}%, ride {100 * r['ride'][0]:.1f}%, the rest {100 * r['pass'][0]:.0f}%", va="center", fontsize=8.5, color=INK)
-    ax.set_yticks(y, [f"{k} section{'s' if k != '1' else ''}" for k in m]), ax.grid(axis="y", visible=False), ax.set_xlim(0, 100)
-    named(ax, "What could we have known about this bus?", "% of the variance between buses on the same road at the same time", "length of the ride"), ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.28), ncols=3, fontsize=8.5)
+    for i, r in enumerate(rows.values()):
+        ax.text(100 - 100 * r["pass"][0] + 2, y[i], f"line {100 * r['line'][0]:.1f}%, gap {100 * r['gap'][0]:.1f}%, ride {100 * r['ride'][0]:.1f}%, the rest {100 * r['pass'][0]:.0f}%", va="center", fontsize=8.5, color=INK)
+    ax.set_yticks(y, [f"{k} section{'s' if k != '1' else ''}" for k in rows]), ax.grid(axis="y", visible=False), ax.set_xlim(0, 100)
+    named(ax, "What could we have known about this bus?", "% of the variance between buses on the same road at the same time", "length of the ride"), ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.28), ncols=4, fontsize=8.5)
+    return fig
+
+
+@figure("bunching", "which_bus")
+def bunching(m):
+    fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 4), sharey=True)
+    for ax, kind, edges, title, x in ((a, "by_line_gap", m["line_gaps"], "The last bus of the same line", "time since then ÷ what's usual for the line"), (b, "by_any_gap", m["any_gaps"], "The last bus of any line", "minutes since then")):
+        names = [f"under {edges[0]:g}", *(f"{u:g}–{v:g}" for u, v in zip(edges[:-1], edges[1:])), f"over {edges[-1]:g}"]
+        for k, color in zip(m["runs"], (CLEAR, MIDDLE, JAM)):
+            r = m["runs"][k][kind]
+            keep = [i for i in range(len(names)) if r["share"][i] > 0.004]
+            ax.errorbar(keep, [100 * np.expm1(r["slower"][i]) for i in keep], [200 * r["error"][i] for i in keep], fmt="o-", color=color, mec=PAPER, label=f"{k} section{'s' if k != '1' else ''}")
+        shown = [i for i in range(len(names)) if any(r[kind]["share"][i] > 0.004 for r in m["runs"].values())]
+        ax.axhline(0, color=INK, lw=0.8), ax.set_xticks(shown, [names[i] for i in shown], rotation=45, ha="right", fontsize=8), named(ax, title, x, "% slower than the others in the half hour")
+    a.legend(fontsize=8.5)
     return fig
 
 

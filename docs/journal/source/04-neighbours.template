@@ -1,0 +1,65 @@
+# 4. Neighbouring sections
+
+Part A of the hypothesis: the link depends on congestion, not on the hour.
+
+## 4.1 First look, within single days
+
+![[road-link]] How much of one stretch's slowness another shows, through different buses. Dots: days.
+
+**Result.** Stretches 8 km apart look nearly as linked as touching ones. Most of this is the whole city filling and emptying, so below the usual of each place and hour is taken off first.
+
+## 4.2 Does the link grow with congestion?
+
+**Method.** Link of neighbours, less the city's average departure. Congestion comes from one half of the days, the link from the other.
+
+![[link-by-congestion]] Left: with two controls, far sections and made-up data with a fixed link. Right: by part of the day.
+
+**Result.** From {{neighbours:close_link_by_state/0|pm}} on clear roads to {{neighbours:close_link_by_state/4|pm}} on jammed ones. Both controls are flat.
+
+{{holds:link_congestion}}
+
+## 4.3 Is it congestion, the place, or the hour?
+
+**Method.** Hold the pairs fixed; hold the hours fixed; foretell each hour's link from its congestion alone.
+
+![[same-pairs]] Left: place or hour held fixed. Right: link by hour, measured and foretold.
+
+**Result.** Same pairs: {{neighbours:same_pairs/clear/0|.2f}} clear, {{neighbours:same_pairs/congested/0|.2f}} congested. Same hours: {{neighbours:same_hours/clear/0|.2f}} and {{neighbours:same_hours/congested/0|.2f}}. From 07 to 19 the forecast is off by at most {{=predicted_worst}}.
+
+{{holds:link_same_pairs}}
+
+{{holds:link_not_hour}}
+
+**Limits.** It fails at the edges of the day: {{neighbours:link_by_hour/6/0|.2f}} at 06 (foretold {{neighbours:link_by_hour_predicted/6|.2f}}), {{neighbours:link_by_hour/20/0|.2f}} at 20 ({{neighbours:link_by_hour_predicted/20|.2f}}).
+
+## 4.4 How far does it reach?
+
+![[reach]] Left: along a line. Right: without a common line.
+
+**Result.** Next section {{neighbours:along/0/local/0|.2f}}, the one after {{neighbours:along/1/local/0|.2f}}, then {{neighbours:along/2/local/0|.2f}}.
+
+{{holds:reach}}
+
+**Limits.** Blur between sections ([2.6](02-one-section.md#26-is-luck-only-our-timing-error)) may raise the link of direct neighbours.
+
+## 4.5 Which is slow first?
+
+![[direction]] Link of two sections at two times.
+
+**Result.** Half an hour apart: behind first {{neighbours:direction/0/behind_first|pm}}, ahead first {{neighbours:direction/0/ahead_first|pm}}.
+
+{{holds:direction}}
+
+**Limits.** The cause is open: the same cars, or slow buses themselves, move forward. Half hours are too coarse to see a queue grow backwards.
+
+## 4.6 Is the link straight?
+
+![[on-the-day]] The neighbour's departure against the section's own, measured by separate buses.
+
+**Result.** Yes, on average. The neighbour shows {{neighbours:on_the_day/neighbours, usually clear/share/0|.0%}} of the departure on clear roads and {{neighbours:on_the_day/neighbours, usually congested/share/0|.0%}} on congested ones. Single places do bend ([chapter 5](05-queues.md)).
+
+## 4.7 Does a slow bus stay slow?
+
+![[same-bus]] Correlation of one bus's luck on two close stretches.
+
+**Result.** A little: {{=same_bus_clear}} when both are clear, {{=same_bus_slow}} when both are slow. Luck on five earlier single sections correlates {{one_section:timing/before_corr|.2f}} with luck on this one.

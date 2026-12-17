@@ -1,0 +1,119 @@
+# 2. One bus on one section
+
+## 2.1 The unit
+
+![[section-drawing]] A section is shared by all lines that drive it.
+
+![[shared]] Lines per section.
+
+**Result.** {{=sections_shared}} of the sections have two lines or more, and carry {{=buses_shared}} of the passages.
+
+{{holds:shared}}
+
+## 2.2 How does travel time change with the hour and congestion?
+
+**Method.** Congestion at a moment is judged by the *other* buses of the same half hour.
+
+![[example-section]] One section of Aluf Sade Street. Black: middle bus. Grey: number of buses.
+
+![[hour-and-state]] All sections. Red dashes: equal to the other buses.
+
+![[hour-or-state]] Split by both. Only half hours with over eight other buses.
+
+**Result.** The middle bus differs by {{=hour_range_all}} between the best and the worst hour, but by at most {{=hour_range}} between parts of the day at equal congestion.
+
+{{holds:hour_is_congestion}}
+
+{{holds:width_congestion}}
+
+**Limits.** The state is known with some error, which can create part of what is left for the hour.
+
+### When and where is it congested?
+
+![[congestion]] Share of the bus traffic at each level of congestion.
+
+![[map]] Usual congestion at three times.
+
+### Is there a period in which the state is constant?
+
+![[by-gap]] Difference between two buses, by the time between them.
+
+![[one-day]] One stretch on one day. From 15:00 to 19:00 its histogram has two peaks, but in time order it is one road that jams and clears.
+
+**Result.** No. Two buses differ by {{=gap_5}} when under 5 minutes apart and by {{=gap_120}} at 1.5–2 hours, with no step between.
+
+## 2.3 Does the line matter?
+
+**Method.** Each line's offset from all buses of the same half hour, on two halves of the days. Chance does not return.
+
+![[lines]] Left: each dot is a line on a section. Right: offsets against chance.
+
+**Result.** Offsets return (correlation {{one_section:lines/lasting/correlation|.2f}}). Typical size {{one_section:lines/lasting/size|.0%}}; nine in ten are between {{=line_5}} and +{{=line_95}}. They make up {{=line_of_bus}} of the variance between single buses.
+
+{{holds:line}}
+
+**Limits.** The cause is unknown: bus size, boarding, or how the line reports.
+
+## 2.4 Which family of distributions?
+
+**Method.** {{families:1/stretches|d}} busy sections, split by congestion. Each family is fitted on every other day and judged on the days between: by its score per bus, and by how many buses exceed its 95% and 99% limits. On made-up data the method finds the true family.
+
+![[family-example]] A typical section and the busiest one: clear, in between, jammed.
+
+![[families]] Score against the lognormal. Right is better. "No family" is the best one can hope for.
+
+**Result.** The lognormal's limits hold: {{=over_95}}% of the buses exceed the 95% limit, and {{=over_99}}% the 99% limit. For the normal, {{=normal_99}}% exceed the 99% limit. Having no family at all gains only {{=best_gain}} per bus.
+
+{{holds:family}}
+
+{{holds:family_normal}}
+
+{{holds:family_two}}
+
+### Its parameters, and how they change with congestion
+
+Two parameters: the middle time, and the spread of the log.
+
+![[family-parameters]] By congestion. Band: half of the sections. Right: buses beyond the lognormal's 95% (full) and 99% (dashed) limits.
+
+**Result.** From clear to jammed, the spread goes from {{=spread_clear}} to {{=spread_jam}} and the skew of the log from {{=skew_clear}} to {{=skew_jam}}. Over three sections the spread stays at {{=three_spread}}.
+
+{{holds:family_changes}}
+
+**Limits.** Busy sections only. Events rarer than 1 in 100 are not tested. On {{=two_groups}} of the sections (by state) two groups of buses are plain to see; the cause is unknown, perhaps a traffic light.
+
+## 2.5 What part of the uncertainty does the road's condition explain?
+
+**Method.** Compare pairs of buses with more and more in common: the section, the half hour, the day, and five minutes. Each step removes the part of the variance that it explains. The rest is the single bus.
+
+![[parts]] Left: all hours. Right: place and half hour known.
+
+| Share of the variance | 1 section | 3 sections | 8 sections |
+|---|---|---|---|
+| Usual pattern of the day | {{one_section:runs/1/all/hour_share/0|.0%}} | {{one_section:runs/3/all/hour_share/0|.0%}} | {{one_section:runs/8/all/hour_share/0|.0%}} |
+| How that day differs | {{one_section:runs/1/all/day_share/0|.0%}} | {{one_section:runs/3/all/day_share/0|.0%}} | {{one_section:runs/8/all/day_share/0|.0%}} |
+| Changes within the half hour | {{one_section:runs/1/all/within_share/0|.0%}} | {{one_section:runs/3/all/within_share/0|.0%}} | {{one_section:runs/8/all/within_share/0|.0%}} |
+| **Condition, together** | **{{=condition_1}}** | **{{=condition_3}}** | **{{=condition_8}}** |
+| The single bus | {{one_section:runs/1/all/bus_share/0|.0%}} | {{one_section:runs/3/all/bus_share/0|.0%}} | {{one_section:runs/8/all/bus_share/0|.0%}} |
+
+With place and half hour known, the condition of the day explains {{=clear_condition_1}} of the rest on usually clear sections and {{=jam_condition_1}} on usually jammed ones ({{=jam_condition_8}} over 8 sections).
+
+{{holds:explained}}
+
+{{holds:explained_jam}}
+
+**Also.** Luck averages out slowly: its spread is {{=luck_1}} on one section and {{=luck_8}} over 8, not the {{=luck_8_alone}} of independent sections. Adding sections as independent would understate the risk.
+
+**Limits.** This is the condition known exactly. A forecast knows it only from earlier buses ([chapter 7](07-next-bus.md)).
+
+## 2.6 Is luck only our timing error?
+
+**Method.** Noise in stop times would push the luck of two sections that share a stop in *opposite* directions. Blur would push it in the *same* direction.
+
+![[timing]] By the time between reports (left, middle), and by distance (right).
+
+**Result.** With reports under 25 s apart, luck on the next section goes with this one as much as luck on the section after it ({{one_section:timing/shared_stop/next/0/0|.0f}} and {{one_section:timing/shared_stop/one_apart/0/0|.0f}} s²). With the usual {{=gap_3}} s it does so more ({{one_section:timing/shared_stop/next/3/0|.0f}} and {{one_section:timing/shared_stop/one_apart/3/0|.0f}}).
+
+{{holds:blur}}
+
+So luck is real. On one section it is about {{=blurred}} larger in variance than measured; over three or more the blur hardly matters.

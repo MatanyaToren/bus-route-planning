@@ -11,4 +11,4 @@ uv run streamlit run src/transit/viewer/Overview.py                   # inspect 
 uv run pytest && uv run pyright                                  # checks
 ```
 
-Every table's columns are declared in `src/transit/schemas.py`. The design is in `docs/superpowers/`. What the data has shown so far is in `docs/findings/`, and the scripts behind it are in `analysis/`.
+Every table's columns are declared in `src/transit/schemas.py`. The design is in `docs/superpowers/`. What the data has shown so far is in the [research journal](docs/journal/README.md), and the scripts behind it are in `analysis/`.

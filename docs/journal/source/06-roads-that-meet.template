@@ -1,0 +1,23 @@
+# 6. Roads that meet
+
+**Question.** Are sections linked because their roads meet, or because the same buses drive both?
+
+![[kinds-drawing]] One real pair of each kind. Circle: start.
+
+![[meet]] Left: link by kind, at 200–400 m. Right: neighbours on a line, by the share of buses that drive both.
+
+**Result.** On the same line {{roads_that_meet:kinds/the same line/fixed|pm}}; following without a common line {{roads_that_meet:kinds/follows/fixed|pm}}; near but not touching {{roads_that_meet:kinds/near/fixed|pm}}. Neighbours that share under a quarter of their buses have {{roads_that_meet:in_common/0/link/0/0|.2f}}, and those that share nearly all {{roads_that_meet:in_common/4/link/0/0|.2f}}.
+
+{{holds:meet_linked}}
+
+{{holds:meet_not_buses}}
+
+**Queues between them**
+
+![[meet-queues]] Pairs that look like a queue, per thousand.
+
+![[meet-examples]] Examples without a common line.
+
+**Result.** {{roads_that_meet:bends/follows, the section behind/queues|d}} of {{roads_that_meet:bends/follows, the section behind/pairs|,d}} sections behind without a common line (luck: {{roads_that_meet:bends/follows, the section behind/queues_by_luck|d}}). A weak sign.
+
+**Limits.** Why the link is weaker without a common line is not known. Turning traffic may have its own signal phase.

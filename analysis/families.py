@@ -25,6 +25,7 @@ NAMES = ["under 1.1", "1.1–1.25", "1.25–1.5", "1.5–1.8", "1.8–2.5", "ove
 OTHERS, LEAST, MOST_STRETCHES, BACKGROUND = 5, 250, 700, 0.003
 LIMITS = (0.5, 0.8, 0.9, 0.95, 0.99)
 LENGTHS = [300, 500, 800]
+CLEARLY = 0.05  # gain per bus from which two groups of buses are plain to see in a histogram
 
 # Every density takes times in units of the cell's middle time, and free parameters in (-inf, inf).
 E = np.exp
@@ -45,9 +46,14 @@ def _burr(t, p):
 
 
 def _student(t, p):
-    s, v = E(p[1]), 1 + E(p[2])
+    s, v = E(p[1]), 1 + E(min(p[2], 5))  # over 150 it is a lognormal, and beyond millions the gamma functions lose their precision
     z = (np.log(t) - p[0]) / s
     return E(special.gammaln((v + 1) / 2) - special.gammaln(v / 2) - np.log(np.pi * v) / 2 - (v + 1) / 2 * np.log1p(z * z / v)) / (s * t)
+
+
+def _two(t, p):
+    # Neither part may be narrower than 5%: a few equal times would otherwise make a needle.
+    return special.expit(p[4]) * _lognormal(t, p[0], 0.05 + E(p[1])) + special.expit(-p[4]) * _lognormal(t, p[0] + E(p[2]), 0.05 + E(p[3]))
 
 
 def _skew(t, p):
@@ -66,11 +72,11 @@ FAMILIES = {  # density, starting points, names of the parameters and how to rea
     "Burr": (_burr, [[1.8, 0, 0], [2.2, -0.7, -0.1]], {"lower shape": lambda p: E(p[0]), "upper shape": lambda p: E(p[1]), "scale": lambda p: E(p[2])}),
     "lognormal from a least time": (_shifted, [[0, -1.2, -3], [-0.7, -0.7, 0.5]], {"middle of the excess": lambda p: E(p[0]), "spread of the log": lambda p: E(p[1]), "least time": lambda p: float(special.expit(p[2]))}),
     "skewed lognormal": (_skew, [[0, -1.2, 0], [-0.2, -1, 1.5]], {"place": lambda p: E(p[0]), "spread": lambda p: E(p[1]), "skew": lambda p: p[2]}),
-    "log Student": (_student, [[0, -1.4, 1.5]], {"middle": lambda p: E(p[0]), "spread of the log": lambda p: E(p[1]), "tail": lambda p: 1 + E(p[2])}),
+    "log Student": (_student, [[0, -1.4, 1.5]], {"middle": lambda p: E(p[0]), "spread of the log": lambda p: E(p[1]), "tail": lambda p: 1 + E(min(p[2], 5))}),
     "two lognormals": (
-        lambda t, p: special.expit(p[4]) * _lognormal(t, p[0], E(p[1])) + special.expit(-p[4]) * _lognormal(t, p[0] + E(p[2]), E(p[3])),
+        _two,
         [[-0.1, -1.6, -0.9, -1, 1], [0, -1.6, -3, -0.5, 1.5]],
-        {"first middle": lambda p: E(p[0]), "first spread": lambda p: E(p[1]), "second over first": lambda p: E(E(p[2])), "second spread": lambda p: E(p[3]), "share of the first": lambda p: float(special.expit(p[4]))},
+        {"first middle": lambda p: E(p[0]), "first spread": lambda p: 0.05 + E(p[1]), "second over first": lambda p: E(E(p[2])), "second spread": lambda p: 0.05 + E(p[3]), "share of the first": lambda p: float(special.expit(p[4]))},
     ),
 }  # fmt: skip
 SMOOTH = "no family (smoothed)"
@@ -100,11 +106,12 @@ def judge(task):
     many = np.bincount(place(train), minlength=len(grid))
     seen = np.flatnonzero(many)
     tested = place(test)
-    out = {}
+    out, whole = {}, []
 
     def score(pdf):
         pdf = np.nan_to_num(pdf, nan=0, posinf=0)
-        pdf = (1 - BACKGROUND) * pdf + BACKGROUND * back
+        whole.append(pdf.sum() * step)
+        pdf = (1 - BACKGROUND) * pdf / max(whole[-1], 1e-9) + BACKGROUND * back
         cdf = np.cumsum(pdf) * step
         cdf /= cdf[-1]
         middle = cdf - np.diff(cdf, prepend=0) / 2  # a whole second is half below
@@ -126,7 +133,7 @@ def judge(task):
     q05, q50, q95 = np.quantile(x, (0.05, 0.5, 0.95))
     core = x[np.abs(x - q50) < 1.5]
     z = (core - core.mean()) / core.std()
-    return {**info, "seconds": unit, "train": len(train), "test": len(test), "families": out, "log_spread": float(core.std()), "log_skew": float((z**3).mean()), "log_kurtosis": float((z**4).mean() - 3), "lean": float((q95 + q05 - 2 * q50) / (q95 - q05))}
+    return {**info, "seconds": unit, "train": len(train), "test": len(test), "families": out, "log_spread": float(core.std()), "log_skew": float((z**3).mean()), "log_kurtosis": float((z**4).mean() - 3), "lean": float((q95 + q05 - 2 * q50) / (q95 - q05)), "area": [min(whole), max(whole)]}
 
 
 def tasks(k):
@@ -164,7 +171,8 @@ def summary(cells, which=lambda c: True):
         mean = (w @ gain) / w.sum()
         rng = np.random.default_rng(0)
         again = np.array([(w[i] @ gain[i]) / w[i].sum() for i in rng.integers(0, len(here), (200, len(here)))])
-        out[state] = {"cells": len(here), "buses": int(w.sum()), **{k: np.quantile([c[k] for c in here], (0.25, 0.5, 0.75)) for k in ("log_spread", "log_skew", "log_kurtosis", "lean", "now")},
+        two = names.index("two lognormals")
+        out[state] = {"cells": len(here), "two_groups": float((gain[:, two] > CLEARLY).mean()), "buses": int(w.sum()), **{k: np.quantile([c[k] for c in here], (0.25, 0.5, 0.75)) for k in ("log_spread", "log_skew", "log_kurtosis", "lean", "now")},
             "families": {n: {"gain": float(mean[i]), "gain_error": float(again[:, i].std()), "best": float((best == i).mean()) if n != SMOOTH else None, "over": w @ np.array([c["families"][n]["over"] for c in here]) / w.sum(),
                              "parameters": {p: np.quantile([c["families"][n]["parameters"][p] for c in here], (0.25, 0.5, 0.75)) for p in here[0]["families"][n]["parameters"]}} for i, n in enumerate(names)}}  # fmt: skip
     return out
@@ -195,12 +203,14 @@ def main():
             cells = list(pool.map(judge, work, chunksize=4))
         every = summary(cells)
         row = result[str(k)] = {"stretches": len({c["stretch"] for c in cells}), "cells": len(cells), "limits": LIMITS, "by_state": every, "by_length": {}}
+        row["area"] = np.quantile([c["area"] for c in cells], (0, 0.01, 0.99, 1))  # every density must add up to 1
+        print("areas", row["area"])
         print(f"\n{'one section' if k == 1 else 'three sections'}: {row['stretches']} stretches, {len(cells)} cells of stretch and state, {sum(c['test'] for c in cells):,} buses judged")
         for a, b in zip([0, *LENGTHS], [*LENGTHS, 1e9]):
             if k == 1:
                 row["by_length"][f"{a}–{b:.0f} m" if b < 1e9 else f"over {a} m"] = summary(cells, lambda c: a <= c["metres"] < b)
         for state, r in every.items():
-            print(f"\n  now {state}: {r['cells']} cells, {r['buses']:,} buses; spread of the log {r['log_spread'][1]:.2f}, skew {r['log_skew'][1]:+.2f}, lean {r['lean'][1]:+.2f}, kurtosis {r['log_kurtosis'][1]:+.1f}")
+            print(f"\n  now {state}: {r['cells']} cells, {r['buses']:,} buses; spread of the log {r['log_spread'][1]:.2f}, skew {r['log_skew'][1]:+.2f}, lean {r['lean'][1]:+.2f}, kurtosis {r['log_kurtosis'][1]:+.1f}; two groups in {r['two_groups']:.0%}")
             for n, f in sorted(r["families"].items(), key=lambda v: -v[1]["gain"]):
                 p = "  ".join(f"{a} {v[1]:.2f}" for a, v in f["parameters"].items())
                 print(f"    {n:28s} {f['gain']:+.4f} ±{f['gain_error']:.4f}  best {f['best'] or 0:4.0%}  over 95%: {f['over'][3]:.1%}, 99%: {f['over'][4]:.1%}   {p}")
@@ -211,17 +221,22 @@ def main():
         row["same_stretch"] = [[v[0][m], v[max(v)][m], v[max(v)]["state"]] for v in by.values() if 0 in v and max(v) >= 3 for m in ("log_spread",)]
         row["same_stretch_skew"] = [[v[0]["log_skew"], v[max(v)]["log_skew"], v[max(v)]["state"]] for v in by.values() if 0 in v and max(v) >= 3]
         print(f"\n  {len(row['same_stretch'])} stretches seen both under 1.1 and over 1.5: spread {np.median([v[0] for v in row['same_stretch']]):.2f} -> {np.median([v[1] for v in row['same_stretch']]):.2f}, skew {np.median([v[0] for v in row['same_stretch_skew']]):+.2f} -> {np.median([v[1] for v in row['same_stretch_skew']]):+.2f}")
-        # One well-seen stretch, for the picture: its histogram and the fitted curves in every state it has.
+        # For the picture, in every state they have: the most typical stretch by how much a lognormal leaves to gain, and the busiest.
         if k == 1:
-            most = max(by.values(), key=lambda v: (len(v), sum(c["test"] for c in v.values())))
-            chosen = next(iter(most.values()))["stretch"]
-            row["example"] = []
-            for (train, test, info), c in zip(work, cells):
-                if info["stretch"] == chosen:
-                    t = np.concatenate([train, test])
-                    _shifted.least = float(np.quantile(np.clip(train / c["seconds"], 1 / CAP, CAP), 0.005))
-                    row["example"].append({"state": NAMES[c["state"]], "metres": c["metres"], "seconds": c["seconds"], "least": _shifted.least, "n": len(t), "times": np.bincount(t.astype(int).clip(max=900), minlength=901), "parameters": {n: c["families"][n]["parameters"] for n in FAMILIES}})
-    save("families", result, __file__, days, LEFT_OUT, cap=CAP, least_others=OTHERS, least_buses_per_half=LEAST, most_stretches=MOST_STRETCHES, background=BACKGROUND)
+            wide = [v for v in by.values() if len(v) >= 4]
+            left = lambda v: np.mean([c["families"][SMOOTH]["score"] - c["families"]["lognormal"]["score"] for c in v.values()])
+            middle = np.median([left(v) for v in by.values()])
+            picks = {"typical": min(wide, key=lambda v: abs(left(v) - middle)), "busiest": max(wide, key=lambda v: sum(c["test"] for c in v.values()))}
+            row["examples"] = {}
+            for name, v in picks.items():
+                chosen, found = next(iter(v.values()))["stretch"], []
+                for (train, test, info), c in zip(work, cells):
+                    if info["stretch"] == chosen:
+                        t = np.concatenate([train, test])
+                        least = float(np.quantile(np.clip(train / c["seconds"], 1 / CAP, CAP), 0.005))
+                        found.append({"state": NAMES[c["state"]], "metres": c["metres"], "seconds": c["seconds"], "least": least, "n": len(t), "times": np.bincount(t.astype(int).clip(max=900), minlength=901), "parameters": {n: c["families"][n]["parameters"] for n in FAMILIES}})
+                row["examples"][name] = found
+    save("families", result, __file__, days, LEFT_OUT, cap=CAP, least_others=OTHERS, least_buses_per_half=LEAST, most_stretches=MOST_STRETCHES, background=BACKGROUND, two_groups_from=CLEARLY)
 
 
 if __name__ == "__main__":

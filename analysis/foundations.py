@@ -76,7 +76,8 @@ def example():
     rides = stretches(EXAMPLE_DAY).with_columns(long=pl.len().over("key"))
     line = read_day(Ride, EXAMPLE_DAY).filter(pl.col("short_name") == "64").select("ride_id")
     of_line = rides.join(line, on="ride_id", how="semi").filter(pl.col("stop_sequence") == 19)
-    key = of_line["key"].mode()[0]
+    street = names.filter(pl.col("stop_name").str.contains("אלוף שדה"))["stop_code"]  # other cities have a line 64 too
+    key = of_line.filter(pl.col("first_stop").is_in(street.implode()))["key"].mode()[0]
     some = rides.filter(pl.col("key") == key).sort("t")
     clock = some.select(m=local_wall_clock(pl.col("stop_time")).dt.hour().cast(pl.Int64) * 60 + local_wall_clock(pl.col("stop_time")).dt.minute())["m"]
     stops = [names.filter(pl.col("stop_code") == some[c][0])["stop_name"][0] for c in ("first_stop", "last_stop")]

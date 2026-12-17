@@ -209,7 +209,7 @@ def examples(t, how, data, rides, shown=6):
     """Clear cases for a figure, no section twice: histogram of different buses in one half hour, the fitted curve, and measured averages."""
     t = t.with_columns(z=pl.col("bend") / pl.col("bend_error"))
     if how == "queue":
-        t = t.filter(pl.col("one_sign"), pl.col("z") > 3, pl.col("bend") > 0.6, pl.col("slope_slow") > RISE).sort("z", descending=True)
+        t = t.filter(pl.col("one_sign"), pl.col("z") > 3, pl.col("bend") > 0.6, pl.col("slope_slow") > RISE, pl.col("high") > 1.6).sort("z", descending=True)
     elif how == "flatter":
         t = t.filter(pl.col("one_sign"), pl.col("z") < -3, pl.col("bend") < -0.6).sort("z")
     else:

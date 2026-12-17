@@ -1,0 +1,43 @@
+# 3. How days differ
+
+## 3.1 Is the difference real, or are there too few buses?
+
+![[departure-drawing]] The departure belongs to the road, luck to one bus.
+
+**Method.** Averages of few buses move by luck. Products of two *different* buses do not: take them within a day, and subtract those between days.
+
+![[pairs-drawing]] Two buses of one day share the day, not their luck.
+
+![[scarcity]] The same places with buses thrown away at random.
+
+**Result.** From {{neighbours:scarcity/0/buses|.0f}} buses per half hour down to {{neighbours:scarcity/2/buses|.0f}}, the plain size grows from {{neighbours:scarcity/0/plain_size|.2f}} to {{neighbours:scarcity/2/plain_size|.2f}}. Ours stays at {{neighbours:scarcity/0/size/0|.3f}} and {{neighbours:scarcity/2/size/0|.3f}}.
+
+{{holds:scarcity}}
+
+## 3.2 What does the size depend on?
+
+![[departure-size]] Size of a departure, by hour and by usual congestion.
+
+**Result.** {{neighbours:size_by_hour/6/0|.2f}} at 06:00, {{neighbours:size_by_hour/8/0|.2f}} at 08:00, {{neighbours:size_by_hour/16/0|.2f}} at 16:00. From {{neighbours:size_by_state/0/0|.2f}} on clear roads to {{neighbours:size_by_state/4/0|.2f}} on jammed ones.
+
+{{holds:size_congestion}}
+
+{{holds:size_hour}}
+
+## 3.3 Does the day of the week explain it?
+
+**Method.** Compare buses on two days of the same name with buses on any two days.
+
+**Result.** It accounts for {{neighbours:weekday_share|pm0%}} points of the variance.
+
+{{holds:weekday}}
+
+**Limits.** Seven or eight of each weekday.
+
+## 3.4 How long does a departure last?
+
+![[lasting]] Correlation of a departure with itself, later that day.
+
+**Result.** {{neighbours:lasting/0/all/0|.2f}} after half an hour, {{neighbours:lasting/1/all/0|.2f}} after one, {{neighbours:lasting/3/all/0|.2f}} after two, {{neighbours:lasting/5/all/0|.2f}} after four.
+
+{{holds:lasting}}

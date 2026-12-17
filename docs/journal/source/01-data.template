@@ -1,0 +1,29 @@
+# 1. The data
+
+## 1.1 From reports to stop times
+
+Buses report their place about once a minute ({{=report_gap}} s). The time at a stop is read off between the reports before and after it. {{=timed}} of the planned stops get a time.
+
+![[ride]] One ride. Blue: reports. Red: stops.
+
+## 1.2 How exact is a stop time?
+
+**Method.** Hide a report whose time we know and estimate it from the two around it.
+
+![[hidden]] Error of the estimate. Real stops lie between reports about a minute apart.
+
+**Result.** Half of the errors are under {{=hidden_45}} s with reports 45–75 s apart, and under {{=hidden_105}} s with 105–150 s.
+
+{{holds:stop_times}}
+
+**Limits.** A section takes about 80 s, so this is not small. Its effect is measured in [2.6](02-one-section.md#26-is-luck-only-our-timing-error).
+
+## 1.3 Which days are usable?
+
+![[days]] Rides and timed stops by day. Grey: left out.
+
+![[timed-by-hour]] The same by hour.
+
+{{=days_used}} days are used, {{=days_left_out}} are left out ([list and reasons](README.md#the-days)).
+
+**Limits.** Autumn and early winter only; no Fridays, Saturdays, or school holidays.

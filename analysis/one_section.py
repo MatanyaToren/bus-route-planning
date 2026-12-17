@@ -5,7 +5,7 @@ more in common, and each fall is the part of the variance that the common thing 
   g(same section)  -  g(same half hour, different days)      the usual pattern of the day
   g(same half hour, different days)  -  g(same day too)      how that day differs from the usual
   g(same half hour and day)  -  g(at most 5 minutes apart)   changes within the half hour
-What is left belongs to the single bus, or is timing error. Cells of section and half hour weigh by their buses.
+What is left belongs to the single bus. Cells of section and half hour weigh by their buses.
 
 Timing error: stop times are read off between two reports, about a minute apart. If that added noise of its own, buses with longer gaps
 between reports would scatter more, and sections that share a stop would vary against each other. If it blurs, spreading a delay over the

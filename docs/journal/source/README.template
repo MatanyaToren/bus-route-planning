@@ -1,0 +1,48 @@
+# Research journal
+
+What the travel time of a bus depends on, and how uncertain it is. The aim is to plan routes with an accepted risk of arriving late.
+
+**Hypothesis.** **A:** the link between the travel times of close stretches depends on congestion, not on the hour. **B:** congestion depends on the hour.
+
+## Words
+
+| | |
+|---|---|
+| **Section** | The road from one stop to the next, for all lines that drive it |
+| **Usual** | The section's travel time at that half hour, averaged over the days |
+| **Congestion** | Travel time ÷ time on the free road: 1.5 is one and a half times slower |
+| **Departure** | How far a day is from the usual there, for buses in general |
+| **Luck** | How far one bus is from the others of that section and half hour |
+| **Link** | Correlation of the departures of two sections, always from different buses |
+
+Departures and luck are logs: 0.10 is about 10% slower, 0.40 about 50%, 0.69 twice. After ± is one standard error, from leaving out one day at a time.
+
+## Chapters
+
+1. [The data](01-data.md)
+2. [One bus on one section](02-one-section.md): hour, congestion, line; family of distributions; share explained
+3. [How days differ](03-days-differ.md)
+4. [Neighbouring sections](04-neighbours.md)
+5. [Queues](05-queues.md)
+6. [Roads that meet](06-roads-that-meet.md)
+7. [The next bus](07-next-bus.md)
+8. [Corrections](08-corrections.md)
+9. [Open questions](09-open-questions.md)
+
+## Conclusions
+
+The conditions are checked again each time the journal is built.
+
+{{conclusions}}
+
+## Results
+
+Every figure and number comes from these files. Repeat all: `bash analysis/run_journal.sh`.
+
+{{results}}
+
+## The days
+
+Buses in Gush Dan, 06:00–23:00, Sunday to Thursday: {{=days_used}} days, {{=passages_million}} million passages over a section. A day is left out when any three hours have under 85% of the usual rides or timed stops. The fingerprint is a hash of the day's raw files.
+
+{{days}}

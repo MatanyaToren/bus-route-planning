@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import subprocess
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -23,18 +24,31 @@ def _plain(v):
         return {str(k): _plain(x) for k, x in v.items()}
     if isinstance(v, (list, tuple)):
         return [_plain(x) for x in v]
-    if isinstance(v, np.ndarray):
-        return _plain(v.tolist())
+    if hasattr(v, "to_list") or isinstance(v, np.ndarray):  # polars or numpy
+        return _plain(v.to_list() if hasattr(v, "to_list") else v.tolist())
     if isinstance(v, (float, np.floating)):
         return float(f"{v:.6g}") if np.isfinite(v) else None
     return v.item() if isinstance(v, np.generic) else str(v) if isinstance(v, date) else v
+
+
+def code_of(script):
+    """The script, the scripts it imports, the ones these import, and the data pipeline."""
+    here, found = PROJECT_DIR / "analysis", set()
+    look = [here / script]
+    while look:
+        p = look.pop()
+        if p in found or not p.exists():
+            continue
+        found.add(p)
+        look += [here / f"{m}.py" for m in re.findall(r"^(?:from|import) (\w+)", p.read_text(), re.M)]
+    return sorted(found) + sorted((PROJECT_DIR / "src" / "transit").glob("*.py"))
 
 
 def save(name, result, script, days, left_out=None, **settings):
     """`left_out` maps a day to the reason. `settings` are the choices that would change the result."""
     made = {
         "script": f"analysis/{Path(script).name}", "at": f"{datetime.now():%Y-%m-%d %H:%M}", "commit": _git("rev-parse", "--short", "HEAD"),
-        "code": hashlib.sha256(b"".join(p.read_bytes() for p in sorted((PROJECT_DIR / "analysis").glob("*.py")) if p.name != "journal.py")).hexdigest()[:12],
+        "code": hashlib.sha256(b"".join(p.read_bytes() for p in code_of(Path(script).name))).hexdigest()[:12],
         "days": [str(d) for d in days], "left_out": {str(d): why for d, why in (left_out or {}).items()}, "settings": settings,
     }  # fmt: skip
     RESULTS.mkdir(parents=True, exist_ok=True)

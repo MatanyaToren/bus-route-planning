@@ -1,6 +1,6 @@
 # Measurement study: segment travel-time deviations and their dependence
 
-> **Status, 16 December 2026.** *(Decided by the user.)* Building a model is postponed. The models in 6.5 are not final: pilot data shows congestion changing continuously, while 6.5 assumes a few fixed states and hourly periods. First the measurements are repeated on at least two weeks of ordinary weekdays. See `docs/findings/2026-12-16-pilot-days.md`.
+> **Status, 16 December 2026.** *(Decided by the user.)* Building a model is postponed. The models in 6.5 are not final: pilot data shows congestion changing continuously, while 6.5 assumes a few fixed states and hourly periods. First the measurements are repeated on at least two weeks of ordinary weekdays. See the research journal, `docs/journal/`.
 
 Date: 2026-12-14
 Status: approved by the user (2026-12-15)

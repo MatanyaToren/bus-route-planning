@@ -114,13 +114,13 @@ We fitted each one on half of the days and tested it on the other half. We looke
 
 *A typical section and the busiest one, when clear, in between and jammed.*
 
-<sub>Data: [families](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 811f4cc9a13c</sub>
+<sub>Data: [families](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code e59c73516941</sub>
 
 ![How well each distribution does compared with the lognormal](figures/families.png)
 
 *How well each distribution does compared with the lognormal. Further right is better. "No family" is just a smoothed histogram, and shows roughly how well anything could do.*
 
-<sub>Data: [families](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 811f4cc9a13c</sub>
+<sub>Data: [families](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code e59c73516941</sub>
 
 The lognormal does well on both. The smoothed histogram is only 0.02 to 0.03 better per bus, which is very little. And when the lognormal says that 5% of the buses take longer than some time, 4.1 to 4.6% really do, depending on congestion. When it says 1%, it's 0.8 to 1.2%.
 
@@ -142,7 +142,7 @@ A lognormal has two numbers: the median, and how wide it is around the median. T
 
 *How the shape changes with congestion. The bands hold half of the sections. For a perfect lognormal, the skewness and kurtosis would be zero. Bottom right: how many buses take longer than the lognormal's 95% limit (full line) and 99% limit (dashed).*
 
-<sub>Data: [families](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 811f4cc9a13c</sub>
+<sub>Data: [families](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code e59c73516941</sub>
 
 It gets wider, from 0.30 on a clear road to 0.40 in a jam (this is the standard deviation of the log). So in a jam it's not only slower, it's also harder to say how long a bus will take, even relative to the longer time. ([7.3](07-next-bus.md#73-are-buses-less-predictable-in-traffic) looks at whether that's the buses or the road.) The shape also tilts a bit: in a jam, the odd ones out are more often fast buses than slow ones.
 
@@ -150,7 +150,7 @@ Over three sections in a row it's narrower, 0.21 to 0.23, and traffic changes it
 
 > **In a jam travel times spread out more, and the odd ones out are more often fast than slow.** ✓ holds
 
-Two things to keep in mind. We could only test busy sections, and nothing rarer than one bus in a hundred. And on some sections (7% to 21%, depending on congestion) there clearly are two groups of buses. Maybe some catch a green light and others don't, but we haven't checked.
+Two things to keep in mind. We could only test busy sections, and nothing rarer than one bus in a hundred. And on some sections (8% to 21%, depending on congestion) there clearly are two groups of buses. Maybe some catch a green light and others don't, but we haven't checked.
 
 ## 2.5 How much would it help to know the road?
 

@@ -30,7 +30,19 @@ That's not nothing, since a section only takes about 80 seconds to drive. We com
 
 ## 1.3 Which days did we use?
 
-Some days have hours with a lot of data missing. We dropped those days completely, because they would make some hours and days look different when they aren't.
+We used 38 days, Sunday to Thursday, from 6:00 to 23:00. Together they have 41 million cases of a bus driving a section.
+
+We collected 7 more days and dropped them. One is in Hanukkah, when traffic is different. The others had hours with a lot of data missing, and that would make some hours and days look different when they aren't. We dropped a day if, for any three hours, more than 15% of the usual rides or stop times were missing.
+
+| Day we dropped | Rides in its worst three hours | Stop times in its worst three hours |
+|---|--:|--:|
+| Tue 27 Oct 2026 | 66% of the usual | 100% of the usual |
+| Wed 28 Oct 2026 | 97% of the usual | 76% of the usual |
+| Wed 18 Nov 2026 | 78% of the usual | 45% of the usual |
+| Thu 19 Nov 2026 | 0% of the usual | 2% of the usual |
+| Mon 23 Nov 2026 | 98% of the usual | 84% of the usual |
+| Sun 29 Nov 2026 | 76% of the usual | 67% of the usual |
+| Thu 10 Dec 2026 (Hanukkah) | – | – |
 
 ![Rides and timed stops on each day](figures/days.png)
 
@@ -44,6 +56,4 @@ Some days have hours with a lot of data missing. We dropped those days completel
 
 <sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
 
-We kept 38 days and dropped 7. The [list of days](README.md#the-days) says why.
-
-Keep in mind that this is all autumn and early winter, with no Fridays, Saturdays or school holidays.
+Keep in mind that this is all autumn and early winter, with no Fridays, Saturdays or school holidays. All the days are listed in the [appendix](10-days.md).

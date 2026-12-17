@@ -57,13 +57,20 @@ def result_table(results):
     return "\n".join(rows)
 
 
+def dropped_table(results):
+    rows = ["| Day we dropped | Rides in its worst three hours | Stop times in its worst three hours |", "|---|--:|--:|"]
+    for d, why in sorted(results["foundations"]["made"]["left_out"].items()):
+        shares = re.findall(r"\d+%", why)
+        rows.append(f"| {date.fromisoformat(d):%a %-d %b %Y}{'' if shares else f' ({why})'} | {' | '.join(f'{v} of the usual' for v in shares) or '– | –'} |")
+    return "\n".join(rows)
+
+
 def day_table(results):
     f = results["foundations"]
-    rows = ["| Day | Used | Source | Raw files | Fingerprint | Reports | Bus rides | Stops timed |", "|---|---|---|--:|---|--:|--:|--:|"]
+    rows = ["| Day | Used | Bus rides | Stops timed | Raw files | Fingerprint |", "|---|---|--:|--:|---|---|"]
     for d, v in f["result"]["days"].items():
-        why = f["made"]["left_out"].get(d)
         h = v["by_hour"]
-        rows.append(f"| {date.fromisoformat(d):%a %-d %b %Y} | {'no: ' + why if why else 'yes'} | {v['raw']['source']} | {v['raw']['files']:,} | `{v['raw']['sha256']}` | {v['reports']['raw_rows']:,} | {sum(h['rides']):,} | {sum(h['timed']) / sum(h['planned']):.0%} |")
+        rows.append(f"| {date.fromisoformat(d):%a %-d %b %Y} | {'dropped' if d in f['made']['left_out'] else 'yes'} | {sum(h['rides']):,} | {sum(h['timed']) / sum(h['planned']):.0%} | {v['raw']['files']:,} from the {v['raw']['source']} | `{v['raw']['sha256']}` |")
     return "\n".join(rows)
 
 
@@ -122,7 +129,7 @@ def main():
         title = text.splitlines()[0].lstrip("# ")
         for name in re.findall(r"\{\{holds:(\w+)\}\}", text):
             where[name] = f"[{title.split('.')[0]}]({page})"
-        text = text.replace("{{days}}", day_table(results) if "{{days}}" in text else "").replace("{{conclusions}}", table()).replace("{{results}}", result_table(results))
+        text = text.replace("{{days}}", day_table(results)).replace("{{dropped}}", dropped_table(results)).replace("{{conclusions}}", table()).replace("{{results}}", result_table(results))
         text = re.sub(r"\{\{holds:(\w+)\}\}", conclusion, text)
         text = re.sub(r"\{\{([^{}]+)\}\}", number, text)
         text = re.sub(r"!\[\[([\w-]+)\]\] (.+)", picture, text)

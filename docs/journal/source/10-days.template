@@ -1,0 +1,7 @@
+# 10. Appendix: the list of days
+
+You only need this list to check that you have the same data as we do. Which days we used, and why we dropped some, is in [1.3](01-data.md#13-which-days-did-we-use).
+
+"Stops timed" is the part of the planned stops for which we could work out a time. The fingerprint is a hash of that day's raw files: if yours is the same, so is your data. The raw files come from two places. The history service gives past days, and the snapshot files are for recent days.
+
+{{days}}

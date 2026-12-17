@@ -20,12 +20,14 @@ That's not nothing, since a section only takes about 80 seconds to drive. We com
 
 ## 1.3 Which days did we use?
 
-Some days have hours with a lot of data missing. We dropped those days completely, because they would make some hours and days look different when they aren't.
+We used {{=days_used}} days, Sunday to Thursday, from 6:00 to 23:00. Together they have {{=passages_million}} million cases of a bus driving a section.
+
+We collected {{=days_left_out}} more days and dropped them. One is in Hanukkah, when traffic is different. The others had hours with a lot of data missing, and that would make some hours and days look different when they aren't. We dropped a day if, for any three hours, more than 15% of the usual rides or stop times were missing.
+
+{{dropped}}
 
 ![[days]] Rides and timed stops on each day. We dropped the grey ones.
 
 ![[timed-by-hour]] The same, by hour, for the days we kept. The band covers 80% of the days.
 
-We kept {{=days_used}} days and dropped {{=days_left_out}}. The [list of days](README.md#the-days) says why.
-
-Keep in mind that this is all autumn and early winter, with no Fridays, Saturdays or school holidays.
+Keep in mind that this is all autumn and early winter, with no Fridays, Saturdays or school holidays. All the days are listed in the [appendix](10-days.md).

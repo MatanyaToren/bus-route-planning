@@ -6,6 +6,7 @@ Things we said earlier that turned out to be wrong.
 
 | Date | What we said | What's true | What went wrong |
 |---|---|---|---|
+| 17 Dec 2026 | 7% to 21% of the sections have two clear groups of buses | It's 8% to 21% ([2.4](02-one-section.md#24-what-distribution-do-travel-times-follow)) | The search for the best two lognormals sometimes stopped too early, so now it starts from more places. The choice of the lognormal didn't change |
 | 17 Dec 2026 | Lines on the same section don't differ more than by chance | They do, by a few percent ([2.3](02-one-section.md#23-are-some-lines-slower-than-others)) | We only looked at one day, and a line has too few buses in a day |
 | 17 Dec 2026 | Buses look different mostly because our stop times are off | Our errors make them look more alike, if anything ([2.6](02-one-section.md#26-are-we-just-seeing-our-own-timing-errors)) | We assumed this and never measured it |
 | 17 Dec 2026 | In a jam, buses differ less from each other, as a percentage | They differ about as much as on a clear road ([7.3](07-next-bus.md#73-are-buses-less-predictable-in-traffic)) | We cut off very long times, and in a jam those are real. We now cut much later |

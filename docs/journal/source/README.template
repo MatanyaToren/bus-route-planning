@@ -47,6 +47,7 @@ Many figures have a log scale, because we care about ratios: 0.1 is about 10% sl
 7. [The next bus](07-next-bus.md)
 8. [Corrections](08-corrections.md)
 9. [Open questions](09-open-questions.md)
+10. [Appendix: the list of days](10-days.md)
 
 ## All the conclusions in one table
 
@@ -59,9 +60,3 @@ Every conclusion comes with a test that the code runs each time the journal is b
 All figures and numbers are made by code from these files. To redo everything, run `bash analysis/run_journal.sh`.
 
 {{results}}
-
-## The days
-
-We use {{=days_used}} days, Sunday to Thursday, from 06:00 to 23:00. Together they have {{=passages_million}} million cases of a bus driving a section. We dropped a day if, for any three hours, more than 15% of the usual rides or stop times were missing. The fingerprint is a hash of that day's raw files, so you can check that you have the same data.
-
-{{days}}

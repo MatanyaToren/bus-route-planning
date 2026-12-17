@@ -12,8 +12,9 @@ The question is the study's hypothesis: **the link between the travel times of c
 4. **The hour adds little once congestion is known,** but the test of this is not yet sharp, and 06:00 and the evening do not fit well.
 5. **On average there is no bend:** within each level of usual congestion, a neighbour takes on the same share of small and large departures.
 6. **But about a hundred places do bend, and they look like queues.** There the section *behind* stays free until the section ahead is about twice as slow, and then jams quickly.
-7. **The link is short.** It is strong for the next section (about 380 m), weak for the one after it, and nearly gone beyond 1–2 km.
-8. **A departure fades within hours.** Half of it is still there after half an hour, a fifth after two hours.
+7. **Connected sections that no line drives together are linked too, about half as strongly** (0.22 against 0.38 at the same distance). Their link also grows with congestion, and queues back up between them as well. The cause is the road, not buses bunching together.
+8. **The link is short.** It is strong for the next section (about 380 m), weak for the one after it, and nearly gone beyond 1–2 km.
+9. **A departure fades within hours.** Half of it is still there after half an hour, a fifth after two hours.
 
 ## What is measured
 
@@ -138,9 +139,50 @@ With thousands of pairs some look bent by luck. So we repeated the test on made-
 |---|---|---|---|---|---|---|
 | Correlation | 0.35 | 0.08 | 0.03 | 0.03 | 0.01 | 0.01 |
 
-- **The link belongs to the area, not to the line.** Sections that share no line have 0.28 when under 300 m apart, 0.09 at 300–600 m and 0.02 at 1–2 km. The two sides of a street have 0.24.
+- **Sections that share no line are linked too,** but less. See the next part.
 - **Duration:** a section's departure correlates with its own by 0.50 half an hour later, 0.33 after an hour, 0.22 after two, 0.12 after four and 0.07 after ten. This is much the same on clear and congested roads.
 - **Direction:** a slow section is followed by a slow section *ahead* of it (0.23 half an hour later) more than by one *behind* it (0.18). A queue that grows backwards would show the opposite. Half hours may be too coarse to see queues, and slow buses themselves move forward, so we draw no conclusion about the cause.
+
+## Connected sections that no line drives together
+
+*33 days: those above, with October from the 18th and 16 December. The count of queues uses 32 of them, without the 16th.*
+
+Sections near each other can be related in different ways, so we sorted all pairs whose middles are within 700 m by how their roads meet. The table compares pairs 200–400 m apart. "Same place" means within 50 m.
+
+| How the roads meet | Pairs | Correlation | Usually clear | Usually congested |
+|---|---|---|---|---|
+| One follows the other on some line | 8,868 | 0.38 | 0.33 ±0.01 | 0.52 ±0.01 |
+| **One follows the other, no common line** | 4,313 | **0.22** | 0.20 ±0.02 | 0.30 ±0.02 |
+| Both lead to the same place | 1,644 | 0.18 | 0.21 ±0.01 | 0.22 ±0.02 |
+| The roads touch or cross elsewhere | 4,784 | 0.17 | 0.16 ±0.01 | 0.24 ±0.01 |
+| Both leave the same place | 1,794 | 0.10 | 0.13 ±0.01 | 0.12 ±0.02 |
+| The roads do not touch | 114,002 | 0.12 | 0.11 ±0.01 | 0.18 ±0.02 |
+| *The two sides of one street* | 2,239 | 0.27 | 0.29 ±0.02 | – |
+| *Partly the same road* | 9,797 | 0.46 | 0.45 ±0.02 | 0.60 ±0.01 |
+
+The correlations in the third column have a standard error of 0.01.
+
+- **A connection matters without a common line,** but about half as much as with one. Roads at the same distance that do not touch have 0.12, so part of even the 0.22 is the neighbourhood as a whole.
+- **This link also grows with congestion,** from 0.20 to 0.30.
+- **Two roads leaving the same place are linked no more than roads that do not touch.** What lies ahead is shared, what lies behind is not.
+- **The buses are not the cause.** On the same line, the link is the same when under a quarter of the buses drive both sections (0.40 ±0.02) as when nearly all do (0.40 ±0.01). Buses bunching together would make the second larger. So it comes from the road. A likely reason for the weaker link without a common line is that little traffic makes that turn, but we have not measured traffic.
+
+**Queues back up across lines too.** A pair looks like a queue when its curve steepens by over three standard errors and ends in a clear rise (slope over 0.3):
+
+| Pair | Pairs tested | Look like a queue | by luck | Where the first section gets 2 times slower |
+|---|---|---|---|---|
+| Same line, the section behind | 5,778 | 120 (2.1%) | 18 | 7.9% |
+| Same line, the section ahead | 5,812 | 45 (0.8%) | 17 | 1.0% |
+| **No common line, the section behind** | 2,021 | **20 (1.0%)** | 6 | 3.5% |
+| No common line, the section ahead | 2,078 | 3 (0.1%) | 1 | 0.2% |
+| Roads cross | 2,148 | 13 (0.6%) | 2 | 0.8% |
+| Both lead to the same place | 942 | 3 (0.3%) | 1 | 0.7% |
+| Near, roads do not touch | 4,222 | 10 (0.2%) | 6 | 0.3% |
+| Over 8 km apart | 4,345 | 4 (0.1%) | 6 | 0.0% |
+
+![Queues without a common line](figures/bends_no_common_line.png)
+
+The direction is what makes the case: backwards it is common, forwards it is nearly absent, with or without a common line. Twenty pairs are few, and about six of them are probably luck.
 
 ## What this does and does not show
 
@@ -149,7 +191,7 @@ With thousands of pairs some look bent by luck. So we repeated the test on made-
 **Not shown:**
 - that the hour adds nothing beyond congestion;
 - that the link depends on the congestion of the day itself. The bent pairs suggest it for about a hundred places, but the test that takes off the usual of the hour is too weak to confirm it;
-- why neighbours are linked in general. A shared junction and buses bunching together would look the same here. Only the bent pairs point to queues;
+- why neighbours are linked in general. It is not buses bunching together, but a shared junction would look the same as a queue unless the pair bends;
 - anything about other seasons, Fridays, Saturdays or holidays.
 
 **For route planning, if it holds:** delays on consecutive sections add up more in congestion, twice over. Each section varies more, and they vary together. Treating sections as independent would understate the risk of arriving late most where it is highest.
@@ -162,6 +204,8 @@ With thousands of pairs some look bent by luck. So we repeated the test on made-
 
 ## Mistakes to avoid
 
+- **Do not take "no common line" to mean two different roads.** An express line and a local one can have different stops on the same street. An earlier version gave 0.28 for sections under 300 m apart with no common line; it included such pairs, whose correlation is 0.60.
+- **Do not count every steepening curve as a queue.** Some only fall less steeply, as two roads with opposite rush hours do.
 - **Do not compare a bus with a usual level that it helped to make.** An earlier version of the "bend" table did, and the largest slowdowns came out at 0.4–0.5 at every level of congestion. Taking the usual from other days changed this to 0.29, 0.37 and 0.46.
 - **Do not check the method by shifting the days of one section.** With few days the result is not expected to be zero. Use made-up data with a known answer.
 - **Do not rely on section numbers.** A running download adds routes and renumbers the sections. The scripts fix them at the start of a run, and saved results name sections by their stops and length.
@@ -172,6 +216,7 @@ With thousands of pairs some look bent by luck. So we repeated the test on made-
 |---|---|
 | 10 December | Hanukkah |
 | 18 and 19 November | the archive has almost no reports from about 22:00 on the 18th to 17:00 on the 19th |
+| 27 and 28 October | fewer rides on the 27th (66% of the usual in one part of the day), fewer timed stops on the 28th (76%) |
 | 23 November | in the repeat only: fewer timed stops than usual in one part of the day (83% of the usual) |
 | 29 November | morning reports are sparse; 68% of the usual stops could be timed in the worst part of the day. Cause unknown |
 
@@ -184,6 +229,8 @@ uv run python analysis/neighbours.py                                    all the 
 uv run python analysis/neighbours_figures.py docs/findings/figures      the figures, from the last run
 uv run python analysis/bends.py                                         pairs that bend, about 2 minutes
 uv run python analysis/bends_figures.py docs/findings/figures           their histograms
+uv run python analysis/roads_that_meet.py                               pairs by how their roads meet, about 4 minutes and 11 GB of memory
+uv run python analysis/queues.py                                        the count of queues, from the last two runs
 ```
 
 The measure itself is in `analysis/departures.py`.

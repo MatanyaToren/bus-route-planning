@@ -34,7 +34,7 @@ def prepare(days):
     level, above = usual(data)
     free = np.nanmin(level - above, axis=1)  # relative to the section's median
     sections = data.sections.with_columns(free=pl.Series(free)).filter(pl.col("free").is_finite())
-    rides = pl.concat([rides_of(d, data.on_patterns).with_columns(day=pl.lit(k, pl.Int32)) for k, d in enumerate(days)])
+    rides = pl.concat([rides_of(d, data.on_patterns).with_columns(pl.col("ride_id").hash(), day=pl.lit(k, pl.Int32)) for k, d in enumerate(days)])
     rides = rides.with_columns(x=(pl.col("x") - pl.col("x").median().over("section_id")).clip(-CLIP, CLIP)).join(sections.select("section_id", "s", "free"), on="section_id")
     return data, rides.select("s", "ride_id", pl.col("bin").cast(pl.Int32), "day", v=(pl.col("x") - pl.col("free")).exp())
 

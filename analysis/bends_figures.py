@@ -31,10 +31,10 @@ def with_section_ids(t, data):
 
 def chosen(data, place, how, minimum=0.6):
     """Clear bends, one per place: pairs that share a section with one already taken are passed over."""
-    t = pl.read_parquet(DATA_DIR / "analysis" / f"bends_plain_{place}.parquet").with_columns(z=pl.col("bend") / pl.col("bend_error"))
+    t = pl.read_parquet(DATA_DIR / "analysis" / f"{place}.parquet").with_columns(z=pl.col("bend") / pl.col("bend_error"))
     t = with_section_ids(t, data)
     if how == "steeper":
-        t = t.filter(pl.col("one_sign"), pl.col("bend") > minimum).sort("z", descending=True)
+        t = t.filter(pl.col("one_sign"), pl.col("bend") > minimum, pl.col("slope_slow") > 0.3).sort("z", descending=True)
     elif how == "flatter":
         t = t.filter(pl.col("one_sign"), pl.col("bend") < -minimum).sort("z")
     else:
@@ -73,9 +73,9 @@ def draw(rows, rides, data, title, file):
         at = np.linspace(r["low"], max(r["high"], r["low"] + 0.1), 30)
         z = at - r["centre_a"]
         ax.plot(at, r["centre_b"] + r["c0"] + r["c1"] * z + r["c2"] * z**2, color="#e34948", lw=2.5)
-        first, second = ("b", "a") if r["to_code_b"] == r["from_code_a"] else ("a", "b")
-        ax.set_title("\n".join(info[c] for c in (r[f"from_code_{first}"], r[f"to_code_{first}"], r[f"to_code_{second}"])), fontsize=9, color=MUTED)
-        where = {"b": "before", "a": "ahead"} if first == "b" else {"a": "before", "b": "ahead"}
+        where = {"b": "before", "a": "ahead"}
+        stops = [r["from_code_b"], r["to_code_b"], r["from_code_a"], r["to_code_a"]]
+        ax.set_title("\n".join(info[c] for k, c in enumerate(stops) if k == 0 or info[c] != info[stops[k - 1]]), fontsize=9, color=MUTED)
         ax.set_xlabel(f"section {where['a']}: time, × free road ({r['length_m_a']:.0f} m)", fontsize=9), ax.set_ylabel(f"section {where['b']}: time, × free road ({r['length_m_b']:.0f} m)", fontsize=9)
         ax.text(0.97, 0.03, f"slope {r['slope_clear']:.2f} → {r['slope_slow']:.2f}", transform=ax.transAxes, ha="right", fontsize=9, color=INK)
         ax.grid(False)
@@ -88,12 +88,13 @@ def main(folder):
     data = load(days)
     level, above = usual(data)
     free = data.sections.select("section_id", free=pl.Series(np.nanmin(level - above, axis=1)))
-    sets = [("behind", "steeper", "Slower ahead, then more than proportionally slower behind", "bends_steeper"), ("behind", "flatter", "The other section stops following", "bends_flatter"),
-            ("behind", "straight", "No bend", "bends_none")]  # fmt: skip
+    sets = [("bends_plain_behind", "steeper", "Slower ahead, then more than proportionally slower behind", "bends_steeper"), ("bends_plain_behind", "flatter", "The other section stops following", "bends_flatter"),
+            ("bends_plain_behind", "straight", "No bend", "bends_none"),
+            ("meet_1_earlier", "steeper", "The same between sections that no line drives one after the other", "bends_no_common_line")]  # fmt: skip
     picked = [chosen(data, place, how) for place, how, *_ in sets]
     wanted = {r[k] for rows in picked for r in rows for k in ("section_a", "section_b")}
-    rides = pl.concat([rides_of(d, data.on_patterns).with_columns(day=pl.lit(k)) for k, d in enumerate(days)])
-    rides = rides.with_columns(x=(pl.col("x") - pl.col("x").median().over("section_id"))).filter(pl.col("section_id").is_in(list(wanted))).join(free, on="section_id").with_columns(v=(pl.col("x") - pl.col("free")).exp())
+    rides = pl.concat([rides_of(d, data.on_patterns).filter(pl.col("section_id").is_in(list(wanted))).with_columns(day=pl.lit(k)) for k, d in enumerate(days)])
+    rides = rides.with_columns(x=(pl.col("x") - pl.col("x").median().over("section_id"))).join(free, on="section_id").with_columns(v=(pl.col("x") - pl.col("free")).exp())
     for (_, _, title, file), rows in zip(sets, picked):
         draw(rows, rides, data, title, folder / f"{file}.png")
 

@@ -24,9 +24,9 @@ SOURCE = JOURNAL / "source"
 
 
 def look(results, where):
-    """The value at a path such as luck:now/over 3.00/log."""
+    """The value at a path such as luck:now/over 3.00/log, or a setting the script ran with, such as tails:settings/least_buses."""
     name, path = where.split(":", 1)
-    v = results[name]["result"]
+    v = results[name]["made"] if path.startswith("settings/") else results[name]["result"]
     for step in path.split("/"):
         v = v[int(step)] if isinstance(v, list) else v[step]
     return v

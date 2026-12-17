@@ -7,6 +7,7 @@ When days are added and everything runs again, a conclusion whose condition fail
 import numpy as np
 
 WHERE = ["usually clear (under 1.25)", "in between", "usually congested (over 1.5)"]
+NAME = {"clear": "under 1.1", "heavy": "1.8–2.5", "jam": "over 2.5"}
 STATES = ["under 1.1", "1.1–1.25", "1.25–1.5", "1.5–1.8", "over 1.8"]
 DAYTIME = ["07–10", "10–14", "14–19"]
 
@@ -129,6 +130,25 @@ def at_level(r):
     return R(r, "by_congestion")["1_split"]["same_set"]
 
 
+def tail(r, k, level, key, i=2):
+    """tails.py: how far a tail lies from the median, in seconds, at one level (on the typical section, or a quantile over sections)."""
+    return R(r, "tails")[str(k)]["tails"][level][key][i]
+
+
+def limit(r, k, level, step, key="late", i=2):
+    return R(r, "tails")[str(k)]["limits"][level][step][key][i]
+
+
+def differs(r, k, what, level, key, i=2):
+    return R(r, "tails")[str(k)]["differs"][what][level][key][i]
+
+
+def ridge_q95(r, example, feature):
+    """The 95% limits of the groups in one ridge plot, lowest and highest."""
+    v = [g["quantiles"][2] for g in R(r, "ridges")["examples"][example][feature]]
+    return min(v), max(v)
+
+
 def arrival(r, key, i=2):
     return R(r, "arrivals")[key]["quantiles"][i]
 
@@ -184,6 +204,13 @@ CONCLUSIONS = {
         lambda r: min(pred(r, "+ the road now"), pred(r, "+ the ride so far")) - pred(r, "line and hour") >= 0.01 and pred(r, "+ road and ride") - pred(r, "line and hour") >= 0.03),
     "predict_little": ("Only a small part of one bus's travel time can be predicted, and once the congestion is known, almost nothing", "on days not learnt from, everything we tried together removes less than 25% of the variance on the typical section, and less than 5% within each of the four levels under 1.8",
         lambda r: pred(r, "+ road, ride and gap") < 0.25 and all(pred_level(r, n, "+ ride, road and gap") < 0.05 for n in STATES[:4])),
+    "tails_minutes": ("In heavy congestion the slow end is minutes from the median, on a clear road well under two", "on the typical section, the slowest 1% are over 150 s above the median in half hours over 2.5 and under 90 s in half hours under 1.1; over 3 sections in a row, the slowest 5% are over 300 s above it over 2.5",
+        lambda r: tail(r, 1, "over 2.5", "late_99") > 150 and tail(r, 1, "under 1.1", "late_99") < 90 and tail(r, 3, "over 2.5", "late_95") > 300),
+    "limits_jam": ("A limit learnt from the hour of the day fails in heavy congestion, and one from the last buses before it fails less", "on one and on three sections, in half hours over 2.5, the typical section has over 10% of its buses later than the 95% limit of its half hour, and fewer than that past the limit from the last buses; under 1.25 both are between 2% and 7%",
+        lambda r: all(limit(r, k, "over 2.5", "the half hour") > 0.10 and limit(r, k, "over 2.5", "the last buses") < limit(r, k, "over 2.5", "the half hour") for k in (1, 3))
+        and all(0.02 < limit(r, 1, s, st) < 0.07 for s in ("under 1.1", "1.1–1.25") for st in ("the half hour", "the last buses"))),
+    "differs_jam": ("At the same level of congestion, lines and hours of the day differ much more in a heavy jam than on a clear road, at the median and at the slow end", "on one section, the typical difference between lines and between half hours, in the median and in the 95% limit, is over 2 times as large over 2.5 as under 1.1; and on a tenth of the sections the lines' 95% limits differ by over 40 s over 2.5",
+        lambda r: all(differs(r, 1, w, "over 2.5", key) > 2 * differs(r, 1, w, "under 1.1", key) for w in ("line", "half hour") for key in ("median", "limit_95")) and differs(r, 1, "line", "over 2.5", "limit_95", 4) > 40),
     "hour_not_groups": ("Taking one hour of the day at a time doesn't remove the second group of buses", "with 250 buses for learning and 250 for judging in every case, at each of the four levels under 1.8, two lognormals are clearly better in at least 15% of the hours, and at least 0.8 times as often as in half hours of the same congestion taken together",
         lambda r: all(h["two_better"] >= 0.15 and h["two_better"] >= 0.8 * c["two_better"] for h, c in zip(list(R(r, "families_hour_250")["1"]["by_state"].values())[:4], list(R(r, "families_state_250")["1"]["by_state"].values())[:4]))),
     "not_percent": ("Buses differ neither by a fixed percentage nor by a fixed number of seconds", "on one section, when a section takes longer, the differences between buses in seconds grow with a typical slope (on a log scale) between 0.5 and 0.9, and three quarters of the sections are under 1; on 3 and 8 sections the typical slope is lower still",
@@ -285,6 +312,12 @@ NUMBERS = {
     **{f"early_{k}_level": (lambda r, n=n: f"{100 * early(by_level(r)[-1], n, 6):.1f}") for k, n in (("one", "lognormal"), ("two", "two lognormals"))},
     **{f"jam_off_{k}": (lambda r, n=n, v=v: f"{100 * off(v(r)[-1], n):.1f}") for k, n in (("two", "two lognormals"), ("any", "no family (smoothed)")) for v in [states]},
     **{f"jam_off_{k}_level": (lambda r, n=n: f"{100 * off(by_level(r)[-1], n):.1f}") for k, n in (("two", "two lognormals"), ("any", "no family (smoothed)"))},
+    **{f"tail_{k}_{s}_{key}": seconds(lambda r, k=k, s=s, key=key: tail(r, k, NAME[s], key)) for k in (1, 3, 8) for s in ("clear", "jam", "heavy") for key in ("late_95", "late_99", "early_95", "early_99", "median") if not (k == 8 and s == "jam")},
+    **{f"limit_{k}_{s}_{n}": percent(lambda r, k=k, s=s, st=st: limit(r, k, NAME[s], st)) for k in (1, 3) for s in ("clear", "jam") for n, st in (("section", "the section"), ("hour", "the half hour"), ("last", "the last buses"), ("level", "the level"), ("line", "level and line"))},
+    **{f"how_late_{k}_{n}": seconds(lambda r, k=k, st=st: limit(r, k, "over 2.5", st, "how_late")) for k in (1, 3) for n, st in (("hour", "the half hour"), ("last", "the last buses"), ("level", "the level"))},
+    **{f"differs_{k}_{w[:4]}_{key}_{s}": seconds(lambda r, k=k, w=w, key=key, s=s: differs(r, k, w, NAME[s], key)) for k in (1, 3) for w in ("line", "half hour") for key in ("median", "limit_95") for s in ("clear", "jam")},
+    **{f"differs_{k}_{w[:4]}_top_jam": seconds(lambda r, k=k, w=w: differs(r, k, w, "over 2.5", "limit_95", 4)) for k in (1, 3) for w in ("line", "half hour")},
+    **{f"ridge_{e}_{n}": (lambda r, e=e, f=f: " to ".join(f"{v:.0f}" for v in ridge_q95(r, e, f))) for e in (0, 1, 2) for n, f in (("last", "the last buses"), ("hour", "the hour"), ("line", "the line"), ("ride", "its ride so far"), ("gap", "the gap"))},
     "least_in_half_hour": lambda r: str(r["by_congestion"]["made"]["settings"]["least_in_half_hour"]),
     **{f"pred_{k}": (lambda r, k=k: str(r["predict"]["made"]["settings"][k])) for k in ("road_buses", "sections_before", "least_buses", "least_buses_per_half")},
     **{f"late_s_{k}": (lambda r, n=n: f"{states(r)[-1]['families'][n]['seconds_off'][1][2]:.0f}") for k, n in (("one", "lognormal"), ("two", "two lognormals"))},

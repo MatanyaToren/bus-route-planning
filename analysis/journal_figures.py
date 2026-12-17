@@ -1,5 +1,6 @@
 """Every figure and illustration of the journal, drawn from saved results only. FIGURES names each, with the results it uses."""
 
+import re
 from datetime import date
 
 import matplotlib
@@ -417,6 +418,105 @@ def families_split(m, hour, state):
     names = list(m["1"]["by_state"])
     ax.set_xticks(range(len(names)), names), ax.set_ylim(0, None), ax.legend(loc="upper left", fontsize=8.5, title="buses taken together", title_fontsize=8.5)
     named(ax, "Does taking one hour at a time remove the second group?", NOW, "% of the cases where two lognormals\nare clearly better than one")
+    return fig
+
+
+def ridge(ax, rows, top, step, title, label_left=True):
+    """One ridge per group: its distribution of travel times (each scaled to its own peak), with the median (white), the 5% and 95% limits (black) and the 99% one (red)."""
+    t = (np.arange(top // step + 1) + 0.5) * step
+    for i, r in enumerate(rows):
+        n = np.convolve(np.array(r["counts"], float), [0.25, 0.5, 0.25], mode="same")  # a light smoothing over neighbouring bars
+        d = n / n.max() * 1.5
+        color = CONGESTION(0.25 + 0.7 * i / max(len(rows) - 1, 1))
+        ax.fill_between(t, i, i + d, color=color, alpha=0.85, lw=0, zorder=len(rows) - i), ax.plot(t, i + d, color=PAPER, lw=0.8, zorder=len(rows) - i)
+        q5, q50, q95, q99 = r["quantiles"]
+        ax.plot([q50, q50], [i, i + 0.5], color=PAPER, lw=2, zorder=50), ax.plot([q5, q5], [i, i + 0.4], color=INK, lw=1.4, zorder=50), ax.plot([q95, q95], [i, i + 0.4], color=INK, lw=1.4, zorder=50)
+        ax.plot([q99, q99], [i, i + 0.4], color=RED, lw=1.4, zorder=50)
+    ax.set_yticks(np.arange(len(rows)) + 0.15, [f"{r['name']} ({r['buses']:,})" for r in rows], fontsize=7.5)
+    ax.set_xlim(0, top), ax.set_ylim(-0.2, len(rows) + 1.2), ax.grid(axis="y", visible=False)
+    named(ax, title, "seconds on the section", "group (buses)" if label_left else " ")
+    ax.title.set_fontsize(9.5)
+
+
+def ridges_of(e):
+    rows_h = e["the hour"]
+    fig = plt.figure(figsize=(10.5, 9.2))
+    grid = fig.add_gridspec(2, 3, height_ratios=[1.25, 1])
+    ridge(fig.add_subplot(grid[0, 0]), e["the last buses"], e["top"], e["step"], "By the level the last buses showed")
+    ridge(fig.add_subplot(grid[0, 1:]), rows_h, e["top"], e["step"], "By the hour of the day", False)
+    for j, (f, title) in enumerate((("the line", "By line"), ("its ride so far", "By this bus on its last sections"), ("the gap", "By gap to its line's last bus"))):
+        ax = fig.add_subplot(grid[1, j])
+        if e[f]:
+            ridge(ax, e[f], e["top"], e["step"], f"{title}, at {e['line_level'] if f == 'the line' else e['level']}", j == 0)
+        else:
+            ax.axis("off")
+    fig.suptitle(f"{e['why'].capitalize()} section: from {rtl(e['stops'][0])} to {rtl(e['stops'][1])} ({e['buses']:,} buses)\nEach ridge is the travel times of one group. White: median; black: the fastest and the slowest 5%; red: the slowest 1%. Bottom row: half hours at one level of congestion",
+                 fontsize=9.5, fontweight="bold", x=0.01, ha="left")
+    return fig
+
+
+for _i, _name in enumerate(("ridges-busiest", "ridges-jammed", "ridges-typical")):
+    figure(_name, "ridges")(lambda m, i=_i: ridges_of(m["examples"][i]))
+
+
+def _per_level(ax, rows, names, key, color, label, ls="-", band=True):
+    """A measure per level of congestion: the median section (line) and the middle half of the sections (band)."""
+    here = [i for i, n in enumerate(names) if n in rows and key in rows[n]]
+    q = np.array([rows[names[i]][key] for i in here])
+    if band:
+        ax.fill_between(here, q[:, 1], q[:, 3], color=color, alpha=0.14, lw=0)
+    ax.plot(here, q[:, 2], ls=ls, marker="o", ms=4, color=color, mec=PAPER, label=label)
+
+
+@figure("tails", "tails")
+def tails(m):
+    names = m["levels"]
+    fig, axes = plt.subplots(1, 3, figsize=(10.5, 4.2), sharey=False)
+    for ax, k in zip(axes, ("1", "3", "8")):
+        rows = m[k]["tails"]
+        for key, color, label, ls in (("late_99", RED, "slowest 1%: above the median by", "-"), ("late_95", JAM, "slowest 5%", "-"), ("early_95", GREEN, "fastest 5%: below the median by", "--"), ("early_99", ORANGE, "fastest 1%", "--")):
+            _per_level(ax, rows, names, key, color, label, ls)
+        ax.set_xticks(range(len(names)), names, rotation=35, ha="right"), ax.set_ylim(0, None)
+        named(ax, f"{k} section{'s' if k != '1' else ''} in a row", "level of congestion of the half hour", "seconds from the median" if k == "1" else " ")
+    axes[0].legend(loc="upper left", fontsize=7.5)
+    fig.suptitle("How far the slowest and the fastest buses are from the median, in seconds\nEach section and level by itself; line: the median section, band: the middle half of the sections", fontsize=10, fontweight="bold", x=0.01, ha="left")
+    return fig
+
+
+@figure("limits", "tails")
+def limits(m):
+    names = m["levels"]
+    fig, axes = plt.subplots(2, 2, figsize=(10.5, 6.6), sharex=True)
+    steps = (("the section", GREY, "the section only"), ("the half hour", MIDDLE, "the half hour of the day"), ("the last buses", ORANGE, "the last buses before it"), ("level and line", GREEN, "level and line (known after)"), ("the level", JAM, "the level (known after)"))
+    for j, k in enumerate(("1", "3")):
+        rows = m[k]["limits"]
+        here = [i for i, n in enumerate(names) if n in rows]
+        for st, color, label in steps:
+            axes[0, j].plot(here, [100 * rows[names[i]][st]["late"][2] for i in here], "o-", ms=4, color=color, mec=PAPER, label=label)
+            axes[1, j].plot(here, [rows[names[i]][st]["how_late"][2] for i in here], "o-", ms=4, color=color, mec=PAPER)
+        axes[0, j].axhline(5, color=INK, lw=0.9, ls="--"), axes[0, j].text(0, 6, "meant: 5%", fontsize=8, color=MUTED)
+        named(axes[0, j], f"{k} section{'s' if k != '1' else ''}: buses later than the 95% limit", "level of congestion of the half hour", "% of the buses (median section)")
+        named(axes[1, j], f"{k} section{'s' if k != '1' else ''}: how late they are then", "level of congestion of the half hour", "seconds past the limit (median section)")
+        axes[1, j].set_xticks(range(len(names)), names, rotation=35, ha="right"), axes[1, j].set_ylim(0, None)
+    axes[0, 0].legend(loc="upper left", fontsize=8, title="the limit is learnt from", title_fontsize=8)
+    return fig
+
+
+@figure("what-differs", "tails")
+def what_differs(m):
+    names = m["levels"]
+    fig, axes = plt.subplots(2, 2, figsize=(10.5, 6.6), sharex=True)
+    for i, k in enumerate(("1", "3")):
+        for j, (key, title) in enumerate((("median", "the median"), ("limit_95", "the 95% limit"))):
+            ax = axes[i, j]
+            for what, color in (("line", GREEN), ("half hour", PURPLE)):
+                rows = m[k]["differs"][what]
+                _per_level(ax, rows, names, key, color, f"{what}s")
+                here = [n for n in names if n in rows]
+                ax.plot([names.index(n) for n in here], [rows[n][key][4] for n in here], ls=":", color=color, lw=1.5, label=f"{what}s, top tenth of the sections")
+            ax.axhline(0, color=INK, lw=0.8), ax.set_xticks(range(len(names)), names, rotation=35, ha="right")
+            named(ax, f"{k} section{'s' if k != '1' else ''}: how far apart {title} is", "level of congestion of the half hour", "seconds (chance taken out)")
+    axes[0, 0].legend(loc="upper left", fontsize=8, title="at the same level, on the same section", title_fontsize=8)
     return fig
 
 
@@ -853,10 +953,17 @@ def bends_count(r):
     return fig
 
 
+def rtl(text):
+    """Hebrew drawn in the right order: matplotlib lays every text out left to right, so the letters are turned around, but not the numbers."""
+    if not re.search("[\u0590-\u05ff]", text):
+        return text
+    return re.sub(r"\d+", lambda m: m.group(0)[::-1], text[::-1])
+
+
 def _short(name, most=17):
     """The street before the crossing, cut where it is still too long."""
     name = name.split("/")[0].strip() if len(name) > most else name
-    return name if len(name) <= most else name[: most - 1] + "…"
+    return rtl(name if len(name) <= most else name[: most - 1] + "…")
 
 
 def _examples(rows, title):

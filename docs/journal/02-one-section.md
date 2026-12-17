@@ -298,7 +298,7 @@ At a known level, almost nothing helps. On a nearly free road, everything togeth
 
 So what we know in advance is mostly how congested the road will be, and the half hour of the day is how we know it. Once the congestion is known, nothing we tried says much about which bus will be the slow one. For a passenger, that means the forecast has to be the whole distribution at that level of congestion. A better average won't help much.
 
-We only tried simple forecasts with straight lines, and someone may find more. The bus's last sections are measured with our stop times, and their errors make them look less useful than they are. And this is for one section. Over a longer ride, the bus's own speed may count for more ([2.8](#28-what-makes-one-bus-slower-than-the-next)).
+These are shares of the variance over all buses, and those are dominated by the ordinary bus. In a jam, the line, the hour and the last buses matter far more, as [2.9](#29-when-is-a-bus-minutes-late) shows. We only tried simple forecasts with straight lines, and someone may find more. The bus's last sections are measured with our stop times, and their errors make them look less useful than they are. And this is for one section. Over a longer ride, the bus's own speed may count for more ([2.8](#28-what-makes-one-bus-slower-than-the-next)).
 
 ### Percent or seconds?
 
@@ -480,3 +480,81 @@ How large is it in practice? On one section, buses in the same half hour differ 
 To find out how much is really luck, we first have to fix the stop times, and then do this again.
 
 This is about how a bus differs from the others around it. It doesn't mean live data is useless. Live data tells us how the road is, and on congested roads that's most of it ([2.5](#25-how-much-would-it-help-to-know-the-road)).
+
+## 2.9 When is a bus minutes late?
+
+You pointed out that the tails matter more than the whole population: a bus 20 seconds slower than usual costs a passenger little, a bus 5 minutes slower in heavy congestion costs a lot. And a feature like the line can mean little over all buses and a lot in a jam, or on an empty road. The shares of variance in [2.5](#25-how-much-would-it-help-to-know-the-road) can't show that, because they are dominated by the ordinary bus. So here we look at the two ends of the distribution, in seconds, at each level of congestion separately.
+
+Every half hour of every day gets a level of congestion from its other buses, as in [2.5](#buses-at-the-same-level-of-congestion). Then, for each section by itself and each level, we take the travel times of all its buses at that level and see how far the slowest 5% and 1%, and the fastest 5% and 1%, are from the median. We do the same for 3 and 8 sections in a row, where a ride starts to take many minutes. A section counts at a level when it has at least 200 buses there, on at least 10 days. (These measurements use the corrected stop times.)
+
+### How long are the tails?
+
+![How far the slowest and the fastest buses are from the median, at each level of congestion of the half hour](figures/tails.png)
+
+*How far the slowest and the fastest buses are from the median, at each level of congestion of the half hour. Solid: the slow end; dashed: the fast end.*
+
+<sub>Data: [tails](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 216d6b79cd02</sub>
+
+On a clear road (under 1.1), the slowest 1% of the buses on the typical section are 81 seconds above the median. In half hours over 2.5 they are 328 seconds above it, around a median of 215 seconds. Over 3 sections in a row, in half hours over 2.5, the slowest 5% are 338 seconds above the median and the slowest 1% 522. Over 8 sections at 1.8 to 2.5 it's 346 and 511 seconds.
+
+> **In heavy congestion the slow end is minutes from the median, on a clear road well under two.** ✓ holds
+
+The fast end grows too. In half hours over 2.5, the fastest 1% of the buses on one section are 152 seconds faster than the median. That's what makes you miss a bus: on this one section, one bus in a hundred is more than two minutes ahead of the median.
+
+### Can we say in advance where the limits are?
+
+A passenger who wants to be late only once in twenty times needs to know the limit that 95% of the buses stay under. We learnt that limit on every other day and judged it on the days between, and the other way round. The limit was learnt from all the section's buses, from those at the same half hour of the day, or from the buses that came when the last buses before them (up to 3 of any line, in the 30 minutes before) showed the same level of congestion. For comparison, also from the buses at the level that the half hour turned out to have, and from those of the same line at that level. Those two can't be known in advance, but they show what's possible. A limit needs at least 40 buses to learn from, or the one before it is used.
+
+![Top: the share of the buses later than the 95% limit, which should be 5% (dashed)](figures/limits.png)
+
+*Top: the share of the buses later than the 95% limit, which should be 5% (dashed). Bottom: how many seconds late they are when they are. Each point is the median over the sections at that level.*
+
+<sub>Data: [tails](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 216d6b79cd02</sub>
+
+On a clear road every one of these limits works: on the typical section, 5% of the buses are later than the limit of their half hour, and 3% later than the one from the last buses. In half hours over 2.5 it's different. Then 42% of the buses are later than the section's own limit, 18% later than their half hour's, and 13% later than the limit from the last buses. Those that are late are late by 86 and 78 seconds. Over 3 sections, the half hour's limit fails 24% of the buses, by 159 seconds, and the last buses' limit 12%, by 117 seconds. Only the level of the half hour, known afterwards, gets it right (5% on one section).
+
+> **A limit learnt from the hour of the day fails in heavy congestion, and one from the last buses before it fails less.** ✓ holds
+
+So in a jam, the hour of the day isn't enough to place the slow limit, and the last buses help where it matters most. That's the opposite of the impression from [2.5](#what-can-tell-us-how-long-one-bus-will-take), where the last buses added only a little over all buses.
+
+### Do lines and hours matter more in a jam?
+
+At the same level of congestion, on the same section, we compared the lines with each other and the half hours of the day with each other: how far apart their medians are, and how far apart their 95% limits. Each was worked out on both halves of the days, and only what the two halves have in common counts, so that chance doesn't.
+
+![At the same level of congestion on the same section: how far apart the medians (left) and the 95% limits (right) of the lines (green) and of the half hours of the day (purple) are](figures/what-differs.png)
+
+*At the same level of congestion on the same section: how far apart the medians (left) and the 95% limits (right) of the lines (green) and of the half hours of the day (purple) are. Line and band: the median section and the middle half of the sections; dotted: the tenth of the sections where they differ most.*
+
+<sub>Data: [tails](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 216d6b79cd02</sub>
+
+On a clear road the lines' 95% limits differ by 6 seconds on the typical section, and in half hours over 2.5 by 15 seconds. On a tenth of the sections they differ there by more than 48 seconds. The 95% limits of the half hours of the day differ by 8 seconds on a clear road and by 25 seconds over 2.5, and on a tenth of the sections there by more than 88. Over 3 sections the lines' limits differ by 20 seconds in heavy congestion, and on a tenth of the stretches by more than 59.
+
+> **At the same level of congestion, lines and hours of the day differ much more in a heavy jam than on a clear road, at the median and at the slow end.** ✓ holds
+
+So yes: the line and the hour of the day are worth little on a clear road and much more in a jam, and on some sections a lot. One caution: the class over 2.5 has no upper end, so its half hours can still differ a lot in how jammed they are, and part of what looks like the hour or the line there may be that. In heavy congestion there are few sections with enough buses of several lines, so the middle half of the sections reaches below zero there; we know the size on the typical section, but not well for any one section.
+
+### Ridge plots of three sections
+
+You asked to see each feature against the travel time itself. A ridge plot does that: one histogram of travel times for each value of the feature, stacked. We draw them for single sections, never sections together: the busiest, the one with the most buses in heavy congestion, and a typical one. The top row uses all the buses of the section. The bottom row holds the level of congestion fixed, so that we see what the line, the bus's own last sections and the gap to its line's last bus do beyond the congestion.
+
+![The section with the most buses in heavy congestion.](figures/ridges-jammed.png)
+
+*The section with the most buses in heavy congestion.*
+
+<sub>Data: [ridges](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 67b7f509c3d6</sub>
+
+![The busiest section.](figures/ridges-busiest.png)
+
+*The busiest section.*
+
+<sub>Data: [ridges](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 67b7f509c3d6</sub>
+
+![A typical section, at the median number of buses among those with at least 2,000.](figures/ridges-typical.png)
+
+*A typical section, at the median number of buses among those with at least 2,000.*
+
+<sub>Data: [ridges](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 67b7f509c3d6</sub>
+
+On the most jammed section, from תיכון חדש רבין/דרך נמיר to דרך נמיר/ז'בוטינסקי, the limit of the slowest 5% goes from 134 to 539 seconds, depending on how slow the last buses before them were, and from 113 to 629 seconds depending on the hour. At a fixed level of congestion (over 2.5), it goes from 500 to 605 seconds between the lines, from 520 to 609 seconds with the gap to the line's last bus, and only from 523 to 566 seconds with how slow the bus was on its last sections. On the busiest section the lines differ as well, and one of them has two peaks of its own.
+
+These are three sections. The general statements are the ones above, measured on every section by itself. Two things are left out here. We judged only one limit, the slowest 5%; the slowest 1% needs more buses per section than most have at a level. And we haven't yet combined the sections of a whole ride, which is where a passenger's minutes add up.

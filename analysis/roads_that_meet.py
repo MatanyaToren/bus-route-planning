@@ -14,14 +14,14 @@ Only the first may share a line. "Same place" is within 50 m.
 uv run python analysis/roads_that_meet.py
 """
 
-import json
 import sys
 
 import numpy as np
 import polars as pl
-from bends import Cells, measure, prepare, say
-from departures import along_a_line, load, ordinary_days
+from bends import Cells, examples, measure, prepare, say, summary, with_stops
+from departures import CAP, LEFT_OUT, along_a_line, load, ordinary_days
 from neighbours import Half, both_halves, corr, text
+from provenance import save
 from scipy.spatial import cKDTree
 
 from transit.config import DATA_DIR
@@ -106,6 +106,19 @@ def buses_in_common(data, a, b):
     return shared / np.array([max(1, min(of.get(x, 1), of.get(y, 1))) for x, y in zip(a.tolist(), b.tolist())])
 
 
+def drawings(data, met):
+    """One real pair of every kind, for an illustration: the roads of both sections, in metres."""
+    points, _, owner = roads_of(data)
+    length = data.sections["length_m"].to_numpy()
+    out = {}
+    for k, name in enumerate(KINDS):
+        t = met.filter(pl.col("kind") == k, pl.col("apart_m").is_between(200, 400))
+        fine = (np.minimum(length[t["a"]], length[t["b"]]) > 250) & (np.maximum(length[t["a"]], length[t["b"]]) < 600) & ((t["shared"].to_numpy() > 0.4) | (k != 6))
+        r = t.filter(pl.Series(fine)).sort("a", "b").sample(1, seed=3).to_dicts()[0]
+        out[name] = [np.round(points[owner == r[s]]) for s in "ab"]
+    return out
+
+
 def main():
     days = ordinary_days()
     data = load(days)
@@ -113,7 +126,7 @@ def main():
     print(f"\n{len(days)} days. Pairs with middles within 700 m, by how the roads meet")
     parts = list(range(0, len(days), 2)), list(range(1, len(days), 2))
     halves = [Half(data, parts[0], parts[1]), Half(data, parts[1], parts[0])]
-    result = {"days": [str(d) for d in days], "kinds": {}}
+    result = {"kinds": {}, "drawings": drawings(data, met)}
     print(f"{'':16s} {'pairs':>7s} {'apart':>6s}  {'all':>11s}  {'200–400 m':>11s}  {'clear':>11s}  {'congested':>11s}")
     for k, name in enumerate(KINDS):
         t = met.filter(pl.col("kind") == k)
@@ -139,25 +152,25 @@ def main():
         row = [both_halves([corr(q, here * m(q)) for q in p]) for m in (lambda q: 1, lambda q: state(q, (0, 1)), lambda q: state(q, (3, 4)))]
         result["in_common"].append({"low": low, "high": high, "pairs": int(here.sum()), "link": row})
         print(f"  {low:.0%}-{min(high, 1):.0%}  {here.sum():5,d} pairs  " + "  ".join(text(v) for v in row), flush=True)
-    (DATA_DIR / "analysis" / "roads_that_meet.json").write_text(json.dumps(result, indent=1))
-
-    if "--no-bends" in sys.argv:
-        return
     del halves, p
     section_of = data.sections.select("section_id", "s")
     data, rides = prepare(days)
     assert data.sections.select("section_id", "s").equals(section_of), "new routes arrived during the run: run it again"
+    result["bends"] = {}
     shape = (len(data.sections), data.total.shape[2], len(days))
     for k in (0, 1, 2, 3, 4, 7):
         t = met.filter(pl.col("kind") == k)
         t = t.sample(min(len(t), MOST), seed=0)
         a, b = t["a"].to_numpy(), t["b"].to_numpy()
-        for order, one, two in (("the later by the earlier", a, b), ("the earlier by the later", b, a)) if k <= 1 else (("", a, b),):
+        for order, one, two in (("the section ahead", a, b), ("the section behind", b, a)) if k <= 1 else (("", a, b),):
             found = measure(Cells(rides, shape, one, two), np.random.default_rng(0))
-            for side in "ab":
-                found = found.join(data.sections.select(pl.col("s").cast(pl.Int64).alias(side), pl.col("from_code", "to_code", "length_m").name.suffix(f"_{side}")), on=side, how="left")
+            found = with_stops(found, data)
             found.write_parquet(DATA_DIR / "analysis" / f"meet_{k}_{'later' if one is a else 'earlier'}.parquet")
-            say(f"{KINDS[k]} {order}", found)
+            r = result["bends"][f"{KINDS[k]}{', ' + order if order else ''}"] = summary(found)
+            say(f"{KINDS[k]} {order}", r)
+            if k == 1 and one is b:
+                result["examples"] = examples(found, "queue", data, rides)
+    save("roads_that_meet", result, __file__, days, LEFT_OUT, cap=CAP, same_place_m=SAME_PLACE_M, on_road_m=ON_ROAD_M, most_pairs=MOST)
 
 
 if __name__ == "__main__":

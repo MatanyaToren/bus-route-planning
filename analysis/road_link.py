@@ -36,33 +36,42 @@ def compare(rng, stretch, pairs):
     return np.concatenate(rows)
 
 
+def measure(day):
+    rng = np.random.default_rng(1)
+    rides = stretches(day).with_columns(evening=pl.col("h").is_in([21, 22, 23]))
+    rides = rides.filter(pl.len().over("key") >= 150, pl.col("evening").sum().over("key") >= 12)
+    rides = rides.with_columns(c=pl.col("x") - pl.col("x").filter(pl.col("evening")).median().over("key"), group=pl.col("ride_id").hash(7) % 4)
+    stretch, starting = {}, {}
+    for (key,), g in rides.group_by("key", maintain_order=True):
+        stretch[key] = {c: g[c].to_numpy() for c in ("t", "c", "h", "group")} | {"cell": (g["cell_y"][0], g["cell_x"][0]), "ends": g["last_stop"][0]}
+        starting.setdefault(g["first_stop"][0], []).append(key)
+    keys = list(stretch)
+    touching = [(j, i) for j in keys for i in starting.get(stretch[j]["ends"], [])]
+    far = []
+    for j, _ in touching:
+        for k in rng.integers(0, len(keys), 20):
+            if max(abs(p - q) for p, q in zip(stretch[keys[k]]["cell"], stretch[j]["cell"])) >= FAR_CELLS:
+                far.append((j, keys[k]))
+                break
+    found = {"stretches": len(keys), "touching": len(touching)}
+    for name, pairs in (("touching, downstream", touching), ("touching, upstream", [(i, j) for j, i in touching]), ("over 8 km apart", far)):
+        pair, place, sets_bin, one, two, y = compare(rng, stretch, pairs).T
+        bin_ = np.digitize(sets_bin, EDGES)
+        (one, size), (two, _), (y, _) = (centred(v, pair * 10 + bin_) for v in (one, two, y))
+        ok = size >= 4
+        sums = by_place(place[ok], bin_[ok], 4, ((one + two) * y)[ok], (2 * one * two)[ok])
+        est, low, high = with_interval(sums, lambda s: s[:, 0] / s[:, 1])
+        found[name] = [est.tolist(), low.tolist(), high.tolist()]
+    return found
+
+
 def main():
     for day in days_from_command_line(__doc__):
-        rng = np.random.default_rng(1)
-        rides = stretches(day).with_columns(evening=pl.col("h").is_in([21, 22, 23]))
-        rides = rides.filter(pl.len().over("key") >= 150, pl.col("evening").sum().over("key") >= 12)
-        rides = rides.with_columns(c=pl.col("x") - pl.col("x").filter(pl.col("evening")).median().over("key"), group=pl.col("ride_id").hash(7) % 4)
-        stretch, starting = {}, {}
-        for (key,), g in rides.group_by("key", maintain_order=True):
-            stretch[key] = {c: g[c].to_numpy() for c in ("t", "c", "h", "group")} | {"cell": (g["cell_y"][0], g["cell_x"][0]), "ends": g["last_stop"][0]}
-            starting.setdefault(g["first_stop"][0], []).append(key)
-        keys = list(stretch)
-        touching = [(j, i) for j in keys for i in starting.get(stretch[j]["ends"], [])]
-        far = []
-        for j, _ in touching:
-            for k in rng.integers(0, len(keys), 20):
-                if max(abs(p - q) for p, q in zip(stretch[keys[k]]["cell"], stretch[j]["cell"])) >= FAR_CELLS:
-                    far.append((j, keys[k]))
-                    break
-        print(f"\n{day}: {len(keys)} stretches, {len(touching)} touching pairs. Slope [90% interval], by congestion on the other stretch")
-        for name, pairs in (("touching, downstream", touching), ("touching, upstream", [(i, j) for j, i in touching]), ("over 8 km apart", far)):
-            pair, place, sets_bin, one, two, y = compare(rng, stretch, pairs).T
-            bin_ = np.digitize(sets_bin, EDGES)
-            (one, size), (two, _), (y, _) = (centred(v, pair * 10 + bin_) for v in (one, two, y))
-            ok = size >= 4
-            sums = by_place(place[ok], bin_[ok], 4, ((one + two) * y)[ok], (2 * one * two)[ok])
-            est, low, high = with_interval(sums, lambda s: s[:, 0] / s[:, 1])
+        r = measure(day)
+        print(f"\n{day}: {r.pop('stretches')} stretches, {r.pop('touching')} touching pairs. Slope [90% interval], by congestion on the other stretch")
+        for name, (est, low, high) in r.items():
             print(f"  {name:22s}" + "  ".join(f"{NAMES[b]}: {est[b]:.2f} [{low[b]:.2f}, {high[b]:.2f}]" for b in range(4)))
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -3,21 +3,19 @@
 Everything is measured between different buses (see departures.py). Usual congestion comes from one half of the days and departures
 from the other half, then the halves swap, so that one bad day cannot raise both. City-wide departures are taken off unless said.
 
-uv run python analysis/neighbours.py            prints the tables, and saves them for neighbours_figures.py
+uv run python analysis/neighbours.py            prints the tables, and saves them
 """
 
-import json
 import sys
 
 import numpy as np
 from departures import (
-    BIN_MIN, FIRST_MIN, along_a_line, centre, correlation_from, covariance, jackknife, load, opposite, ordinary_days, pooled, usual,
+    BIN_MIN, CAP, FIRST_MIN, LEFT_OUT, VARIANT, along_a_line, centre, correlation_from, covariance, jackknife, load, opposite, ordinary_days, pooled, usual,
     weekday_share, weight, without_a_common_line, without_city,
 )  # fmt: skip
 
-from transit.config import DATA_DIR
+from provenance import save
 
-OUT = DATA_DIR / "analysis" / "neighbours.json"
 EDGES = [1.1, 1.25, 1.5, 1.8]
 STATES = ["under 1.1", "1.1–1.25", "1.25–1.5", "1.5–1.8", "over 1.8"]
 PERIODS, PERIOD_STARTS = ["06–07", "07–10", "10–14", "14–19", "19–23"], [7, 10, 14, 19]
@@ -136,7 +134,6 @@ def made_up(half, a, b, truth, seed):
 
 def main():
     days = ordinary_days()
-    note("days", [f"{d}" for d in days])
     data = load(days)
     buses = data.count.sum(0)
     print(f"\n{len(days)} days, {len(data.sections):,} sections, {buses.sum():,.0f} bus passages\n")
@@ -310,8 +307,7 @@ def main():
             lines[name] = on_the_day(made, pa, pb, states)
             print_on_the_day(f"made up, {name}", lines[name])
         result["check"].append({"truth": truth, "by_state": links, "on_the_day": lines})
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(result, indent=1))
+    save(f"neighbours{VARIANT}", result, __file__, days, LEFT_OUT, cap=CAP)
 
 
 if __name__ == "__main__":

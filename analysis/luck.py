@@ -8,16 +8,12 @@ same spread as that section usually has).
 uv run python analysis/luck.py
 """
 
-import json
-
 import numpy as np
 import polars as pl
-import departures
-from departures import load, ordinary_days, rides_of, usual
+from departures import CAP, CLIP, LEFT_OUT, load, ordinary_days, rides_of, usual
+from provenance import save
 
-from transit.config import DATA_DIR
 
-CLIP = departures.CLIP = np.log(15)  # looser than elsewhere: a cap at four times the median cuts off the slow buses of a jam
 GAPS = (2, 10)  # minutes between the two buses
 OTHERS = 4  # buses that tell the state
 NOW = np.array([0.9, 1.1, 1.25, 1.5, 1.8, 2.2, 3.0])
@@ -34,10 +30,9 @@ def main():
     days = ordinary_days()
     data = load(days)
     n_s, n_d = len(data.sections), len(days)
-    medians = pl.concat([rides_of(d, data.on_patterns).select(pl.col("section_id").cast(pl.Int32), pl.col("x").cast(pl.Float32)) for d in days]).group_by("section_id").agg(c=pl.col("x").median())
     level, above = usual(data)
     free = np.nanmin(level - above, axis=1)
-    index = data.sections.select(pl.col("section_id").cast(pl.Int32), "s").join(medians, on="section_id")
+    index = data.sections.select(pl.col("section_id").cast(pl.Int32), "s", c="median")
     found = []
     for k, d in enumerate(days):
         r = rides_of(d, data.on_patterns).with_columns(pl.col("section_id").cast(pl.Int32)).join(index, on="section_id").select("s", "bin", "minute", x=(pl.col("x") - pl.col("c")).clip(-CLIP, CLIP))
@@ -64,7 +59,7 @@ def main():
         q = np.quantile(off, (0.05, 0.5, 0.95))
         return {"pairs": int(ok.sum()), "log": float(np.sqrt(drop[1][0] / drop[0][0])), "times_free": float(np.sqrt(drop[2][0] / drop[0][0])), "own": float(ratio[0]), "own_error": float(error), "low": float(q[0] - q[1]), "high": float(q[2] - q[1])}
 
-    result = {"days": [str(d) for d in days]}
+    result = {"pairs": len(s)}
 
     def table(title, key, groups):
         print(f"\n{title}\n  {'':34s} {'pairs':>10s}  {'log':>5s}  {'× free time':>11s}  {'against own':>12s}   5% and 95% around the middle")
@@ -89,7 +84,7 @@ def main():
     change = np.sqrt((np.bincount(s[jam], log_var[jam], n_s)[both] / nj[both]) / (np.bincount(s[clear], log_var[clear], n_s)[both] / nc[both]))
     print(f"\n{both.sum()} sections seen both clear (under 1.25) and jammed (over 1.8). Luck when jammed over luck when clear, 10/25/50/75/90% of the sections: " + " ".join(f"{v:.2f}" for v in np.quantile(change, (0.1, 0.25, 0.5, 0.75, 0.9))))
     result["change"] = change.tolist()
-    (DATA_DIR / "analysis" / "luck.json").write_text(json.dumps(result, indent=1))
+    save("luck", result, __file__, days, LEFT_OUT, cap=CAP, minutes_apart=GAPS, least_others=OTHERS)
 
 
 if __name__ == "__main__":

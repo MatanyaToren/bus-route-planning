@@ -11,6 +11,7 @@ Single-bus noise is independent between two rides, so it adds nothing on average
 the answer less certain, which the intervals show. They come from leaving out one day at a time.
 """
 
+import os
 from dataclasses import dataclass
 from datetime import date
 
@@ -27,7 +28,9 @@ from transit.store import available_days, read_day, read_patterns
 
 BIN_MIN, FIRST_MIN, LAST_MIN = 30, 6 * 60, 23 * 60
 GROUPS = 4  # rides are split at random. Products are only taken between groups, so never within one ride.
-CLIP = np.log(4)  # a time over four times the section's median, or under a quarter, counts as that
+CAP = float(os.environ.get("CAP", 15))  # a time over this many times the section's median, or under its inverse, counts as that
+CLIP = np.log(CAP)
+VARIANT = "" if CAP == 15 else f"_cap{CAP:g}"  # added to the names of results made with another cap
 LEAST_PER_DAY = 2.0  # buses per half hour, on average, for a section and half hour to be used
 
 
@@ -54,6 +57,7 @@ class Days:
         return self.like(self.total[..., which], self.count[..., which], [self.days[k] for k in which])
 
 
+LEFT_OUT = {}  # filled by ordinary_days: day and reason
 NOT_ORDINARY = [(date(2026, 12, 4), date(2026, 12, 12), "Hanukkah")]
 
 
@@ -63,6 +67,7 @@ def ordinary_days(say=print):
     for d in available_days(RideQuality):
         why = next((name for a, b, name in NOT_ORDINARY if a <= d <= b), None)
         if why:
+            LEFT_OUT[d] = why
             say(f"left out {d:%a %d %b}: {why}")
             continue
         q = read_day(RideQuality, d).filter(pl.col("mode") == "bus", pl.col("start_hour").is_between(6, 22))
@@ -73,7 +78,8 @@ def ordinary_days(say=print):
     good = []
     for d, share in zip(days, of_usual.min(axis=1)):
         if share.min() < 0.85:
-            say(f"left out {d:%a %d %b}: rides down to {share[0]:.0%} and timed stops down to {share[1]:.0%} of the usual in some part of the day")
+            LEFT_OUT[d] = f"rides down to {share[0]:.0%} and timed stops down to {share[1]:.0%} of the usual in some three hours"
+            say(f"left out {d:%a %d %b}: {LEFT_OUT[d]}")
         else:
             good.append(d)
     return good
@@ -92,26 +98,34 @@ def rides_of(day, sections):
     )  # fmt: skip
 
 
+def section_medians(days, on_patterns, keep_share=1.0, seed=0):
+    """The middle log travel time of every section over all days, and how many buses it had."""
+    thin = lambda r: r if keep_share == 1 else r.filter(pl.col("ride_id").hash(seed + 11) % 10_000 < 10_000 * keep_share)
+    rides = pl.concat([thin(rides_of(d, on_patterns)).select(pl.col("section_id").cast(pl.Int32), pl.col("x").cast(pl.Float32)) for d in days])
+    return rides.group_by("section_id").agg(median=pl.col("x").median().cast(pl.Float64), len=pl.len()).with_columns(pl.col("section_id").cast(pl.Int64))
+
+
 def load(days, keep_share=1.0, seed=0):
-    """`keep_share` below 1 throws rides away at random, to test that scarcity changes nothing but the certainty."""
+    """`keep_share` below 1 throws rides away at random, to test that scarcity changes nothing but the certainty.
+
+    Goes through the days one at a time, because all rides at once need more memory than there is."""
     patterns = read_patterns()
     found = find_sections(patterns)
-    each = [rides_of(d, found).with_columns(day=pl.lit(k)) for k, d in enumerate(days)]
-    rides = pl.concat(each).with_columns(u=pl.col("ride_id").hash(seed + 11) % 10_000, group=pl.col("ride_id").hash(seed + 5) % GROUPS)
-    rides = rides.with_columns(x=(pl.col("x") - pl.col("x").median().over("section_id")).clip(-CLIP, CLIP))
-    rides = rides.filter(pl.col("u") < 10_000 * keep_share)
+    medians = section_medians(days, found) if keep_share == 1 else section_medians(days, found, keep_share, seed)
     place = patterns.select("pattern_id", from_sequence="stop_sequence", lat="stop_lat", lon="stop_lon")
     sections = (
         found.unique("section_id", keep="first", maintain_order=True).join(place, on=["pattern_id", "from_sequence"])
-        .join(rides.group_by("section_id").len(), on="section_id").filter(pl.col("len") >= 100 * keep_share * len(days) / 4).sort("section_id")
+        .join(medians, on="section_id").filter(pl.col("len") >= 100 * keep_share * len(days) / 4).sort("section_id")
     )  # fmt: skip
     metres = to_metres(sections["lat"].to_numpy(), sections["lon"].to_numpy())
-    sections = sections.select("section_id", "length_m", "from_code", "to_code", east=metres[:, 0], north=metres[:, 1]).with_row_index("s")
-    cells = rides.join(sections.select("section_id", "s"), on="section_id").group_by("group", "s", "bin", "day").agg(pl.col("x").sum(), n=pl.len())
+    sections = sections.select("section_id", "length_m", "from_code", "to_code", "median", east=metres[:, 0], north=metres[:, 1]).with_row_index("s")
     shape = (GROUPS, sections.height, (LAST_MIN - FIRST_MIN) // BIN_MIN, len(days))
     total, count = np.zeros(shape, np.float32), np.zeros(shape, np.float32)
-    at = tuple(cells[c].to_numpy() for c in ("group", "s", "bin", "day"))
-    total[at], count[at] = cells["x"].to_numpy(), cells["n"].to_numpy()
+    for k, d in enumerate(days):
+        rides = rides_of(d, found).filter(pl.col("ride_id").hash(seed + 11) % 10_000 < 10_000 * keep_share).join(sections.select("section_id", "s", "median"), on="section_id")
+        cells = rides.with_columns(x=(pl.col("x") - pl.col("median")).clip(-CLIP, CLIP), group=pl.col("ride_id").hash(seed + 5) % GROUPS).group_by("group", "s", "bin").agg(pl.col("x").sum(), n=pl.len())
+        at = (*(cells[c].to_numpy() for c in ("group", "s", "bin")), k)
+        total[at], count[at] = cells["x"].to_numpy(), cells["n"].to_numpy()
     return Days(days, sections, total, count, patterns, found)
 
 

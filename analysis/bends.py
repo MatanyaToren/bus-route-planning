@@ -11,21 +11,38 @@ Two versions: "plain" travel times, and "departures" from what is usual for the 
 To know how many bends luck alone gives, the same is done on made-up data: the same first section, and a second that follows the straight
 fit, with whole days of real deviations from that fit dealt out again in random order and with random sign.
 
-uv run python analysis/bends.py            prints the counts and saves data/analysis/bends_*.parquet
+uv run python analysis/bends.py            prints the counts, and saves them with the histograms of some pairs. Every pair goes to data/analysis/bends_*.parquet
 """
 
 import sys
 
 import numpy as np
 import polars as pl
-from departures import CLIP, along_a_line, load, ordinary_days, rides_of, usual, without_a_common_line
+from departures import CAP, CLIP, LEFT_OUT, VARIANT, along_a_line, load, ordinary_days, rides_of, usual, without_a_common_line
+from provenance import save
 
 from transit.config import DATA_DIR
 
 OUT = DATA_DIR / "analysis"
+CACHE = OUT / "cache"
 LEAST = 4  # buses of the first section in a cell
 CELLS, DAYS = 120, 15  # cells and days a pair needs
 SPREAD = 0.08  # true spread of the first section's travel time, so that there is something to follow
+
+
+class Rides:
+    """Single passages (s, ride_id, bin, v) kept in one file a day, and read one day at a time. `level` is taken off, where given."""
+
+    def __init__(self, n_days, which=None, level=None):
+        self.which, self.level, self.n_days = list(range(n_days)) if which is None else which, level, n_days
+
+    def each(self, sections=None):
+        for k in self.which:
+            r = pl.scan_parquet(CACHE / f"{k}.parquet")
+            r = (r if sections is None else r.filter(pl.col("s").is_in(list(sections)))).collect()
+            if self.level is not None:
+                r = r.with_columns(v=pl.Series(r["v"].to_numpy() - self.level[r["s"].to_numpy(), r["bin"].to_numpy(), k])).filter(pl.col("v").is_not_nan())
+            yield k, r
 
 
 def prepare(days):
@@ -33,22 +50,23 @@ def prepare(days):
     data = load(days)
     level, above = usual(data)
     free = np.nanmin(level - above, axis=1)  # relative to the section's median
-    sections = data.sections.with_columns(free=pl.Series(free)).filter(pl.col("free").is_finite())
-    rides = pl.concat([rides_of(d, data.on_patterns).with_columns(pl.col("ride_id").hash(), day=pl.lit(k, pl.Int32)) for k, d in enumerate(days)])
-    rides = rides.with_columns(x=(pl.col("x") - pl.col("x").median().over("section_id")).clip(-CLIP, CLIP)).join(sections.select("section_id", "s", "free"), on="section_id")
-    return data, rides.select("s", "ride_id", pl.col("bin").cast(pl.Int32), "day", v=(pl.col("x") - pl.col("free")).exp())
+    sections = data.sections.with_columns(free=pl.Series(free)).filter(pl.col("free").is_finite()).select("section_id", "s", "free", "median")
+    CACHE.mkdir(parents=True, exist_ok=True)
+    for k, d in enumerate(days):
+        r = rides_of(d, data.on_patterns).join(sections, on="section_id")
+        r.select("s", pl.col("ride_id").hash(), pl.col("bin").cast(pl.Int32), v=((pl.col("x") - pl.col("median")).clip(-CLIP, CLIP) - pl.col("free")).exp()).write_parquet(CACHE / f"{k}.parquet")
+    return data, Rides(len(days))
 
 
 def as_departures(rides, shape):
     """Each travel time less the mean of the same half hour on the other days."""
     total, count = (np.zeros(shape) for _ in range(2))
-    cells = rides.group_by("s", "bin", "day").agg(pl.col("v").mean())
-    at = tuple(cells[c].to_numpy() for c in ("s", "bin", "day"))
-    total[at], count[at] = cells["v"].to_numpy(), 1
+    for k, r in rides.each():
+        cells = r.group_by("s", "bin").agg(pl.col("v").mean())
+        at = cells["s"].to_numpy(), cells["bin"].to_numpy(), k
+        total[at], count[at] = cells["v"].to_numpy(), 1
     rest = count.sum(2, keepdims=True) - count
-    level = np.where(rest >= 5, (total.sum(2, keepdims=True) - total) / np.maximum(rest, 1), np.nan)
-    at = tuple(rides[c].to_numpy() for c in ("s", "bin", "day"))
-    return rides.with_columns(v=pl.Series(rides["v"].to_numpy() - level[at])).filter(pl.col("v").is_not_nan())
+    return Rides(rides.n_days, level=np.where(rest >= 5, (total.sum(2, keepdims=True) - total) / np.maximum(rest, 1), np.nan))
 
 
 class Cells:
@@ -56,20 +74,23 @@ class Cells:
 
     def __init__(self, rides, shape, a, b):
         self.a, self.b, self.shape = a, b, shape
-        centre = rides.group_by("s").agg(c=pl.col("v").mean())
-        rides = rides.join(centre, on="s").with_columns(pl.col("v") - pl.col("c"))
-        self.centre = np.full(shape[0], np.nan)
-        self.centre[centre["s"].to_numpy()] = centre["c"].to_numpy()
-        sums = rides.group_by("s", "bin", "day").agg(pl.len().alias("n"), *((pl.col("v") ** k).sum().alias(f"p{k}") for k in (1, 2, 3, 4)))
-        at = tuple(sums[c].to_numpy() for c in ("s", "bin", "day"))
+        sums, number = np.zeros(shape[0]), np.zeros(shape[0])
+        for _, r in rides.each():
+            c = r.group_by("s").agg(pl.col("v").sum(), n=pl.len())
+            sums[c["s"].to_numpy()] += c["v"].to_numpy()
+            number[c["s"].to_numpy()] += c["n"].to_numpy()
+        self.centre = np.where(number > 0, sums / np.maximum(number, 1), np.nan)
         self.p = np.zeros((5, *shape))
-        for k, name in enumerate(("n", "p1", "p2", "p3", "p4")):
-            self.p[k][at] = sums[name].to_numpy()
         # Buses that drove both sections in the cell: their products with themselves must be taken out.
-        pairs = pl.DataFrame({"pair": np.arange(len(a)), "s": a, "s2": b}, schema={"pair": pl.Int64, "s": rides.schema["s"], "s2": rides.schema["s"]})
+        pairs = pl.DataFrame({"pair": np.arange(len(a)), "s": a, "s2": b}, schema={"pair": pl.Int64, "s": pl.UInt32, "s2": pl.UInt32})
         self.same = np.zeros((4, len(a), *shape[1:]), np.float32)  # n, sum y, sum x y, sum x^2 y
         self.same_x = np.zeros((2, len(a), *shape[1:]), np.float32)  # sum x, sum x^2
-        for (day,), part in rides.group_by("day"):
+        for day, part in rides.each():
+            part = part.with_columns(v=pl.col("v") - pl.Series(self.centre[part["s"].to_numpy()]))
+            c = part.group_by("s", "bin").agg(pl.len().alias("n"), *((pl.col("v") ** k).sum().alias(f"p{k}") for k in (1, 2, 3, 4)))
+            at = c["s"].to_numpy(), c["bin"].to_numpy(), day
+            for k, name in enumerate(("n", "p1", "p2", "p3", "p4")):
+                self.p[k][at] = c[name].to_numpy()
             both = part.join(pairs, on="s").join(part.select("ride_id", "bin", s2="s", y="v"), on=["ride_id", "bin", "s2"])
             both = both.group_by("pair", "bin").agg(n=pl.len(), y=pl.col("y").sum(), xy=(pl.col("v") * pl.col("y")).sum(), xxy=(pl.col("v") ** 2 * pl.col("y")).sum(), x=pl.col("v").sum(), xx=(pl.col("v") ** 2).sum())
             at = both["pair"].to_numpy(), both["bin"].to_numpy(), day
@@ -115,13 +136,13 @@ def error(each):
     return np.sqrt((len(each) - 1) / len(each) * ((each - each.mean(0)) ** 2).sum(0))
 
 
-def measure(cells, rng):
+def measure(cells, rng, least_cells=CELLS, least_days=DAYS):
     """One row per pair that has enough: the slope where the first section is clear (its 10th percentile) and where it is slow (90th)."""
     rows = []
     for i in range(len(cells.a)):
         w, x, parts = cells.moments(i)
         there = (w > 0).any(0)
-        if (w > 0).sum() < CELLS or there.sum() < DAYS:
+        if (w > 0).sum() < least_cells or there.sum() < least_days:
             continue
         w, x, parts = w[:, there], [v[:, there] for v in x], [v[:, there] for v in parts]
         mean = lambda v: (np.where(w > 0, v, 0) * w).sum() / w.sum()
@@ -155,14 +176,85 @@ def measure(cells, rng):
                               centre_a=pl.Series(cells.centre[cells.a[found["pair"].to_numpy()]]), centre_b=pl.Series(cells.centre[cells.b[found["pair"].to_numpy()]]))  # fmt: skip
 
 
-def say(name, t):
-    print(f"\n{name}: {len(t):,} pairs. Middle pair: slope {t['slope'].median():.2f}; where clear {t['slope_clear'].median():.2f}, where slow {t['slope_slow'].median():.2f}")
-    for limit in (2, 3, 4):
-        counts = []
-        for prefix in ("", "made_up_"):
-            z = t[f"{prefix}bend"] / t[f"{prefix}bend_error"]
-            counts += [(z > limit).sum(), (z < -limit).sum()]
-        print(f"  over {limit} standard errors: steeper when slow {counts[0]:4d}, flatter {counts[1]:4d}   |  in made-up straight data {counts[2]:4d} and {counts[3]:4d}", flush=True)
+RISE = 0.3  # a queue ends in a clear rise: the slope where the first section is slow
+
+
+def with_stops(t, data):
+    """Names the sections by stops and length: section numbers change when a new day brings new routes."""
+    for side in "ab":
+        t = t.join(data.sections.select(pl.col("s").cast(pl.Int64).alias(side), pl.col("from_code", "to_code", "length_m").name.suffix(f"_{side}")), on=side, how="left", maintain_order="left")
+    return t
+
+
+def summary(t):
+    bent = lambda prefix, limit, sign: t[f"{prefix}bend"] * sign > limit * t[f"{prefix}bend_error"]
+    queue = lambda prefix: bent(prefix, 3, 1) & (t[f"{prefix}slope_slow"] > RISE)
+    highs = [0, 1.3, 1.6, 2, 3, 99]
+    return {
+        "pairs": len(t), "slope": t["slope"].median(), "slope_clear": t["slope_clear"].median(), "slope_slow": t["slope_slow"].median(),
+        "bent": {str(k): {"steeper": bent("", k, 1).sum(), "flatter": bent("", k, -1).sum(), "steeper_by_luck": bent("made_up_", k, 1).sum(), "flatter_by_luck": bent("made_up_", k, -1).sum()} for k in (2, 3, 4)},
+        "queues": queue("").sum(), "queues_by_luck": queue("made_up_").sum(),
+        "by_slowest": [{"from": a, "to": b, "pairs": (here := t["high"].is_between(a, b, closed="left")).sum(), "queues": (queue("") & here).sum(), "queues_by_luck": (queue("made_up_") & here).sum()} for a, b in zip(highs[:-1], highs[1:])],
+    }  # fmt: skip
+
+
+def say(name, r):
+    print(f"\n{name}: {r['pairs']:,} pairs. Middle pair: slope {r['slope']:.2f}; where clear {r['slope_clear']:.2f}, where slow {r['slope_slow']:.2f}")
+    for limit, c in r["bent"].items():
+        print(f"  over {limit} standard errors: steeper when slow {c['steeper']:4d}, flatter {c['flatter']:4d}   |  in made-up straight data {c['steeper_by_luck']:4d} and {c['flatter_by_luck']:4d}")
+    print(f"  look like a queue: {r['queues']}, by luck {r['queues_by_luck']}", flush=True)
+
+
+def examples(t, how, data, rides, shown=6):
+    """Clear cases for a figure, no section twice: histogram of different buses in one half hour, the fitted curve, and measured averages."""
+    t = t.with_columns(z=pl.col("bend") / pl.col("bend_error"))
+    if how == "queue":
+        t = t.filter(pl.col("one_sign"), pl.col("z") > 3, pl.col("bend") > 0.6, pl.col("slope_slow") > RISE).sort("z", descending=True)
+    elif how == "flatter":
+        t = t.filter(pl.col("one_sign"), pl.col("z") < -3, pl.col("bend") < -0.6).sort("z")
+    else:
+        t = t.filter(pl.col("z").abs() < 0.5, pl.col("slope") > 0.5, pl.col("bend_error") < 0.15).sort("spread", descending=True)
+    names = dict(data.patterns.unique("stop_code", keep="first").select("stop_code", "stop_name").rows())
+    taken, found = set(), []
+    for r in t.to_dicts():
+        if len(found) == shown or {r["a"], r["b"]} & taken:
+            continue
+        taken |= {r["a"], r["b"]}
+        some = pl.concat([part.with_columns(day=pl.lit(k)) for k, part in rides.each({r["a"], r["b"]})])
+        x, y = (some.filter(pl.col("s") == r[k]).select("ride_id", "bin", "day", "v") for k in "ab")
+        both = x.join(y, on=["day", "bin"], suffix="2").filter(pl.col("ride_id") != pl.col("ride_id2")).with_columns(w=1 / pl.len().over("day", "bin"))
+        u, v = both["v"].to_numpy(), both["v2"].to_numpy()
+        edges = [np.linspace(min(0.5, np.quantile(k, 0.01)), np.quantile(k, 0.985), 46) for k in (u, v)]
+        h = np.histogram2d(u, v, bins=edges, weights=both["w"].to_numpy())[0]
+        at = np.linspace(r["low"], max(r["high"], r["low"] + 0.1), 30)
+        z = at - r["centre_a"]
+        found.append({"stops": [names[r[k]] for k in ("from_code_b", "to_code_b", "from_code_a", "to_code_a")], "length_a": r["length_m_a"], "length_b": r["length_m_b"], "slope_clear": r["slope_clear"], "slope_slow": r["slope_slow"],
+                      "x": [edges[0][0], edges[0][-1]], "y": [edges[1][0], edges[1][-1]], "histogram": np.round(h, 1), "curve": [at, r["centre_b"] + r["c0"] + r["c1"] * z + r["c2"] * z**2], "points": measured(x, y)})  # fmt: skip
+    return found
+
+
+def measured(x, y, edges=(0.2, 0.4, 0.6, 0.75, 0.85, 0.91, 0.95, 0.98)):
+    """Mean travel times on both sections in half hours sorted by how slow the first one is. A third of the buses
+    sorts, another third is averaged on the first section, and the last third on the second."""
+    group = pl.col("ride_id").hash(3) % 3
+    cell = lambda t, k, name: t.filter(group == k).group_by("day", "bin").agg(pl.col("v").mean().alias(name))
+    cells = cell(x, 0, "sorts").join(cell(x, 1, "own"), on=["day", "bin"]).join(cell(y, 2, "other"), on=["day", "bin"]).sort("sorts")
+    cells = cells.with_columns(part=pl.Series(np.digitize(np.arange(len(cells)) / len(cells), edges))).group_by("part").agg(pl.col("own", "other").mean()).sort("part")
+    return [cells["own"].to_numpy(), cells["other"].to_numpy()]
+
+
+def again(table, shape, one, two):
+    """Pairs that steepen clearly on every other day: how many do so on the remaining days?"""
+    found = []
+    for k in (0, 1):
+        t = measure(Cells(Rides(table.n_days, table.which[k::2], table.level), shape, one, two), np.random.default_rng(k), CELLS // 2, DAYS // 2)
+        found.append(t.select("pair", z=pl.col("bend") / pl.col("bend_error"), end="slope_slow"))
+    out = []
+    for first, then in ((0, 1), (1, 0)):
+        j = found[first].join(found[then], on="pair", suffix="2")
+        q = j.filter(pl.col("z") > 3, pl.col("end") > RISE)
+        out.append({"found": len(q), "again": q.filter(pl.col("z2") > 2).height, "all": len(j), "all_over_2": j.filter(pl.col("z2") > 2).height})
+    return out
 
 
 def main():
@@ -172,14 +264,32 @@ def main():
     a, b, _ = along_a_line(data, 1)
     far = without_a_common_line(data, 8000, 16000, len(a))
     print(f"{len(days)} days, {len(a):,} pairs of neighbours")
+    result, kept = {"neighbours": len(a)}, {}
     for version, table in (("plain", rides), ("departures", as_departures(rides, shape))):
         for place, one, two in (("ahead", a, b), ("behind", b, a), ("far", *far)):
-            t = measure(Cells(table, shape, np.asarray(one), np.asarray(two)), np.random.default_rng(0))
-            # By stops and length: section numbers change when a new day brings new routes.
-            for side in "ab":
-                t = t.join(data.sections.select(pl.col("s").cast(pl.Int64).alias(side), pl.col("from_code", "to_code", "length_m").name.suffix(f"_{side}")), on=side, how="left")
-            t.write_parquet(OUT / f"bends_{version}_{place}.parquet")
-            say(f"{version}, the second section is {place}", t)
+            one, two = np.asarray(one), np.asarray(two)
+            t = with_stops(measure(Cells(table, shape, one, two), np.random.default_rng(0)), data)
+            t.write_parquet(OUT / f"bends_{version}_{place}{VARIANT}.parquet")
+            r = result[f"{version}_{place}"] = summary(t)
+            say(f"{version}, the second section is {place}", r)
+            r["again"] = again(table, shape, one, two)
+            print("  found on half of the days, and again on the other half:", *(f"{v['again']} of {v['found']} (of all pairs {v['all_over_2'] / v['all']:.0%})" for v in r["again"]), flush=True)
+            kept[version, place] = t
+    # What the pairs that look like queues do once the usual of the hour is taken off.
+    t = kept["plain", "behind"].join(kept["departures", "behind"].select("pair", day_slope="slope", day_error="bend_error"), on="pair", how="left")
+    z = pl.col("bend") / pl.col("bend_error")
+    for name, which in (("queues", (z > 3) & (pl.col("slope_slow") > RISE)), ("straight", z.abs() < 1)):
+        result[f"day_slope_{name}"] = t.filter(which)["day_slope"].median()
+    result["day_bend_error"] = t["day_error"].median()
+    places, seen = 0, set()
+    for r in t.filter((z > 3) & (pl.col("slope_slow") > RISE)).sort(z, descending=True).to_dicts():
+        places += not {r["a"], r["b"]} & seen
+        seen |= {r["a"], r["b"]}
+    result["places"] = places
+    print(f"\n{places} separate places. Share of a day's departure passed on: queues {result['day_slope_queues']:.2f}, straight pairs {result['day_slope_straight']:.2f}")
+    if not VARIANT:
+        result["examples"] = {how: examples(kept["plain", "behind"], how, data, rides) for how in ("queue", "flatter", "straight")}
+    save(f"bends{VARIANT}", result, __file__, days, LEFT_OUT, cap=CAP, least_buses=LEAST, least_cells=CELLS, least_days=DAYS, least_spread=SPREAD, rise=RISE)
 
 
 if __name__ == "__main__":

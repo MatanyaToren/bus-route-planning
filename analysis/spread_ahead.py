@@ -11,16 +11,12 @@ congestion. If the width may really be fixed, 5% of the buses exceed its 95% lim
 uv run python analysis/spread_ahead.py
 """
 
-import json
-
 import numpy as np
 import polars as pl
-import departures
-from departures import load, ordinary_days, rides_of, usual
+from departures import CAP, CLIP, LEFT_OUT, load, ordinary_days, rides_of, usual
+from provenance import save
 
-from transit.config import DATA_DIR
 
-CLIP = departures.CLIP = np.log(15)  # looser than elsewhere: a cap at four times the median cuts off the slow buses of a jam
 LAGS = {1: "the next half hour", 4: "two hours later"}
 STATES = ["usually clear (under 1.25)", "in between", "usually congested (over 1.5)"]
 SEEN = np.array([-0.2, -0.1, -0.03, 0.03, 0.1, 0.2, 0.4])
@@ -35,9 +31,6 @@ def quantile(h, q):
 def main():
     days = ordinary_days()
     data = load(days)
-    short = [rides_of(d, data.on_patterns).select(pl.col("section_id").cast(pl.Int32), pl.col("x").cast(pl.Float32)) for d in days]
-    medians = pl.concat(short).group_by("section_id").agg(c=pl.col("x").median())
-    del short
     total, count = data.total.sum(0).astype(float), data.count.sum(0).astype(float)
     mean = np.where(count > 0, total / np.maximum(count, 1), np.nan)
     rest = (count > 0).sum(2, keepdims=True) - (count > 0)
@@ -46,11 +39,11 @@ def main():
     state = np.where(np.isfinite(above), np.digitize(above, [1.25, 1.5]), -1)
     seen = np.where(count >= LEAST, mean - others, np.nan)
     shape = (len(LAGS), len(STATES), len(SEEN) + 1)
-    index = data.sections.select(pl.col("section_id").cast(pl.Int32), "s")
+    index = data.sections.select(pl.col("section_id").cast(pl.Int32), "s", c="median")
 
     def each_day():
         for k, d in enumerate(days):
-            r = rides_of(d, data.on_patterns).select(pl.col("section_id").cast(pl.Int32), "bin", "x").join(medians, on="section_id").join(index, on="section_id")
+            r = rides_of(d, data.on_patterns).select(pl.col("section_id").cast(pl.Int32), "bin", "x").join(index, on="section_id")
             s, b, x = r["s"].to_numpy(), r["bin"].to_numpy(), (r["x"] - r["c"]).clip(-CLIP, CLIP).to_numpy()
             for j, lag in enumerate(LAGS):
                 before = np.where(b >= lag, seen[s, np.maximum(b - lag, 0), k], np.nan)
@@ -112,7 +105,7 @@ def main():
                 ratio = (against[j, c, p, 0] / against[j, c, p, 1]) ** 0.5
                 rows.append({"against_own": ratio, "when": name, "where": where, "seen": edge, "buses": m, "quantiles": q, "spread": var**0.5, "luck": own**0.5, "state": max(var - own, 0) ** 0.5, "over": over, "under": under})
                 print(f"  {edge:16s} {m:10,.0f} " + " ".join(f"{v:+6.2f}" for v in q) + f"   {var**0.5:6.2f} {own**0.5:6.2f} {max(var - own, 0) ** 0.5:6.2f}   {over:6.1%} {under:6.1%}    x{ratio:.2f}")
-    (DATA_DIR / "analysis" / "spread_ahead.json").write_text(json.dumps({"days": [str(d) for d in days], "rows": rows}, indent=1))
+    save("spread_ahead", {"rows": rows, "slope": slope}, __file__, days, LEFT_OUT, cap=CAP, least_buses=LEAST)
 
 
 if __name__ == "__main__":

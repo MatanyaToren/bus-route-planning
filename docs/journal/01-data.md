@@ -6,9 +6,9 @@
 
 We don't, exactly. Buses report where they are about once a minute, not when they reach a stop. So we take the report just before the stop and the one just after it, and assume the bus drove at a steady speed in between. If it was already standing at the stop when it reported, we take the time of that report, which can be too late ([2.7](02-one-section.md#is-it-our-own-stop-times)). That gives us a time for 88% of the planned stops.
 
-![Figure 1.1. One ride](figures/ride.png)
+![Figure 1.1. One bus ride of line 64 on 15 December 2026, with the stop times worked out from its reports](figures/ride.png)
 
-**Figure 1.1.** *One ride. Blue dots are the reports, red diamonds are the stop times we worked out. On the right, five of the stops up close.*
+**Figure 1.1.** *One bus ride of line 64 on 15 December 2026, with the stop times worked out from its reports. (a) The whole ride. Each blue dot is a position the bus reported, given as the distance along its route; the grey line joins the reports. Each red diamond is a stop of the ride, placed at the time we estimated for it from the report before the stop and the report after it, assuming the bus drove at a steady speed in between. The shaded strip is the part shown in (b). (b) Five stops of the same ride, enlarged. The thin horizontal lines mark where the stops are along the route.*
 
 <sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
 
@@ -16,9 +16,9 @@ We don't, exactly. Buses report where they are about once a minute, not when the
 
 To find out, we play a trick. We hide one report, work out from its two neighbours when the bus should have been there, and compare that with the real time.
 
-![Figure 1.2. Left: how much time there was between the two neighbours](figures/hidden.png)
+![Figure 1.2. How far off a time worked out between two reports is, tested on reports whose real time we know](figures/hidden.png)
 
-**Figure 1.2.** *Left: how much time there was between the two neighbours. Right: how far off we were.*
+**Figure 1.2.** *How far off a time worked out between two reports is, tested on reports whose real time we know. We hid one report at a time, estimated from the report before it and the report after it when the bus was at that place, assuming a steady speed, and compared the estimate with the real time of the hidden report. The test used 66,394,091 hidden reports on the days we kept. (a) How the hidden reports divide by the time between the two reports around them. (b) The error of the estimate, in seconds on a log scale, by the same time between the two reports. *Median*: half of the errors are smaller than this. *90th percentile*: nine errors in ten are smaller than this. Each point is the median over the days of that day's value. The numbers next to two of the points are the ones quoted in the text.*
 
 <sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
 
@@ -36,9 +36,9 @@ Now we assume that the bus kept the speed it had between the two reports before,
 
 No bus reports often enough to show the real arrival, so we can't test this the way we tested moving buses. But there's something a right time has to do. On the same section, in the same half hour of the same day, a bus that happens to be seen standing at the stop at the end of the section shouldn't take longer to get there than the others. Waiting at that stop belongs to the next section, which counts from arrival to arrival. We compared the two kinds of bus on each section by itself, over 7 days.
 
-![Figure 1.3. Each section counts once: how many seconds longer its buses take when they're first seen at the stop at its end than its other buses, in the same half hour and day](figures/arrivals.png)
+![Figure 1.3. Whether buses first seen standing at a stop get a stop time that is too late, with the old and the new way of timing them](figures/arrivals.png)
 
-**Figure 1.3.** *Each section counts once: how many seconds longer its buses take when they're first seen at the stop at its end than its other buses, in the same half hour and day. Left: this section. Right: the next one, which now includes the waiting.*
+**Figure 1.3.** *Whether buses first seen standing at a stop get a stop time that is too late, with the old and the new way of timing them. For each section, we compared the buses first seen standing at the stop with the other buses of the same section, half hour and day, and averaged that difference in seconds over the section's half hours. This is the *extra time* on the horizontal axis. Each section counts once. A section needs at least 20 half hours that have both kinds of bus, which leaves 6,406 sections in (a). Differences beyond ±60 s are counted in the outermost bars. *Old stop times*: the time of the first report at the stop. *New stop times*: the bus is taken to have kept the speed it had before and then braked at 1.2 m/s². The dotted lines are the medians over the sections, in the colour of their stop times. (a) The section that ends at the stop where the bus was seen standing. With right stop times the extra time here is about 0, since waiting at the stop belongs to the next section. (b) The section that starts at that stop, which includes the waiting.*
 
 <sub>Data: [arrivals](README.md#where-the-numbers-come-from): 7 days, 1 December to 16 December 2026, code 376e209d7b51</sub>
 
@@ -66,15 +66,15 @@ We collected 7 more days and dropped them. One is in Hanukkah, when traffic is d
 | Sun 29 Nov 2026 | 76% of the usual | 67% of the usual |
 | Thu 10 Dec 2026 (Hanukkah) | – | – |
 
-![Figure 1.4. Rides and timed stops on each day](figures/days.png)
+![Figure 1.4. How much data each day we collected has, and which days we used](figures/days.png)
 
-**Figure 1.4.** *Rides and timed stops on each day. We dropped the grey ones.*
+**Figure 1.4.** *How much data each day we collected has, and which days we used. (a) The number of bus rides in the data. (b) The share of the planned stops of those rides that got a stop time. *Used*: the 38 days used in all the measurements. *Left out*: the 7 days we dropped; the table above gives the reason for each.*
 
 <sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
 
-![Figure 1.5. The same, by hour, for the days we kept](figures/timed-by-hour.png)
+![Figure 1.5. The same data by hour of the day, on the 38 days we used](figures/timed-by-hour.png)
 
-**Figure 1.5.** *The same, by hour, for the days we kept. The band covers 80% of the days.*
+**Figure 1.5.** *The same data by hour of the day, on the 38 days we used. Each ride counts in the hour it starts. (a) The number of bus rides that start in each hour. (b) The share of the planned stops of those rides that got a stop time. The line is the median day, and the band holds 80% of the days, from the 10th to the 90th percentile. In (a) the days are so alike that the band is hidden behind the line.*
 
 <sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
 

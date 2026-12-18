@@ -121,47 +121,53 @@ def ride(f):
     fig, (ax, zoom) = panels(2, w=10, h=3.6)
     for a, small in ((ax, False), (zoom, True)):
         a.plot(r["t"], np.array(r["m"]) / 1000, "-", color=GREY, lw=1, zorder=1)
-        a.plot(r["t"], np.array(r["m"]) / 1000, "o", ms=4 if not small else 7, color=MIDDLE, label="reported place of the bus", mec=PAPER, mew=0.6)
-        a.plot(r["stop_t"], np.array(r["stop_m"]) / 1000, "D", ms=4 if not small else 7, mfc=PAPER, mec=RED, mew=1.4, label="stop, at the time read off between reports")
+        a.plot(r["t"], np.array(r["m"]) / 1000, "o", ms=4 if not small else 7, color=MIDDLE, label="reported position", mec=PAPER, mew=0.6)
+        a.plot(r["stop_t"], np.array(r["stop_m"]) / 1000, "D", ms=4 if not small else 7, mfc=PAPER, mec=RED, mew=1.4, label="estimated stop time")
     k = len(r["stop_t"]) // 2
     t0, t1 = r["stop_t"][k] - 0.4, r["stop_t"][min(k + 4, len(r["stop_t"]) - 1)] + 0.4
     zoom.set_xlim(t0, t1), zoom.set_ylim(r["stop_m"][k] / 1000 - 0.15, r["stop_m"][min(k + 4, len(r["stop_m"]) - 1)] / 1000 + 0.15)
     for t, m in zip(r["stop_t"], r["stop_m"]):
         if t0 < t < t1:
             zoom.axhline(m / 1000, color=GRID, lw=1, zorder=0)
-    named(ax, "One ride of line 64, 15 December", "minutes since the first report", "km along the road"), named(zoom, "Five of its stops, closer", "minutes since the first report", "km along the road")
+    ax.axvspan(t0, t1, color=BLUES[0], alpha=0.5, lw=0, zorder=0)
+    panel(ax, "a", "One ride", "time since the ride's first report (min)", "distance along the route (km)")
+    panel(zoom, "b", "Five stops of it, enlarged", "time since the ride's first report (min)", "distance along the route (km)")
     ax.legend(loc="upper left")
     return fig
 
 
 @figure("days", "foundations")
 def days(f):
+    from matplotlib.patches import Patch
+
     d = {date.fromisoformat(k): v for k, v in f["days"].items()}
     left = set(f["days"]) - set(k for k, v in f["days"].items() if "spread" in v)
-    fig, (a, b) = plt.subplots(2, 1, figsize=(10, 5.4), sharex=True)
+    fig, (a, b) = plt.subplots(2, 1, figsize=(10, 5.6), sharex=True)
     at = np.arange(len(d))
     color = [GREY if str(k) in left else MIDDLE for k in d]
     a.bar(at, [sum(v["by_hour"]["rides"]) / 1000 for v in d.values()], color=color, width=0.75)
     b.bar(at, [100 * sum(v["by_hour"]["timed"]) / sum(v["by_hour"]["planned"]) for v in d.values()], color=color, width=0.75)
-    named(a, "Bus rides seen on each day (grey: left out)", "", "thousand rides"), named(b, "Stops that got a time on each day", "day", "% of planned stops"), a.set_xlabel(" ")
+    panel(a, "a", "Bus rides", "", "bus rides (thousands)"), panel(b, "b", "Stops that got a time", "", "% of the planned stops")
+    fig.supxlabel("day")
     b.set_xticks(at, [f"{k:%a %-d %b}" for k in d], rotation=90, fontsize=8)
     for x in (a, b):
         x.grid(axis="x", visible=False)
+    fig.legend(handles=[Patch(color=MIDDLE, label="used"), Patch(color=GREY, label="left out")], loc="outside upper right", ncols=2)
     return fig
 
 
 @figure("timed-by-hour", "foundations")
 def timed_by_hour(f):
-    fig, (a, b) = panels(2, w=9, h=3.1)
+    fig, (a, b) = panels(2, w=9, h=3.3)
     use = [v for v in f["days"].values() if "spread" in v]
     hours = range(5, 24)
     get = lambda v, h, c: dict(zip(v["by_hour"]["start_hour"], v["by_hour"][c])).get(h, np.nan)
     timed = np.array([[100 * get(v, h, "timed") / get(v, h, "planned") for h in hours] for v in use])
     rides = np.array([[get(v, h, "rides") / 1000 for h in hours] for v in use])
-    for ax, t, title in ((a, rides, ("Rides by the hour they start", "hour of the day", "thousand rides")), (b, timed, ("Stops that got a time", "hour of the day", "% of planned stops"))):
+    for ax, t, (letter, title, y) in ((a, rides, ("a", "Bus rides", "bus rides (thousands)")), (b, timed, ("b", "Stops that got a time", "% of the planned stops"))):
         low, mid, high = np.nanquantile(t, (0.1, 0.5, 0.9), axis=0)
         ax.fill_between(hours, low, high, color=BLUES[0], lw=0, label="10% to 90% of the days"), ax.plot(hours, mid, color=MIDDLE, label="median day")
-        named(ax, *title), ax.set_ylim(0), ax.set_xticks(range(6, 24, 3))
+        panel(ax, letter, title, "hour the ride starts", y), ax.set_ylim(0), ax.set_xticks(range(6, 24, 3))
     b.legend(loc="lower right")
     return fig
 
@@ -171,15 +177,17 @@ def hidden(f):
     use = [v["hidden"] for v in f["days"].values() if "spread" in v]
     names = ["under 45", "45–75", "75–105", "105–150", "150–210", "210–300", "over 300"]
     get = lambda c: np.array([[dict((r["part"], r[c]) for r in v).get(p, np.nan) for p in range(7)] for v in use])
-    fig, (a, b) = panels(2, w=9.5, h=3.2)
+    fig, (a, b) = panels(2, w=9.5, h=3.4)
     n = np.nansum(get("n"), 0)
-    a.bar(range(7), 100 * n / n.sum(), color=MIDDLE, width=0.7), named(a, "Time between the two reports around a hidden one", "seconds between the two reports", "% of the hidden reports")
-    for c, color, name in (("middle", MIDDLE, "half are less off than this"), ("nine", JAM, "nine in ten are less off than this")):
+    a.bar(range(7), 100 * n / n.sum(), color=MIDDLE, width=0.7)
+    panel(a, "a", "Time between the two reports", "time between the two reports (s)", "% of the hidden reports")
+    for c, color, name in (("middle", MIDDLE, "median"), ("nine", JAM, "90th percentile")):
         v = np.nanmedian(get(c), 0)
         b.plot(range(7), v, "o-", color=color, mec=PAPER, label=name)
         for i in (1, 3):
             b.annotate(f"{v[i]:.0f}", (i, v[i]), textcoords="offset points", xytext=(0, 7 if c == "nine" else -13), ha="center", fontsize=8)
-    named(b, "How far off the estimate is", "seconds between the two reports", "error, seconds (log scale)"), b.set_yscale("log"), b.set_yticks([5, 10, 20, 50, 100, 200], ["5", "10", "20", "50", "100", "200"]), b.minorticks_off(), b.legend()
+    panel(b, "b", "Error of the estimated time", "time between the two reports (s)", "error (s)")
+    b.set_yscale("log"), b.set_yticks([5, 10, 20, 50, 100, 200], ["5", "10", "20", "50", "100", "200"]), b.minorticks_off(), b.legend(loc="upper left")
     for x in (a, b):
         x.set_xticks(range(7), names, rotation=30, ha="right")
     return fig
@@ -202,7 +210,7 @@ def section_drawing():
     for a, b, t in ((0, 2, "section A–B\nboth lines"), (2, 4, "section B–C\nboth lines"), (4, 6, "section C–D\nline 1 only")):
         arrow(ax, (a + 0.1, 0.55), (b - 0.1, 0.55), color=MUTED, lw=1, style="<|-|>")
         ax.text((a + b) / 2, 0.68, t, ha="center", va="bottom", fontsize=8)
-    ax.set_xlim(-1.9, 7.5), ax.set_ylim(-1.1, 1.3), ax.set_title("Two lines share two sections of road")
+    ax.set_xlim(-1.9, 7.5), ax.set_ylim(-1.1, 1.3), ax.set_title("Lines and sections", loc="left", fontsize=10)
     return fig
 
 
@@ -211,9 +219,10 @@ def shared(f):
     use = [v["shared"]["lines"] for v in f["days"].values() if "shared" in v]
     n = np.arange(1, 11)
     get = lambda c: np.array([[dict(zip(v["lines"], v[c])).get(k, 0) / sum(v[c]) * 100 for k in n] for v in use]).mean(0)
-    fig, ax = panels(1, w=6.4, h=3)
-    ax.bar(n - 0.2, get("sections"), width=0.36, color=CLEAR, label="of the sections"), ax.bar(n + 0.2, get("buses"), width=0.36, color=JAM, label="of the bus passages")
-    ax.set_xticks(n, [*map(str, n[:-1]), "10+"]), named(ax, "How many lines share a section", "lines that drive the section on one day", "%"), ax.legend(), ax.grid(axis="x", visible=False)
+    fig, ax = panels(1, w=6.4, h=3.1)
+    ax.bar(n - 0.2, get("sections"), width=0.36, color=CLEAR, label="sections"), ax.bar(n + 0.2, get("buses"), width=0.36, color=JAM, label="buses")
+    ax.set_xticks(n, [*map(str, n[:-1]), "10+"]), ax.legend(), ax.grid(axis="x", visible=False)
+    ax.set_title("Lines on a section", loc="left", fontsize=10), ax.set_xlabel("number of lines that drive the section in a day"), ax.set_ylabel("% of all sections or buses")
     return fig
 
 
@@ -235,33 +244,36 @@ def example_section(o):
         a.set_yticks(range(len(groups)), [g[0] for g in groups][::-1], fontsize=8), a.grid(axis="y", visible=False), a.set_xlim(0, edges[-1])
 
     top = np.histogram(t, edges, density=True)[0].max()
-    hours = [(f"{h:02d}–{h + 2:02d}", (minute // 60 >= h) & (minute // 60 < h + 2)) for h in range(6, 22, 2)]
-    ridges(ax[0], hours, [MIDDLE] * 8), named(ax[0], "By hour", "seconds on the section", "hour of the day")
+    hours = [(f"{h}:00–{h + 2}:00", (minute // 60 >= h) & (minute // 60 < h + 2)) for h in range(6, 22, 2)]
+    ridges(ax[0], hours, [MIDDLE] * 8), panel(ax[0], "a", "By hour of the day", "travel time (s)", "hour of the day")
     cuts = np.quantile(others, np.linspace(0, 1, 7))
-    ridges(ax[1], [(f"{a:.0f}–{b:.0f} s", (others >= a) & (others < b)) for a, b in zip(cuts[:-1], cuts[1:])], [BLUES[min(i, 4)] for i in (0, 1, 2, 2, 3, 4)]), named(ax[1], "By congestion", "seconds on the section", "time the other buses took")
+    ridges(ax[1], [(f"{a:.0f}–{b:.0f}", (others >= a) & (others < b)) for a, b in zip(cuts[:-1], cuts[1:])], [BLUES[min(i, 4)] for i in (0, 1, 2, 2, 3, 4)])
+    panel(ax[1], "b", "By the other buses' time", "travel time (s)", "other buses' travel time,\nsame half hour and day (s)")
     names, n = np.unique(line, return_counts=True)
-    ridges(ax[2], [(f"line {v}", line == v) for v in names[np.argsort(-n)][:6]], [PURPLE] * 6), named(ax[2], "By line, all hours", "seconds on the section", "line")
+    ridges(ax[2], [(v, line == v) for v in names[np.argsort(-n)][:6]], [PURPLE] * 6), panel(ax[2], "c", "By line", "travel time (s)", "line")
     return fig
+
+
+def _bands(ax, x, rows, color):
+    """The median bus (line) and the middle half and 90% of the buses (bands), from quantiles of log travel time ÷ free-road time."""
+    ok = [(v, r["quantiles"]) for v, r in zip(x, rows) if r.get("quantiles")]
+    x, q = np.array([v for v, _ in ok], float), np.exp(np.array([r for _, r in ok]))
+    ax.fill_between(x, q[:, 0], q[:, 4], color=BLUES[0], lw=0, label="90% of the buses"), ax.fill_between(x, q[:, 1], q[:, 3], color=BLUES[1], lw=0, label="middle half of the buses"), ax.plot(x, q[:, 2], color=color, label="median")
+    ax.axhline(1, color=INK, lw=0.8, ls=":")
 
 
 @figure("hour-and-state", "one_section")
 def hour_and_state(o):
-    fig, (a, b) = panels(2, w=10, h=3.5, sharey=True)
+    fig, (a, b) = panels(2, w=10, h=3.7, sharey=True)
     s = o["shapes"]
-
-    def bands(ax, x, rows, color):
-        ok = [(v, r["quantiles"]) for v, r in zip(x, rows) if r.get("quantiles")]
-        x, q = np.array([v for v, _ in ok], float), np.exp(np.array([r for _, r in ok]))
-        ax.fill_between(x, q[:, 0], q[:, 4], color=BLUES[0], lw=0, label="90% of the buses"), ax.fill_between(x, q[:, 1], q[:, 3], color=BLUES[1], lw=0, label="half of the buses"), ax.plot(x, q[:, 2], color=color, label="median")
-        ax.axhline(1, color=INK, lw=0.8, ls=":")
-
-    bands(a, [r["hour"] + 0.5 for r in s["by_hour"]], s["by_hour"], JAM)
-    bands(b, [r["middle"] for r in s["by_state"]], s["by_state"], JAM)
+    _bands(a, [r["hour"] + 0.5 for r in s["by_hour"]], s["by_hour"], JAM)
+    _bands(b, [r["middle"] for r in s["by_state"]], s["by_state"], JAM)
     x = [r["middle"] for r in s["by_state"]]
-    b.plot(x, x, color=RED, lw=1, ls="--", label="equal to the other buses")
-    named(a, "All sections, by hour", "hour of the day", "travel time ÷ time on a free road"), named(b, "All sections, by congestion", NOW, "travel time ÷ time on a free road")
+    b.plot(x, x, color=RED, lw=1, ls="--", label="as slow as the other buses")
+    panel(a, "a", "By hour of the day", "hour of the day", "travel time ÷ free-road time")
+    panel(b, "b", "By congestion", "congestion (other buses' time ÷ free-road time)", "travel time ÷ free-road time")
     a.set_xticks(range(6, 24, 3)), a.set_yscale("log"), a.set_yticks([0.5, 1, 2, 4], ["0.5", "1", "2", "4"]), a.minorticks_off()
-    b.legend(loc="upper left")
+    fig.legend(*b.get_legend_handles_labels(), loc="outside upper center", ncols=4)
     return fig
 
 
@@ -269,15 +281,18 @@ def hour_and_state(o):
 def hour_or_state(o):
     s = o["shapes"]["by_both"]
     states, periods = list(s), list(next(iter(s.values())))
-    fig, (a, b) = panels(2, w=10, h=3.5)
+    fig, (a, b) = panels(2, w=10, h=3.8)
+    clock = lambda p: "–".join(f"{int(h)}:00" for h in p.split("–"))
     for j, (p, c) in enumerate(zip(periods, PERIOD_COLORS)):
         rows = [(i, s[n][p]["quantiles"]) for i, n in enumerate(states) if s[n][p]]
         if rows:
             x, q = np.array([r[0] for r in rows]), np.array([r[1] for r in rows])
-            a.plot(x + (j - 2) * 0.09, np.exp(q[:, 2]), "o", color=c, mec=PAPER, label=p), a.vlines(x + (j - 2) * 0.09, np.exp(q[:, 0]), np.exp(q[:, 4]), color=c, lw=1.6)
-            b.plot(x, q[:, 4] - q[:, 0], "o-", color=c, mec=PAPER, label=p)
-    named(a, "Median (dot) and 90% of the buses (line)", NOW, "travel time ÷ time on a free road"), a.set_yscale("log"), a.set_yticks([0.5, 1, 2, 4], ["0.5", "1", "2", "4"]), a.minorticks_off()
-    named(b, "How wide the 90% range is", NOW, "width of the range (log)"), b.set_ylim(0), b.legend(title="hours", ncols=2)
+            a.plot(x + (j - 2) * 0.09, np.exp(q[:, 2]), "o", color=c, mec=PAPER, label=clock(p)), a.vlines(x + (j - 2) * 0.09, np.exp(q[:, 0]), np.exp(q[:, 4]), color=c, lw=1.6)
+            b.plot(x, np.exp(q[:, 4] - q[:, 0]), "o-", color=c, mec=PAPER, label=clock(p))
+    panel(a, "a", "Median and 90% range", "", "travel time ÷ free-road time"), a.set_yscale("log"), a.set_yticks([0.5, 1, 2, 4], ["0.5", "1", "2", "4"]), a.minorticks_off()
+    panel(b, "b", "Width of the 90% range", "", "95th ÷ 5th percentile of travel time"), b.set_ylim(1)
+    fig.supxlabel("congestion (other buses' time ÷ free-road time)")
+    fig.legend(*a.get_legend_handles_labels(), loc="outside upper center", ncols=5, title="time of day", title_fontsize=8.5)
     for x in (a, b):
         x.set_xticks(range(len(states)), states, rotation=25, ha="right")
     return fig
@@ -285,18 +300,20 @@ def hour_or_state(o):
 
 @figure("lines", "lines")
 def lines(m):
-    fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 4))
+    fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 4.6))
     h = np.array(m["halves"])
     lim = 60
-    a.plot([-lim, lim], [-lim, lim], color=RED, lw=1, ls="--"), a.scatter(h[:, 0], h[:, 1], s=4, color=MIDDLE, alpha=0.35, lw=0), a.set_xlim(-lim, lim), a.set_ylim(-lim, lim), a.set_aspect("equal")
-    named(a, "One line, one section, one half hour of the day", "seconds slower than the other buses there, on odd days", "the same, on even days")
+    a.scatter(h[:, 0], h[:, 1], s=4, color=MIDDLE, alpha=0.35, lw=0)
+    a.plot([-lim, lim], [-lim, lim], color=RED, lw=1, ls="--"), a.set_xlim(-lim, lim), a.set_ylim(-lim, lim), a.set_aspect("equal")
+    a.text(26, 31, "same in both halves", rotation=45, rotation_mode="anchor", color=RED, fontsize=8.5)
+    panel(a, "a", "Two halves of the days", "seconds slower than the other buses,\ndays 1, 3, 5, …", "seconds slower than the other buses,\ndays 2, 4, 6, …")
     v = m["seconds"]
     edges = np.arange(-4, 40.1, 2)
-    for k, color, name in (("hour", JAM, "at one half hour of the day"), ("day", GREY, "averaged over the whole day"), ("part", ORANGE, "what the half hour adds to the day's average")):
+    for k, color, name in (("hour", JAM, "at one half hour"), ("day", GREY, "averaged over the day"), ("part", ORANGE, "added by the half hour")):
         x = np.array(v[k])
-        b.hist(x.clip(edges[0], edges[-1] - 1e-6), edges, weights=np.full(len(x), 100 / len(x)), histtype="step", lw=2, color=color, label=f"{name} (median {np.median(x):.0f} s)")
-    b.axvline(0, color=INK, lw=0.8), b.legend(fontsize=8.5)
-    named(b, f"How much the lines of a section differ ({m['sections']:,} sections)", "typical size of a line's difference from the other buses (s; below 0: none seen)", "% of the sections")
+        b.hist(x.clip(edges[0], edges[-1] - 1e-6), edges, weights=np.full(len(x), 100 / len(x)), histtype="step", lw=2, color=color, label=name)
+    b.axvline(0, color=INK, lw=0.8), b.legend(loc="upper right")
+    panel(b, "b", "Size of the differences, per section", "typical difference between lines (s)", "% of the sections")
     return fig
 
 
@@ -305,26 +322,26 @@ def line_example(m):
     e = m["example"]
     fig, ax = panels(1, w=8.5, h=3.3)
     x = (np.array(e["bin"]) * 30 + 6 * 60 + 15) / 60
-    for k, color, name in (("a", MIDDLE, "one half of the days"), ("b", ORANGE, "the other half")):
+    for k, color, name in (("a", MIDDLE, "days 1, 3, 5, …"), ("b", ORANGE, "days 2, 4, 6, …")):
         ax.plot(x, e[k], "o-", color=color, mec=PAPER, label=name)
-    ax.axhline(0, color=INK, lw=0.8), ax.legend(fontsize=8.5), ax.set_xticks(range(6, 24, 2))
-    named(ax, f"Line {e['line'][0] if e['line'] else '?'} on one section: how much slower than the other buses, by half hour of the day", "hour of the day", "seconds slower than other buses\nof the same half hour and day")
+    ax.axhline(0, color=INK, lw=0.8), ax.legend(loc="upper right"), ax.set_xticks(range(6, 24, 2))
+    ax.set_title("One line on one section", loc="left", fontsize=10), ax.set_xlabel("hour of the day"), ax.set_ylabel("seconds slower than the other buses")
     return fig
 
 
 @figure("arrivals", "arrivals")
 def arrivals(m):
-    fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.8), sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.9), sharey=True)
     edges = np.array(m["edges"])
-    for ax, flag, title in zip(axes, ("end_there", "there"), ("This section", "The next section")):
-        for column, color, name in (("old", GREY, "old times (the report at the stop)"), ("new", JAM, "new times (kept speed, then braking)")):
+    for ax, flag, letter, title in zip(axes, ("end_there", "there"), "ab", ("The section that ends at the stop", "The section that starts at the stop")):
+        for column, color, name in (("old", GREY, "old stop times"), ("new", JAM, "new stop times")):
             v = m[f"{flag}_{column}"]
             h = np.array(v["histogram"], float)
             ax.stairs(100 * h / h.sum(), edges, color=color, lw=2, label=name)
             ax.axvline(v["quantiles"][2], color=color, lw=1, ls=":")
         ax.axvline(0, color=INK, lw=0.8)
-        named(ax, title, "seconds longer when first seen standing at the stop (dotted: median)", "% of the sections")
-    axes[0].legend(loc="upper left", fontsize=8.5)
+        panel(ax, letter, title, "extra time of buses seen standing at the stop (s)", "% of the sections")
+    axes[0].legend(loc="upper left")
     return fig
 
 
@@ -764,30 +781,34 @@ def one_day(f):
     e = f["example"]
     fig, ax = panels(1, w=8.5, h=3.2)
     ax.scatter(np.array(e["minute"]) / 60, np.array(e["seconds"]) / 60, s=14, color=MIDDLE, lw=0, alpha=0.8)
-    named(ax, f"Every bus over one stretch of Aluf Sade Street ({e['road_m'] / 1000:.1f} km), 15 December", "hour of the day", "minutes on the stretch"), ax.set_ylim(0), ax.set_xticks(range(6, 25, 3))
+    ax.set_ylim(0), ax.set_xlim(0, 24), ax.set_xticks(range(0, 25, 3))
+    ax.set_title("One stretch of road on one day", loc="left", fontsize=10), ax.set_xlabel("hour of the day"), ax.set_ylabel("travel time (min)")
     return fig
 
 
 @figure("by-gap", "foundations")
 def by_gap(f):
     use = np.array([v["spread"]["by_gap"] for v in f["days"].values() if "spread" in v], float)
-    fig, ax = panels(1, w=6.2, h=3)
+    fig, ax = panels(1, w=6.4, h=3.2)
     x = np.sqrt(np.array([0.1, 5, 10, 20, 30, 45, 60, 90, 120]) * np.array([5, 10, 20, 30, 45, 60, 90, 120, 180]))
     x[0] = 2.5
-    for r in use:
-        ax.plot(x, r, color=GREY, lw=0.6, alpha=0.7)
-    ax.plot(x, np.nanmedian(use, 0), "o-", color=JAM, mec=PAPER), ax.set_ylim(0), named(ax, "How much two buses differ (grey: single days)", "minutes between the two buses, same stretch and day", "typical difference (log)")
+    percent = lambda v: 100 * (np.exp(v) - 1)  # a difference of logs, as the percentage it stands for
+    for i, r in enumerate(use):
+        ax.plot(x, percent(r), color=GREY, lw=0.6, alpha=0.7, label="one day" if i == 0 else None)
+    ax.plot(x, percent(np.nanmedian(use, 0)), "o-", color=JAM, mec=PAPER, label="median day"), ax.set_ylim(0), ax.legend(loc="lower right")
+    ax.set_title("Two buses on the same stretch", loc="left", fontsize=10), ax.set_xlabel("time between the two buses (min)"), ax.set_ylabel("typical difference in travel time (%)")
     return fig
 
 
 @figure("congestion", "foundations")
 def congestion(f):
     c = f["congestion"]
-    fig, ax = panels(1, w=8.5, h=3.2)
+    fig, ax = panels(1, w=8.5, h=3.3)
     t = 6 + 0.5 * np.arange(len(c["now"])) + 0.25
     ax.stackplot(t, 100 * np.array(c["now"]).T, colors=BLUES, labels=["under 1.1", "1.1–1.25", "1.25–1.5", "1.5–1.8", "over 1.8"], edgecolor=PAPER, lw=0.6)
-    ax.set_ylim(0, 100), ax.set_xlim(t[0], t[-1]), named(ax, "Congestion that buses meet through the day", "hour of the day", "% of the bus passages"), ax.grid(visible=False), ax.set_xticks(range(7, 23, 2))
-    ax.legend(loc="center left", bbox_to_anchor=(1, 0.5), reverse=True, title="congestion\n(1 = free road)")
+    ax.set_ylim(0, 100), ax.set_xlim(t[0], t[-1]), ax.grid(visible=False), ax.set_xticks(range(7, 23, 2))
+    ax.set_title("Congestion through the day", loc="left", fontsize=10), ax.set_xlabel("hour of the day"), ax.set_ylabel("% of the buses")
+    ax.legend(loc="center left", bbox_to_anchor=(1, 0.5), reverse=True, title="congestion")
     return fig
 
 
@@ -799,8 +820,9 @@ def congestion_map(f):
         some = sorted((r for r in c["map"] if r["usual"][k]), key=lambda r: r["usual"][k])
         shade = LineCollection([np.array(r["road"]) for r in some], array=np.array([r["usual"][k] for r in some]), cmap=CONGESTION, lw=1.1)
         shade.set_clim(1, 2)
-        ax.add_collection(shade), ax.set_aspect(1 / np.cos(np.radians(32.08))), ax.set_xlim(34.735, 34.90), ax.set_ylim(31.98, 32.19), ax.set_xticks([]), ax.set_yticks([]), ax.set_title(f"Usual congestion at {c['map_times'][k]}"), ax.axis("off")
-    fig.colorbar(shade, ax=axes, shrink=0.6, label="usual travel time ÷ time on a free road (2 or more: darkest)", location="bottom", aspect=50)
+        ax.add_collection(shade), ax.set_aspect(1 / np.cos(np.radians(32.08))), ax.set_xlim(34.735, 34.90), ax.set_ylim(31.98, 32.19), ax.axis("off")
+        ax.set_title(f"({'abc'[k]}) {c['map_times'][k].lstrip('0')}", loc="left", fontsize=10)
+    fig.colorbar(shade, ax=axes, shrink=0.6, label="usual congestion (usual travel time ÷ free-road time)", location="bottom", aspect=50, extend="max")
     return fig
 
 

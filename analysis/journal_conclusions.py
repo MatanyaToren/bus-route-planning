@@ -356,3 +356,10 @@ for _w, _k in zip(WHERE, ("clear", "between", "jam")):
     for _i, _q in enumerate(("10", "50", "90", "95")):
         NUMBERS[f"next_{_k}_{_q}"] = lambda r, w=_w, i=_i: f"{np.exp(ahead(r, w, 'over +0.4')['quantiles'][i]):.1f}"
         NUMBERS[f"normal_{_k}_{_q}"] = lambda r, w=_w, i=_i: f"{np.exp(ahead(r, w, '-0.03 to +0.03')['quantiles'][i]):.1f}"
+
+# Counts given in the captions of chapters 1 and 2.
+NUMBERS |= {
+    "hidden_reports": lambda r: f"{sum(h['n'] for v in used_days(r) for h in v['hidden']):,}",
+    "lines_sample": lambda r: f"{len(R(r, 'lines')['halves']):,}",
+    "example_buses": lambda r: f"{len(R(r, 'one_section')['example']['t']):,}",
+}

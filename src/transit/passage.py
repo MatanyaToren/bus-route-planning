@@ -258,6 +258,8 @@ def passage_times(
         if keep_speed:
             arrival = (_kept_speed(arrival[0], report_d[rows], distance, report_t[rows], report_still[rows], at[here], braking), *arrival[1:])
         departure = _crossing(distance, report_t[rows], report_detour[rows], at[here], "right")
+        passed = ~np.isin(at[here], distance)  # no report at the stop: the bus is taken to have driven through, so it left when it came
+        departure = (np.where(passed, arrival[0], departure[0]), *departure[1:])
         time[here], gap[here], away[here] = (np.where(is_first[here], d, a) for a, d in zip(arrival, departure))
 
     time[away == 1] = np.nan

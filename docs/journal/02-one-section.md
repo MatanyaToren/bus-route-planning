@@ -156,9 +156,9 @@ You suggested that splitting by hour would get rid of the second peak, since a s
 
 It's not fair to compare the two directly. One hour of the day has fewer buses than all half hours at one level, and with fewer buses a second group is harder to see. So we took exactly 250 buses for fitting and 250 for judging in every case, both ways. Two lognormals count as clearly better than one when they do better on the judging days by more than two standard errors.
 
-![How often two lognormals are clearly better than one, when each hour of the day is taken by itself (blue) and when the half hours with the same level of congestion are taken together, whatever their hour (orange)](figures/families-split.png)
+![How often the travel times of a group of buses look like two groups rather than one](figures/families-split.png)
 
-*How often two lognormals are clearly better than one, when each hour of the day is taken by itself (blue) and when the half hours with the same level of congestion are taken together, whatever their hour (orange). Both with 250 buses for fitting and 250 for judging. Grey: each hour with all of its buses.*
+*How often the travel times of a group of buses look like two groups rather than one. Each point is one level of congestion. The height is the share of cases where a mixture of two lognormal distributions fits the buses clearly better than a single lognormal. Blue: each hour of the day taken by itself, with 250 buses for fitting and 250 for judging; it is placed at the usual congestion of that hour. Orange: the half hours at that level of congestion taken together, whatever their hour, also with 250 and 250. Grey dotted: each hour with all of its buses. If blue were much lower than orange, taking one hour at a time would remove the second group.*
 
 <sub>Data: [families](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 1dd3ae8f7581 · [families_hour_250](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code f65846346e0a · [families_state_250](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code f65846346e0a</sub>
 
@@ -247,9 +247,9 @@ For every section, day and half hour with at least 5 buses, we take the median t
 
 There's a trap. A half hour whose buses happened to be slow gets a higher level, just because of those buses. Then the half hours in one class look more alike than they are. So we set the level of each half hour from every other one of its buses, and measure on the rest.
 
-![Left: through the day, the share of the buses that drive in half hours at each level of congestion](figures/levels.png)
+![Left: the share of each hour's buses that drive in half hours at each level of congestion (darker is more congested)](figures/levels.png)
 
-*Left: through the day, the share of the buses that drive in half hours at each level of congestion. Right: on the same sections at each level, how much buses differ from each other, and how much the things we could know differ. "Two buses at most 5 min apart" is the standard deviation that one bus has around another on the same road at the same time. For half hours, hours and lines it's the standard deviation of their true averages, with what chance alone gives an average of a few buses taken out.*
+*Left: the share of each hour's buses that drive in half hours at each level of congestion (darker is more congested). Read it as a stack: at 17:00 the light bands at the bottom are thin, so few buses drive on a free road then. Right: on the same section at the same level of congestion, how much things differ, in seconds (standard deviation). The top line is how far one bus is from another bus at most 5 minutes later. The three lower lines are how much the true averages of half hours, of hours of the day, and of lines differ, with the part that chance alone gives to an average of a few buses taken out. Each line is the typical (median) section; the shaded band holds the middle half of the sections.*
 
 <sub>Data: [by_congestion](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 2cd871c33483</sub>
 
@@ -278,9 +278,9 @@ For each section we learn from every other day and judge on the days between, an
 
 An average from fewer than 20 buses is replaced by the next coarser one. Steps 5 to 8 are weighed by a straight-line fit on the learning days. What a forecast explains is the share of the section's variance, in seconds squared, that it removes on the judging days. We did this on the 7,610 sections with at least 400 buses in each half of the days.
 
-![Left: what each forecast removes of a section's variance, on days it never saw, and the error that's left on the typical section](figures/predict.png)
+![Left: each row is one forecast of a single bus on a section, built from what its row says, learnt on half of the days and judged on the other half](figures/predict.png)
 
-*Left: what each forecast removes of a section's variance, on days it never saw, and the error that's left on the typical section. Right: the same within one level of congestion of the half hour, starting from the section's average at that level.*
+*Left: each row is one forecast of a single bus on a section, built from what its row says, learnt on half of the days and judged on the other half. The dot is the share of the section's variance that the forecast removes on the typical section; the thick bar holds the middle half of the sections and the thin line 80% of them. The number on the right is the error that is left on the typical section, in seconds. Right: the same, but within one level of congestion of the half hour, starting from the section's average at that level. Each line is the typical section, the band the middle half of the sections, and below 0 the forecast is worse than the average alone.*
 
 <sub>Data: [predict](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 48c04453cad0</sub>
 
@@ -489,9 +489,9 @@ Every half hour of every day gets a level of congestion from its other buses, as
 
 ### How long are the tails?
 
-![How far the slowest and the fastest buses are from the median, at each level of congestion of the half hour](figures/tails.png)
+![Where the slowest and the fastest buses begin, measured from the median travel time, in seconds](figures/tails.png)
 
-*How far the slowest and the fastest buses are from the median, at each level of congestion of the half hour. Solid: the slow end; dashed: the fast end.*
+*Where the slowest and the fastest buses begin, measured from the median travel time, in seconds. Above 0: the slow end (red: the slowest 1% begin there; dark blue: the slowest 5%). Below 0: the fast end (green: the fastest 5%; orange: the fastest 1%). The three panels are one section, three sections in a row and eight sections in a row. Each line is the typical (median) section at that level of congestion of the half hour, and the band holds the middle half of the sections.*
 
 <sub>Data: [tails](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 216d6b79cd02</sub>
 
@@ -505,9 +505,9 @@ The fast end grows too. In half hours over 2.5, the fastest 1% of the buses on o
 
 A passenger who wants to be late only once in twenty times needs to know the limit that 95% of the buses stay under. We learnt that limit on every other day and judged it on the days between, and the other way round. The limit was learnt from all the section's buses, from those at the same half hour of the day, or from the buses that came when the last buses before them (up to 3 of any line, in the 30 minutes before) showed the same level of congestion. For comparison, also from the buses at the level that the half hour turned out to have, and from those of the same line at that level. Those two can't be known in advance, but they show what's possible. A limit needs at least 40 buses to learn from, or the one before it is used.
 
-![Top: the share of the buses later than the 95% limit, which should be 5% (dashed)](figures/limits.png)
+![A limit is placed where the slowest 5% of the buses should begin, learnt on other days from each of five groups of buses (the colours)](figures/limits.png)
 
-*Top: the share of the buses later than the 95% limit, which should be 5% (dashed). Bottom: how many seconds late they are when they are. Each point is the median over the sections at that level.*
+*A limit is placed where the slowest 5% of the buses should begin, learnt on other days from each of five groups of buses (the colours). Top: the share of buses that were later than that limit; a good limit gives 5% (the dotted line). Bottom: when a bus is later than the limit, by how many seconds on average. Left: one section; right: three sections in a row. The dashed lines use the congestion of the bus's own half hour, which is only known afterwards. Each point is the typical (median) section at that level of congestion.*
 
 <sub>Data: [tails](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 216d6b79cd02</sub>
 
@@ -521,9 +521,9 @@ So in a jam, the hour of the day isn't enough to place the slow limit, and the l
 
 At the same level of congestion, on the same section, we compared the lines with each other and the half hours of the day with each other: how far apart their medians are, and how far apart their 95% limits. Each was worked out on both halves of the days, and only what the two halves have in common counts, so that chance doesn't.
 
-![At the same level of congestion on the same section: how far apart the medians (left) and the 95% limits (right) of the lines (green) and of the half hours of the day (purple) are](figures/what-differs.png)
+![At the same level of congestion on the same section, how far apart the lines (green) and the half hours of the day (purple) are, in seconds, with what chance alone would give taken out](figures/what-differs.png)
 
-*At the same level of congestion on the same section: how far apart the medians (left) and the 95% limits (right) of the lines (green) and of the half hours of the day (purple) are. Line and band: the median section and the middle half of the sections; dotted: the tenth of the sections where they differ most.*
+*At the same level of congestion on the same section, how far apart the lines (green) and the half hours of the day (purple) are, in seconds, with what chance alone would give taken out. Left: their typical travel times (medians); right: their slow ends (the 95th percentile, where the slowest 5% begin). Top: one section; bottom: three sections in a row. Solid line: the typical section; band: the middle half of the sections; dotted: the tenth of the sections where they differ most. A spread of 10 s means that a line or a half hour typically adds or takes away about 10 s.*
 
 <sub>Data: [tails](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 216d6b79cd02</sub>
 
@@ -537,9 +537,9 @@ So, in seconds, lines and half hours of the day differ more in a jam. One cautio
 
 This seems to clash with [2.5](#what-can-tell-us-how-long-one-bus-will-take), where the line and the half hour hardly improved a forecast at a known level, and with the limits above, where knowing the line didn't place the slow limit any better. You noticed that. Both can be true. A difference between lines can be real and still be too small to estimate from the buses we have: if a line's average at that level comes from a few dozen buses that differ by a minute and a half from each other, chance moves that average by more than the line really differs. So we measured both on the same sections, levels and buses: how much the groups truly differ (from the two halves of the days, so chance doesn't count), how far one group's average is off by chance (the variance within it over its number of buses), and what using it gains on days it wasn't learnt from.
 
-![At the same level of congestion on one section: how much the lines (left) and the half hours of the day (right) truly differ, how far one of their averages is off by chance, and what using them gains on days not learnt from](figures/real-or-usable.png)
+![Is the difference between lines (left) and between half hours of the day (right) at the same level of congestion big enough to use? Top, in seconds on a log scale: grey is how much single buses differ; green is how much the lines or half hours truly differ, with chance taken out; red dashed is how far one line's or one half hour's average is off by chance, from the days we have](figures/real-or-usable.png)
 
-*At the same level of congestion on one section: how much the lines (left) and the half hours of the day (right) truly differ, how far one of their averages is off by chance, and what using them gains on days not learnt from. Each point is the median section; the grey numbers at the top are how much single buses differ at that level.*
+*Is the difference between lines (left) and between half hours of the day (right) at the same level of congestion big enough to use? Top, in seconds on a log scale: grey is how much single buses differ; green is how much the lines or half hours truly differ, with chance taken out; red dashed is how far one line's or one half hour's average is off by chance, from the days we have. Where red is above green, the averages are mostly chance. Bottom: what using that average gains on days it was not learnt from, in seconds (green: it helps; red: it makes the forecast worse). Each point and bar is the typical (median) section.*
 
 <sub>Data: [real_or_usable](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 2d0adf03ed23</sub>
 
@@ -553,21 +553,21 @@ So the line and the half hour do differ more in a jam, by seconds, and on some s
 
 You asked to see each feature against the travel time itself. A ridge plot does that: one histogram of travel times for each value of the feature, stacked. We draw them for single sections, never sections together: the busiest, the one with the most buses in heavy congestion, and a typical one. The top row uses all the buses of the section. The bottom row holds the level of congestion fixed, so that we see what the line, the bus's own last sections and the gap to its line's last bus do beyond the congestion.
 
-![The section with the most buses in heavy congestion.](figures/ridges-jammed.png)
+![The section with the most buses in heavy congestion](figures/ridges-jammed.png)
 
-*The section with the most buses in heavy congestion.*
-
-<sub>Data: [ridges](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 67b7f509c3d6</sub>
-
-![The busiest section.](figures/ridges-busiest.png)
-
-*The busiest section.*
+*The section with the most buses in heavy congestion. Each ridge is the histogram of the travel times of one group of buses, scaled to its own peak, with the number of buses in brackets. The thick black mark is the median, the thin black marks the 5% and 95% points, and the red mark the 99% point, where the slowest 1% begin. Top left: buses grouped by how congested the last buses before them were. Top right: by hour of the day, all levels together. Bottom: within one level of congestion, by line, by how slow this bus was on its last 5 sections, and by how long since the last bus of its line, against the usual gap.*
 
 <sub>Data: [ridges](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 67b7f509c3d6</sub>
 
-![A typical section, at the median number of buses among those with at least 2,000.](figures/ridges-typical.png)
+![The busiest section](figures/ridges-busiest.png)
 
-*A typical section, at the median number of buses among those with at least 2,000.*
+*The busiest section. Read it like the figure above.*
+
+<sub>Data: [ridges](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 67b7f509c3d6</sub>
+
+![A typical section, at the median number of buses among those with at least 2,000](figures/ridges-typical.png)
+
+*A typical section, at the median number of buses among those with at least 2,000. Read it like the figure above.*
 
 <sub>Data: [ridges](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 67b7f509c3d6</sub>
 

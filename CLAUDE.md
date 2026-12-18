@@ -14,3 +14,7 @@ Every measurement and every conclusion goes into the research journal, `docs/jou
 - **Past conclusions are kept up to date.** When a later measurement corrects or replaces one, change its entry, and write what was wrong, and why, in the journal's list of corrections.
 
 To run all measurements and build the journal: `bash analysis/run_journal.sh`.
+
+## Reuse before writing
+
+Never implement something without first checking whether it already exists, either in this codebase (perhaps needing a small change) or in a module that can be imported (the standard library, numpy, scipy, polars, or a package already in the project). Search the repository first (`analysis/stretches.py` holds the shared preparation of travel times: the cache, the comparison with the other buses of the half hour, the free road, congestion levels, held-out learning, the ride so far, gaps to the bus ahead). If something close exists, extend it rather than writing a second version. Two versions of the same computation drift apart, and then chapters disagree for reasons that have nothing to do with the data.

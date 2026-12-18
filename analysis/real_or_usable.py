@@ -12,19 +12,19 @@ Here both are measured on the same sections, levels and buses, in seconds, for o
   gain            on the other half of the days, how much the mean squared error falls when each bus gets its group's average instead of
                   the level's average, as a share of the variance and in seconds (the root of the fall)
 If the groups' averages are learnt with noise, the gain should be about the true spread squared less the noise squared.
-Each bus gets the level of its half hour from its other buses, as in tails.py. A group counts with at least LEAST buses on each half of
+Each bus gets the level of its half hour from its other buses (stretches.prepare), through tails.buses. A group counts with at least LEAST buses on each half of
 the days; a section and level with at least GROUPS such groups.
 
-uv run python analysis/real_or_usable.py        (reads data/analysis/runs)
+uv run python analysis/real_or_usable.py        (reads the stretches of stretches.py)
 """
 
 import numpy as np
 import polars as pl
-from by_congestion import NAMES
+import stretches
 from departures import CAP, LEFT_OUT, ordinary_days
-from one_section import PIECES
 from provenance import save
-from tails import buses
+from stretches import LEAST_IN, STATE_NAMES, signed_root
+from tails import PIECES, buses
 
 LEAST, GROUPS = 20, 3
 Q = (0.1, 0.25, 0.5, 0.75, 0.9)
@@ -55,17 +55,14 @@ def measure(r, by):
     return out.join(held.select("key", "state", "gain", "share"), on=["key", "state"])
 
 
-def signed_root(x):
-    return np.sign(x) * np.sqrt(np.abs(x))
-
-
 def main():
     days = ordinary_days()
-    out: dict = {"levels": NAMES}
+    stretches.ensure(days)
+    out: dict = {"levels": STATE_NAMES}
     for by, name in (("line", "lines"), ("bin", "half hours")):
-        v = pl.concat([measure(buses(1, p), by) for p in range(PIECES)])
+        v = pl.concat([measure(buses(1, days, b), by) for b in stretches.pieces(PIECES)])
         rows = {}
-        for s, level in enumerate(NAMES):
+        for s, level in enumerate(STATE_NAMES):
             here = v.filter(pl.col("state") == s)
             if len(here) < 20:
                 continue
@@ -77,7 +74,7 @@ def main():
             print(f"{name:10s} at {level:9s} ({q['sections']:4d} sections): true spread {q['true_s'][2]:5.1f} s, noise of a group's average {q['noise_s'][2]:5.1f} s, buses differ by {q['buses_s'][2]:5.1f} s; "
                   f"held-out gain {q['gain_s'][2]:+6.1f} s ({q['share'][2]:+.1%}), expected {q['expected_s'][2]:+6.1f} s; true spread over the noise on {q['true_over_noise']:.0%} of the sections, helps on {q['helps']:.0%}", flush=True)  # fmt: skip
         out[name] = rows
-    save("real_or_usable", out, __file__, days, LEFT_OUT, cap=CAP, least_buses_per_half=LEAST, least_groups=GROUPS)
+    save("real_or_usable", out, __file__, days, LEFT_OUT, cap=CAP, least_buses_per_half=LEAST, least_groups=GROUPS, least_in_half_hour=LEAST_IN)
 
 
 if __name__ == "__main__":

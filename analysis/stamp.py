@@ -1,8 +1,9 @@
 """What a run of an analysis script depends on, so that run.sh can skip a run whose result would come out the same.
 
 A stamp holds: the hash of the script, the scripts it imports and the data pipeline (as provenance.py records with each result);
-the ordinary days; the settings read from the environment; and when the tables it reads last changed (the derived tables of those
-days, the stretch cache, and for the journal the saved results). run.sh writes it after a run ends well, and skips the next run if
+the ordinary days, and all days that have tables (one chapter reports on every day); the settings read from the environment; and
+when the tables it reads last changed (the derived tables of those days, the patterns and roads, the stretch cache, and for the
+journal the saved results). run.sh writes it after a run ends well, and skips the next run if
 the stamp has not changed. FORCE=1 runs it anyway.
 
 uv run python analysis/stamp.py <script> <log>          prints the stamp
@@ -20,11 +21,11 @@ from provenance import RESULTS, code_of
 from stretches import ROOT as STRETCHES
 
 from transit.config import DATA_DIR
-from transit.schemas import Passage, Position, Ride, RideQuality, StopPairTime
-from transit.store import day_path
+from transit.schemas import HiddenReport, Passage, Position, Ride, RideQuality, StopHiddenReport, StopPairTime
+from transit.store import PATTERNS_PATH, ROADS_PATH, available_days, day_path
 
 SETTINGS = ("CAP", "SPLIT", "SAME")  # environment variables that scripts read
-TABLES = (Passage, Position, Ride, RideQuality, StopPairTime)
+TABLES = (HiddenReport, Passage, Position, Ride, RideQuality, StopHiddenReport, StopPairTime)
 
 
 def latest(paths) -> float:
@@ -34,10 +35,11 @@ def latest(paths) -> float:
 def stamp(script: str) -> dict:
     days = ordinary_days(say=lambda *_: None)
     code = hashlib.sha256(b"".join(p.read_bytes() for p in code_of(f"{script}.py"))).hexdigest()[:12]
-    data = {"tables": latest(day_path(s, d) for s in TABLES for d in days), "stretches": latest((STRETCHES / "done").glob("*.json"))}
+    every = sorted(available_days(RideQuality))
+    data = {"tables": latest(day_path(s, d) for s in TABLES for d in every), "shared": latest([PATTERNS_PATH, ROADS_PATH]), "stretches": latest((STRETCHES / "done").glob("*.json"))}
     if script == "journal":
         data["results"] = latest(RESULTS.glob("*.json"))
-    return {"code": code, "days": [str(d) for d in days], "settings": {k: os.environ.get(k) for k in SETTINGS}, "data": data}
+    return {"code": code, "days": [str(d) for d in days], "every_day": [str(d) for d in every], "settings": {k: os.environ.get(k) for k in SETTINGS}, "data": data}
 
 
 def main():

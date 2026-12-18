@@ -16,14 +16,14 @@ from datetime import date
 
 import numpy as np
 import polars as pl
-from departures import BIN_MIN, FIRST_MIN, LAST_MIN, LEFT_OUT, ordinary_days
+import stretches
+from departures import BIN_MIN, CAP, FIRST_MIN, LAST_MIN, LEFT_OUT, ordinary_days
 from provenance import save
 
 from transit.config import BRAKING_M_S2
 from transit.days import local_wall_clock
 from transit.passage import passage_times
 from transit.schemas import Position, Ride
-from transit.sections import find_sections
 from transit.store import read_day, read_patterns
 
 DAYS = 7  # the last ordinary days
@@ -63,7 +63,7 @@ def one_day(day: date, d: int, sections: pl.DataFrame) -> pl.DataFrame:
 def standing_minus_moving(r: pl.DataFrame, flag: str, column: str) -> pl.DataFrame:
     """Per section: how much longer buses take when `flag` is set, against the others of the same half hour and day."""
     middle = pl.col(column).median().over("section_id")
-    x = r.with_columns(x=pl.col(column).clip(middle / 15, middle * 15))
+    x = r.with_columns(x=pl.col(column).clip(middle / CAP, middle * CAP))
     cell = x.group_by("section_id", "day", "bin").agg(
         a=pl.col("x").filter(flag).mean(), b=pl.col("x").filter(~pl.col(flag)).mean(), na=pl.col(flag).sum(), nb=(~pl.col(flag)).sum()
     ).filter(pl.col("na") > 0, pl.col("nb") > 0).with_columns(d=pl.col("a") - pl.col("b"), w=pl.col("na") * pl.col("nb") / (pl.col("na") + pl.col("nb")))
@@ -74,7 +74,7 @@ def standing_minus_moving(r: pl.DataFrame, flag: str, column: str) -> pl.DataFra
 
 def main():
     days = ordinary_days()[-DAYS:]
-    sections = find_sections(read_patterns()).select("pattern_id", "from_sequence", "section_id")
+    sections = stretches.sections().select("pattern_id", "from_sequence", "section_id")
     r = pl.concat([one_day(day, d, sections) for d, day in enumerate(days)])
     out = {"passages": len(r), "end_there": float(r["end_there"].mean()), "earlier": np.quantile(r.filter("end_there")["earlier"], (0.1, 0.25, 0.5, 0.75, 0.9))}
     print(f"{len(r):,} section times on {len(days)} days; first seen standing at the end stop: {out['end_there']:.0%}; made earlier by (10/25/50/75/90%): {out['earlier'].round(1)} s")
@@ -85,7 +85,7 @@ def main():
             out[f"{flag}_{column}"] = {"sections": len(v), "quantiles": q, "typical_error": float(v["error"].median()), "histogram": np.histogram(v["diff"].clip(EDGES[0], EDGES[-1]), EDGES)[0]}
             print(f"  {name}, {column} times: {len(v):,} sections; seconds longer, 10/25/50/75/90% of sections: {q.round(1)}; typical error {v['error'].median():.1f}", flush=True)
     out["edges"] = EDGES
-    save("arrivals", out, __file__, days, LEFT_OUT, least_cells=LEAST_CELLS, bin_minutes=BIN_MIN, braking_m_s2=BRAKING_M_S2)
+    save("arrivals", out, __file__, days, LEFT_OUT, cap=CAP, least_cells=LEAST_CELLS, bin_minutes=BIN_MIN, braking_m_s2=BRAKING_M_S2)
 
 
 if __name__ == "__main__":

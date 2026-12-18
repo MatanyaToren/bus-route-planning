@@ -2,7 +2,8 @@
 
 The passages of one section are split by the hour of the day, over all days, so that different hours are never mixed: a line can be full at
 one hour and empty at another, and a road clear at one and jammed at another. Each hour is then labelled by how congested it typically is,
-as the other buses of the same half hour show (at least five).
+as the other buses of the same half hour show against the stretch's free road (stretches.prepare; only buses in half hours of at least
+five buses are used).
 Each family is fitted by greatest likelihood on every other day, and judged on the days between: the average log score of a bus,
 how far the share of buses under a time is from the real one, and how often buses exceed the family's own limits, early and late. Every family gets the same small background (0.3%, spread evenly in log time), so that
 single wrong records do not decide. For reference: a smoothed histogram of the same passages, which has no family at all.
@@ -22,14 +23,13 @@ from multiprocessing import get_context
 
 import numpy as np
 import polars as pl
+import stretches
 from departures import CAP, LEFT_OUT, ordinary_days
-from one_section import CACHE, write_runs
 from provenance import save
 from scipy import optimize, special
+from stretches import LEAST_IN, STATE_NAMES, STATES
 
-STATES = [1.1, 1.25, 1.5, 1.8, 2.5]
-NAMES = ["under 1.1", "1.1–1.25", "1.25–1.5", "1.5–1.8", "1.8–2.5", "over 2.5"]
-OTHERS, LEAST, MOST_STRETCHES, BACKGROUND = 5, 250, 700, 0.003
+LEAST, MOST_STRETCHES, BACKGROUND = 250, 700, 0.003
 LIMITS = (0.5, 0.8, 0.9, 0.95, 0.99, 0.05, 0.01)  # the last two for buses that are early: what is not over them is under
 LENGTHS = [300, 500, 800]
 SPLIT, SAME = os.environ.get("SPLIT", "hour"), int(os.environ.get("SAME", 0))
@@ -149,21 +149,18 @@ def judge(task):
     return {**info, "seconds": unit, "train": len(train), "test": len(test), "families": out, "log_spread": float(core.std()), "log_skew": float((z**3).mean()), "log_kurtosis": float((z**4).mean() - 3), "lean": float((q95 + q05 - 2 * q50) / (q95 - q05)), "area": [min(whole), max(whole)], "two_errors": float(gain.mean() / (gain.std() / np.sqrt(len(gain))))}
 
 
-def tasks(k):
+def tasks(k, days):
     """Stretches seen often enough at two hours of the day or more, a random sample of them."""
-    files = pl.scan_parquet(CACHE / f"{k}_*.parquet").select("key", "bin", "day", "t", "metres", "minute")
+    files = stretches.read(k, days, None, ["bin", "t", "metres", "minute"])
     often = files.group_by("key").agg(n=pl.len()).filter(pl.col("n") >= 8 * LEAST).collect().sort("key")
     taken = often.sample(min(len(often), 3 * MOST_STRETCHES), seed=1)["key"]
-    r = files.filter(pl.col("key").is_in(taken.implode())).collect().with_columns(x=pl.col("t").cast(pl.Float64).log())
-    r = r.with_columns(n=pl.len().over("key", "bin", "day"), total=pl.col("x").sum().over("key", "bin", "day")).filter(pl.col("n") > OTHERS)
-    level = r.group_by("key", "bin").agg(m=pl.col("x").mean(), c=pl.len()).filter(pl.col("c") >= 100).group_by("key").agg(free=pl.col("m").quantile(0.1))
-    r = r.join(level, on="key").with_columns(now=((pl.col("total") - pl.col("x")) / (pl.col("n") - 1) - pl.col("free")).exp())
-    r = r.with_columns(hour=pl.col("minute") // 60 if SPLIT == "hour" else pl.col("now").cut(STATES).to_physical().cast(pl.Int32), half=pl.col("day") % 2)
+    r = stretches.prepare(files.filter(pl.col("key").is_in(taken.implode())), len(days)).filter(pl.col("now").is_not_null()).collect()
+    r = r.with_columns(hour=pl.col("minute") // 60 if SPLIT == "hour" else pl.col("state"))
     good = r.group_by("key", "hour").agg(a=(pl.col("half") == 0).sum(), b=(pl.col("half") == 1).sum()).filter(pl.col("a") >= LEAST, pl.col("b") >= LEAST)
     good = good.filter(pl.len().over("key") >= 2)
-    stretches = good["key"].unique().sort()
-    stretches = stretches.sample(min(len(stretches), MOST_STRETCHES), seed=2)
-    r = r.join(good.filter(pl.col("key").is_in(stretches.implode())), on=["key", "hour"], how="semi").sort("key", "hour", "day")
+    picked = good["key"].unique().sort()
+    picked = picked.sample(min(len(picked), MOST_STRETCHES), seed=2)
+    r = r.join(good.filter(pl.col("key").is_in(picked.implode())), on=["key", "hour"], how="semi").sort("key", "hour", "day")
     for (key, hour), g in r.group_by("key", "hour", maintain_order=True):
         t, half, now = g["t"].to_numpy().astype(float), g["half"].to_numpy(), float(g["now"].median())
         a, b = t[half == 0], t[half == 1]
@@ -177,7 +174,7 @@ def summary(cells, which=lambda c: True):
     """Per state: the gain of each family over the lognormal per bus, how often it is the best, and how often its limits are exceeded."""
     out = {}
     names = [*FAMILIES, SMOOTH]
-    for s, state in enumerate(NAMES):
+    for s, state in enumerate(STATE_NAMES):
         here = [c for c in cells if c["state"] == s and which(c)]
         if len(here) < 25:
             continue
@@ -213,11 +210,10 @@ def known():
 def main():
     days = ordinary_days()
     saved_as = "families" if SPLIT == "hour" and not SAME else f"families_{SPLIT}_{SAME}"
-    if saved_as == "families":
-        write_runs(days, [1, 3])
+    stretches.ensure(days)
     result = {"known": known()}
     for k in (1, 3) if saved_as == "families" else (1,):
-        work = list(tasks(k))
+        work = list(tasks(k, days))
         with ProcessPoolExecutor(8, mp_context=get_context("spawn")) as pool:
             cells = list(pool.map(judge, work, chunksize=4))
         every = summary(cells)
@@ -253,9 +249,9 @@ def main():
                     if info["stretch"] == chosen and c["state"] not in {f["level"] for f in found}:  # one hour for each level of congestion
                         t = np.concatenate([train, test])
                         least = float(np.quantile(np.clip(train / c["seconds"], 1 / CAP, CAP), 0.005))
-                        found.append({"level": c["state"], "state": NAMES[c["state"]], "hour": c["hour"], "metres": c["metres"], "seconds": c["seconds"], "least": least, "n": len(t), "times": np.bincount(t.astype(int).clip(max=900), minlength=901), "parameters": {n: c["families"][n]["parameters"] for n in FAMILIES}})
+                        found.append({"level": c["state"], "state": STATE_NAMES[c["state"]], "hour": c["hour"], "metres": c["metres"], "seconds": c["seconds"], "least": least, "n": len(t), "times": np.bincount(t.astype(int).clip(max=900), minlength=901), "parameters": {n: c["families"][n]["parameters"] for n in FAMILIES}})
                 row["examples"][name] = sorted(found, key=lambda f: f["level"])
-    save(saved_as, result, __file__, days, LEFT_OUT, split=SPLIT, same_size=SAME, cap=CAP, least_others=OTHERS, least_buses_per_half=LEAST, most_stretches=MOST_STRETCHES, background=BACKGROUND, two_groups_from=CLEARLY)
+    save(saved_as, result, __file__, days, LEFT_OUT, split=SPLIT, same_size=SAME, cap=CAP, least_others=LEAST_IN - 1, least_buses_per_half=LEAST, most_stretches=MOST_STRETCHES, background=BACKGROUND, two_groups_from=CLEARLY)
 
 
 if __name__ == "__main__":

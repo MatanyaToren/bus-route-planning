@@ -337,7 +337,7 @@ NUMBERS = {
     **{f"usable_{w[:4]}_{s}_helps": percent(lambda r, w=w, s=s: usable(r, w, NAME[s], "helps")) for w in ("lines", "half hours") for s in ("clear", "jam")},
     "usable_half_worse": lambda r: span([100 * (1 - usable(r, "half hours", s, "helps")) for s in ("1.1–1.25", "1.25–1.5", "1.5–1.8", "1.8–2.5", "over 2.5")]) + "%",
     "least_in_half_hour": lambda r: str(r["by_congestion"]["made"]["settings"]["least_in_half_hour"]),
-    **{f"pred_{k}": (lambda r, k=k: str(r["predict"]["made"]["settings"][k])) for k in ("road_buses", "sections_before", "least_buses", "least_buses_per_half")},
+    **{f"pred_{k}": (lambda r, k=k: str(r["predict"]["made"]["settings"][k])) for k in ("road_buses", "sections_before", "sections_before_from", "least_buses", "least_buses_per_half")},
     **{f"late_s_{k}": (lambda r, n=n: f"{states(r)[-1]['families'][n]['seconds_off'][1][2]:.0f}") for k, n in (("one", "lognormal"), ("two", "two lognormals"))},
     **{f"bus_sd_{k}": (lambda r, k=k: f"{R(r, 'which_bus')['runs'][str(k)]['variance'][0] ** 0.5:.0%}") for k in (1, 8)},
     **{f"bunch_{n}_{k}": (lambda r, k=k, at=at: f"{100 * abs(np.expm1(np.mean([R(r, 'which_bus')['runs'][str(k)]['same_line']['slower'][i] for i in at]))):.0f}%") for k in (1, 8) for n, at in (("near", (1, 2, 3)), ("far", (10, 11)))},

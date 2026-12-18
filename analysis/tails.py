@@ -4,8 +4,8 @@ A passenger loses little to a bus 20 seconds slower than usual, and a lot to one
 without them. So here we look at the ends of the distribution, not at its variance. Each section by itself (and each stretch of 3 or 8
 sections in a row), in seconds.
 
-Every half hour of every day gets a level of congestion from its other buses (not the bus itself), against the section's free road, in
-the classes of by_congestion.py. Then:
+Every bus gets the level of congestion of its half hour on its day from the other buses of that half hour (not the bus itself), against
+the section's free road, in the classes of stretches.py (stretches.prepare). Then:
 
   the tails     for each section and level: how far the 95th and 99th percentiles of the travel time lie above the median, how far the
                 5th and 1st lie below it, and the share of buses more than 2 and 5 minutes over the median.
@@ -27,17 +27,17 @@ the classes of by_congestion.py. Then:
 A forecast cell needs LEAST_Q buses on the learning days, or the step before is used. All steps are judged on the same buses: those
 whose half hour has a level, at a level the section has LEAST_Q learning buses for.
 
-uv run python analysis/tails.py        (reads the travel times in data/analysis/runs, as written by in_seconds.py or which_bus.py)
+uv run python analysis/tails.py        (reads the stretches of stretches.py)
 """
 
 import numpy as np
 import polars as pl
-from by_congestion import LEAST_IN, NAMES, STATES
+import stretches
 from departures import CAP, LEFT_OUT, ordinary_days
-from one_section import CACHE, PIECES
 from provenance import save
+from stretches import LEAST_IN, PIECES, ROAD, ROAD_MIN, STATES, STATE_NAMES, last_buses, state_of
 
-LEAST, LEAST_DAYS, LEAST_Q, LEAST_JUDGED, ROAD, ROAD_MIN = 200, 10, 40, 100, 3, 30
+LEAST, LEAST_DAYS, LEAST_Q, LEAST_JUDGED = 200, 10, 40, 100
 QS = {"q01": 0.01, "q05": 0.05, "q50": 0.5, "q95": 0.95, "q99": 0.99}
 OVER = (120, 300)
 INFO = ["the section", "the half hour", "the last buses", "the level", "level and line", "level and hour"]
@@ -45,19 +45,16 @@ STEPS = "shrlnb"
 Q = (0.1, 0.25, 0.5, 0.75, 0.9)
 
 
-def buses(k, p):
-    """An eighth of the sections: every bus with the level of its half hour (from the others) and the level the last buses before it showed."""
-    r = pl.scan_parquet(CACHE / f"{k}_*.parquet").filter(pl.col("key").hash(3) % PIECES == p).select("key", "ride", "line", "minute", "bin", "day", "t").collect()
-    middle = pl.col("t").median().over("key")
-    r = r.with_columns(x=pl.col("t").cast(pl.Float64).clip(middle / CAP, middle * CAP), half=pl.col("day") % 2).with_columns(lx=pl.col("x").log())
-    cell = ["key", "bin", "day"]
-    r = r.with_columns(n_cell=pl.len().over(cell), others=(pl.col("lx").sum().over(cell) - pl.col("lx")) / (pl.len().over(cell) - 1))
-    free = r.filter(pl.col("n_cell") >= LEAST_IN).group_by(cell).agg(m=pl.col("lx").mean()).group_by("key").agg(free=pl.col("m").quantile(0.1), periods=pl.len()).filter(pl.col("periods") >= 40)
-    level = lambda e: (e - pl.col("free")).exp().cut(STATES).to_physical().cast(pl.Int32)
-    r = r.join(free, on="key").with_columns(state=pl.when(pl.col("n_cell") > LEAST_IN).then(level(pl.col("others"))))
-    r = r.sort("key", "day", "minute", "ride")
-    last = [pl.when((pl.col("minute") - pl.col("minute").shift(i).over("key", "day")).is_between(1, ROAD_MIN)).then(pl.col("lx").shift(i).over("key", "day")) for i in range(1, ROAD + 1)]
-    return r.with_columns(road=level(pl.mean_horizontal(*last))).select("key", "line", "bin", "day", "half", "x", "state", "road")
+def buses(k, days, buckets, columns=(), keys=None):
+    """The buses of some of the stretches (`buckets`, see stretches.pieces; only `keys` if given): every bus with the level of its half hour
+    (from the others, stretches.prepare) and the level the last buses before it showed (stretches.last_buses). `columns`: more columns of
+    stretches.read to keep."""
+    r = stretches.read(k, days, buckets, ["ride", "line", "minute", "bin", "t", *columns])
+    if keys is not None:  # everything in the preparation is per stretch, so the other stretches can be left out first
+        r = r.filter(pl.col("key").is_in(keys))
+    r = stretches.prepare(r, len(days)).sort("key", "day", "minute", "ride")
+    road = state_of((last_buses("lx") - pl.col("free")).exp())
+    return r.with_columns(road=road).select("key", "line", "bin", "day", "half", "x", "state", "road", *columns).collect()
 
 
 def tails(r):
@@ -108,7 +105,7 @@ def what_differs(r, by):
 def by_level(v, columns):
     """Per level, each measure over the sections: their 10/25/50/75/90% quantiles."""
     out = {}
-    for s, name in enumerate(NAMES):
+    for s, name in enumerate(STATE_NAMES):
         here = v.filter(pl.col("state") == s)
         if len(here) >= 20:
             out[name] = {"sections": len(here), **{c: np.quantile(x, Q) for c, f in columns.items() if len(x := here.select(f).drop_nulls().drop_nans().to_series().to_numpy())}}
@@ -117,11 +114,12 @@ def by_level(v, columns):
 
 def main():
     days = ordinary_days()
-    out: dict = {"levels": NAMES, "info": INFO}
+    stretches.ensure(days)
+    out: dict = {"levels": STATE_NAMES, "info": INFO}
     for k in (1, 3, 8):
         found = []
-        for p in range(PIECES):
-            r = buses(k, p)
+        for b in stretches.pieces(PIECES):
+            r = buses(k, days, b)
             found.append((tails(r), limits(r), what_differs(r, "line"), what_differs(r, "bin")))
         t, f, dl, dh = (pl.concat([x[i] for x in found]) for i in range(4))
         sides = {"late_95": pl.col("q95") - pl.col("q50"), "late_99": pl.col("q99") - pl.col("q50"), "early_95": pl.col("q50") - pl.col("q05"), "early_99": pl.col("q50") - pl.col("q01"),
@@ -139,7 +137,7 @@ def main():
         for what, d in row["differs"].items():
             for name, v in d.items():
                 print(f"   at level {name:9s}, {what}s differ ({v['sections']:,} sections): median by {v['median'][2]:.1f} s (middle half {v['median'][1]:.1f} to {v['median'][3]:.1f}), 95% limit by {v['limit_95'][2]:.1f} s (middle half {v['limit_95'][1]:.1f} to {v['limit_95'][3]:.1f}, top tenth over {v['limit_95'][4]:.1f})", flush=True)
-    save("tails", out, __file__, days, LEFT_OUT, cap=CAP, least_buses=LEAST, least_days=LEAST_DAYS, least_for_a_limit=LEAST_Q, least_judged_per_half=LEAST_JUDGED, road_buses=ROAD, road_minutes=ROAD_MIN, over_s=OVER, levels=STATES)
+    save("tails", out, __file__, days, LEFT_OUT, cap=CAP, least_buses=LEAST, least_days=LEAST_DAYS, least_for_a_limit=LEAST_Q, least_judged_per_half=LEAST_JUDGED, road_buses=ROAD, road_minutes=ROAD_MIN, over_s=OVER, levels=STATES, least_in_half_hour=LEAST_IN)
 
 
 if __name__ == "__main__":

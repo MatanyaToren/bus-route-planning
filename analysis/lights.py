@@ -17,9 +17,10 @@ import numpy as np
 import polars as pl
 from departures import CAP, LEFT_OUT, ordinary_days
 from provenance import save
+from stretches import LEAST_IN, jackknife
 from two_groups import ENDS, SAMPLE
 
-STEP, FAR, OTHERS, NEXT = 10, 300, 5, 12  # seconds; buses in the half hour; how many buses ahead to look
+STEP, FAR, NEXT = 10, 300, 12  # seconds; how many buses ahead to look
 CYCLES = np.arange(70, 160, STEP)  # where a cycle is looked for
 CLEARLY, LEAST_PAIRS, BLOCKS = 2, 2000, 7
 PERIODS = {"6–10": (0, 8), "10–14": (8, 16), "14–19": (16, 26), "19–23": (26, 34)}  # half hours from 6:00
@@ -29,7 +30,7 @@ OUT_OF_STEP = 15  # seconds of the minute between the reports of the two buses
 def buses(rng):
     r = pl.read_parquet(ENDS / "*.parquet").drop_nulls().with_columns(t=(pl.col("b") - pl.col("a")).cast(pl.Float64)).filter(pl.col("t") > 0)
     cell = ["section_id", "day", "bin"]
-    r = r.with_columns(x=pl.col("t").log()).with_columns(x=pl.col("x") - pl.col("x").mean().over("section_id", "line"), n=pl.len().over(cell)).filter(pl.col("n") > OTHERS)
+    r = r.with_columns(x=pl.col("t").log()).with_columns(x=pl.col("x") - pl.col("x").mean().over("section_id", "line"), n=pl.len().over(cell)).filter(pl.col("n") >= LEAST_IN)
     n, x = pl.col("n"), pl.col("x")
     r = r.with_columns(x=(x - x.mean().over(cell)) * (n / (n - 1)).sqrt()).filter(x.abs() < 1.5)
     r = r.sort(*cell, "moment", "line", "t").with_columns(tick=(pl.col("moment") + (pl.col("a1") - pl.col("a")).cast(pl.Float64)) % 60)
@@ -54,7 +55,7 @@ def curve(p, variance, n_days):
         s[d, k] = total, c
     of = lambda v: v[..., 0].sum(0) / np.maximum(v[..., 1].sum(0), 1) / variance
     rest = np.array([of(s[np.arange(n_days) % BLOCKS != b]) for b in range(BLOCKS)])
-    return {"correlation": of(s), "error": np.sqrt((BLOCKS - 1) / BLOCKS * ((rest - rest.mean(0)) ** 2).sum(0)), "pairs": s[..., 1].sum(0)}
+    return {"correlation": of(s), "error": jackknife(rest), "pairs": s[..., 1].sum(0)}
 
 
 def by_section(r, p, n_days):
@@ -78,7 +79,7 @@ def by_section(r, p, n_days):
             cycle = int(max(CYCLES, key=lambda c: contrast(s[half == h], int(c))))
             test = np.flatnonzero(half != h)
             each = np.array([contrast(s[test[np.arange(len(test)) % BLOCKS != b]], cycle) for b in range(BLOCKS)])
-            found.append((cycle, contrast(s[test], cycle), np.sqrt((BLOCKS - 1) / BLOCKS * ((each - each.mean()) ** 2).sum())))
+            found.append((cycle, contrast(s[test], cycle), float(jackknife(each))))
         size, error = np.mean([f[1] for f in found]), np.hypot(found[0][2], found[1][2]) / 2
         rows.append([int(section), found[0][0], found[1][0], float(size), float(error), len(g)])
     return rows
@@ -105,7 +106,7 @@ def main():
     for k, c in out["by_period"].items():
         print(k, " ".join(f"{i * STEP}:{v:+.2f}" for i, v in enumerate(c["correlation"])))
     print({k: out[k] for k in ("sections", "buses", "tested", "share_clear", "share_against")}, out["cycles"], "agree", agree.mean(), "strongest", v[np.argsort(-v[:, 3])][:8].round(2).tolist())
-    save("lights", out, __file__, days, LEFT_OUT, cap=CAP, sections_sampled=SAMPLE, least_others=OTHERS, out_of_step_s=OUT_OF_STEP, least_pairs=LEAST_PAIRS)
+    save("lights", out, __file__, days, LEFT_OUT, cap=CAP, sections_sampled=SAMPLE, least_others=LEAST_IN - 1, out_of_step_s=OUT_OF_STEP, least_pairs=LEAST_PAIRS)
 
 
 if __name__ == "__main__":

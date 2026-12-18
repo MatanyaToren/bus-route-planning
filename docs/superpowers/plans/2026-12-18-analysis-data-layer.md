@@ -50,3 +50,29 @@ so that runs in the main tree keep their code. New caches go to new folders, so 
 ## Status
 
 (update as tasks finish)
+- Task 1 done (stretches.py, cache built for 38 days; departures.rides_of reads it). Task 4 code done (StopHiddenReport, stop_reports.py,
+  stop_error/stop_bounds read it); backfill for the 38 days started. Task 5 done (stamp.py, run.sh). run_journal.sh: stop_bounds,
+  stop_error, bus_differences added, which_bus dropped (2.8 to be rewritten on bus_differences, then delete which_bus.py and its journal uses).
+- Group chapter 1 (common, foundations, road_link, same_bus_link, spread, arrivals, two_groups, lights) migrated by an agent; its
+  report lists every change (6-23 window and minute times in chapter 1 measures; foundations congestion now shared; two_groups free road
+  B -> shared, n>5 -> n>=5; lights n>5 -> n>=5; arrivals CAP). TODO after the other agents finish: cache keeps ALL hours (read() filters
+  to 6-23 unless all_hours=True) and start time in seconds (start_s); then chapter 1 scripts use all hours / seconds as before.
+- Done: cache keeps all hours and start_s; chapter 1 uses all_hours=True and start_s. Tasks 2 and 3 done by four agents.
+- Whole-branch review (fresh reviewer) done; fixes applied: CAP out of VERSION, VERSION also hashes find_sections and local_wall_clock;
+  a date column in the cache files (no file-path parsing); one numbering of sections per process (`stretches.sections()`), used by all
+  scripts and departures.load; ensure: per-date lock, done removed before a build, partial files named by process; levels' quantile
+  linear as numpy's; features dir hashed with each day's stamps; usual_gaps built one half at a time; provenance.code_of sees imports
+  inside functions; stamp covers HiddenReport, StopHiddenReport, patterns and roads, and every available day; one_section caps each day
+  at the all-days median (`stretches.middles`); shared: `places`, `PIECES`, `signed_root`, stop_reports.KNOWN/STANDING/TRUTH_S/KMH,
+  stretch_names for example names; journal text of predict and ridges describes the shared ride-so-far and gap definitions.
+- Next: rebuild the cache (running), check one date, commit; backfill StopHiddenReport for the 17 downloaded days; full rerun; 2.8
+  rewrite and delete which_bus; stop-time entry per stop; corrections.
+
+## Rulings after the review (2026-12-18)
+
+- Ruling: stretches without a free road (fewer than LEAST_BINS well-served half hours) stay dropped in `prepare`, also for predict and
+  one_section — every forecast and measure of a chapter then rests on the same stretches — cost if wrong: those chapters lose the
+  thinnest stretches; to note in the journal's corrections after the rerun, with how many stretches and buses it removed.
+- Ruling: one numbering of the sections per process (`stretches.sections()`, cached), used by every analysis script — new days can add
+  patterns while a run goes on — cost if wrong: none known.
+- Ruling: CAP left out of the cache's VERSION (the cache keeps raw times; CAP is applied when read) — the CAP=4 runs no longer rebuild it.

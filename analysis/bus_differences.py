@@ -3,8 +3,10 @@
 This replaces which_bus.py, which added up all stretches and all levels of congestion together.
 
 Each stretch (one section, or 8 sections in a row) is measured alone. Its buses are put in three levels by the congestion of their half
-hour on that day: the mean log time of the other buses of the half hour, against the stretch's free road (its 10th percentile of half-hour
-means). Each level is then measured alone, and so is the whole stretch:
+hour on that day: the mean log time of all buses of the half hour, against the stretch's free road (cell_state of stretches.prepare;
+one level for the whole half hour, since everything here is measured inside half hours). The three
+levels are unions of the classes of stretches.py: under 1.25 (classes 0 and 1), 1.25 to 1.8 (2 and 3), over 1.8 (4 and 5). Each level
+is then measured alone, and so is the whole stretch:
   the road       how much of the variance of a bus's log time is between half hours on the day (the hour and that day's traffic),
                  and how much is left between buses of the same half hour
   what is left   each bus less the mean of the other buses of its half hour. A forecast of this is learnt on half of the days and judged
@@ -13,98 +15,54 @@ means). Each level is then measured alone, and so is the whole stretch:
                    the gaps       how long before it the last bus of its own line came (as a part of that line's usual gap there), and how
                                   long before it the last bus of any line came, in a few classes
                    its ride       how much slower than its line the same bus was on the sections 2 to 6 before this one (in proportion)
-                 Each removes a part of the variance of what is left. The rest is not explained by these.
+                 The gaps and the ride come from stretches.features. Each removes a part of the variance of what is left. The rest is not explained by these.
 Everything also in seconds: the stretch's median time, the spread between buses of a half hour, and the 90th percentile of how far a bus
 is from the others of its half hour, before and after the forecast.
 
 For a few example stretches the result is kept in full; for all stretches with enough buses, how the parts are spread over stretches,
 and what goes with a large or small part (number of lines, usual congestion, buses per half hour, length).
 
-uv run python analysis/bus_differences.py        (reads data/analysis/runs, as written by one_section.py)
+uv run python analysis/bus_differences.py        (reads the stretches and bus features of stretches.py)
 """
 
 import numpy as np
 import polars as pl
+import stretches
 from departures import CAP, LEFT_OUT, ordinary_days
-from one_section import CACHE, LEAST_CELL, PIECES
 from provenance import save
-from which_bus import BEFORE, gaps_of, usual_gaps
+from stretches import BEFORE, LEAST_CELL, LEAST_IN, PIECES, STATES, STEADY, held_out
 
 from transit.config import DATA_DIR
 from transit.sections import find_sections
 from transit.store import read_patterns
 
 RUNS = [1, 8]
-LEVELS, LEVEL_NAMES = [1.25, 1.8], ["under 1.25", "1.25–1.8", "over 1.8"]
-STEADY = 20  # a learnt mean counts fully only when it rests on many more buses than this
+LEVELS, LEVEL_NAMES = [STATES[1], STATES[3]], ["under 1.25", "1.25–1.8", "over 1.8"]  # unions of the classes of stretches.py
 LEAST = 300  # buses of a stretch at a level, in each half of the days, to measure it
 LINE_CUTS, ANY_CUTS = [0.4, 0.7, 1.3, 2.0], [0.5, 2.0, 5.0]  # fewer classes than which_bus.py: each stretch learns them alone
-FEATURES = DATA_DIR / "analysis" / "bus_features"
 Q = (0.1, 0.25, 0.5, 0.75, 0.9)
 PARTS = ("line", "gap", "ride", "rest")
 
 
-def gap_classes(day, usual):
-    """Classes of the time since the last bus of its own line (as a part of that line's usual gap there) and of any line; the last class: not known."""
-    r = gaps_of(day).join(usual, on=["section_id", "line_key", "part"], how="left").with_columns(ratio=pl.col("line_gap") / pl.col("usual_gap").clip(1))
-
-    def put(c, edges):
-        v = r[c].cast(pl.Float64).fill_null(float("nan")).to_numpy()
-        return pl.Series(np.where(np.isnan(v), len(edges) + 1, np.digitize(v, edges)))
-
-    return r.select("ride", "seq", by_line=put("ratio", LINE_CUTS), by_any=put("any_gap", ANY_CUTS))
+def classes(c, edges):
+    """Classes of a gap, cut at `edges`; the last class: not known."""
+    return pl.when(pl.col(c).is_null()).then(len(edges) + 1).otherwise(pl.col(c).cut(edges, left_closed=True).to_physical().cast(pl.Int64))
 
 
-def write_features(days):
-    """Per day and bus at the start of each section: the classes of its gaps, and how much slower than its line it was on the sections before."""
-    FEATURES.mkdir(parents=True, exist_ok=True)
-    usual_gap = usual_gaps(days)
-    lines = [one_line_usual(range(len(days)), half) for half in (0, 1)]
-    for d, day in enumerate(days):
-        c = gap_classes(day, usual_gap[1 - d % 2])
-        own = (
-            single(d).join(lines[1 - d % 2], on=["key", "line", "bin"], how="left")
-            .select("ride", "seq", own=pl.col("off") - pl.col("usual").fill_null(0)).sort("ride", "seq")
-            .with_columns(behind=pl.mean_horizontal(*(pl.col("own").shift(i).over("ride") for i in range(*BEFORE))),
-                          whole=pl.col("seq") - pl.col("seq").shift(BEFORE[1] - 1).over("ride") == BEFORE[1] - 1)
-            .filter("whole").select("ride", "seq", "behind")
-        )  # fmt: skip
-        own.join(c, on=["ride", "seq"]).with_columns(day=pl.lit(d, pl.Int32)).write_parquet(FEATURES / f"{d:03d}.parquet")
-
-
-def single(d):
-    """One day of single sections: every bus less the mean of the other buses of its half hour, in logs."""
-    r = pl.read_parquet(CACHE / f"1_{d:03d}.parquet", columns=["key", "ride", "line", "seq", "bin", "t"])
-    r = r.with_columns(x=pl.col("t").cast(pl.Float64).log(), n=pl.len().over("key", "bin")).filter(pl.col("n") >= LEAST_CELL)
-    return r.select("key", "ride", "line", "seq", "bin", off=(pl.col("x") - (pl.col("x").sum().over("key", "bin") - pl.col("x")) / (pl.col("n") - 1)).clip(-1.5, 1.5))
-
-
-def one_line_usual(days, half):
-    """How each line usually differs on each section at each half hour of the day, from one half of the days (only to tell its ride so far)."""
-    by = ["key", "line", "bin"]
-    s = pl.concat([single(d).group_by(by).agg(s=pl.col("off").sum(), c=pl.len()) for d in days if d % 2 == half]).group_by(by).agg(pl.col("s", "c").sum())
-    return s.select(*by, usual=pl.col("s") / (pl.col("c") + STEADY))
-
-
-def buses(k, p):
-    """All buses of an eighth of the stretches over all days, each with its level, what it differs from the others of its half hour, and its features."""
-    r = pl.scan_parquet(CACHE / f"{k}_*.parquet").filter(pl.col("key").hash(3) % PIECES == p).select("key", "ride", "line", "seq", "bin", "day", "t").collect()
-    middle = pl.col("t").median().over("key")
-    cell = ["key", "bin", "day"]
-    r = r.with_columns(t=pl.col("t").cast(pl.Float64).clip(middle / CAP, middle * CAP)).with_columns(x=pl.col("t").log(), n=pl.len().over(cell)).filter(pl.col("n") >= LEAST_CELL)
-    r = r.with_columns(others=(pl.col("x").sum().over(cell) - pl.col("x")) / (pl.col("n") - 1))
-    means = r.group_by(cell).agg(m=pl.col("x").mean(), n=pl.len()).filter(pl.col("n") >= 5)
-    free = means.group_by("key").agg(free=pl.col("m").quantile(0.1), periods=pl.len()).filter(pl.col("periods") >= 40)
-    r = r.join(free, on="key").with_columns(now=(pl.col("others") - pl.col("free")).exp(), off=(pl.col("x") - pl.col("others")).clip(-1.5, 1.5), half=pl.col("day") % 2)
-    r = r.with_columns(level=pl.col("now").cut(LEVELS).to_physical().cast(pl.Int32))
-    f = pl.scan_parquet(FEATURES / "*.parquet").join(r.lazy().select("day", "ride").unique(), on=["day", "ride"], how="semi").collect()
+def buses(k, days, buckets):
+    """All buses of some of the stretches over all days, each with its level, what it differs from the others of its half hour, and its features."""
+    r = stretches.prepare(stretches.read(k, days, buckets, ["ride", "line", "seq", "bin", "t"]), len(days)).filter(pl.col("off").is_not_null())
+    # one level per half hour, from all its buses: everything here is measured inside half hours (see stretches.py on cell_state)
+    r = r.with_columns(level=(pl.col("cell_state") >= 2).cast(pl.Int32) + (pl.col("cell_state") >= 4).cast(pl.Int32), now=pl.col("cell_now")).collect()  # classes 0-1, 2-3, 4-5: LEVELS
+    f = stretches.read_features(days).filter(pl.col("behind").is_not_null()).join(r.lazy().select("day", "ride", "seq"), on=["day", "ride", "seq"], how="semi")
+    f = f.select("day", "ride", "seq", "behind", by_line=classes("line_ratio", LINE_CUTS), by_any=classes("any_gap", ANY_CUTS)).collect()
     return r.join(f, on=["day", "ride", "seq"])  # only buses with their whole ride so far: the same buses in every part
 
 
-def learnt(r, by, value, fill=0.0):
-    """A mean of `value` per `by`, learnt on each half of the days and given to the buses of the other half, drawn towards 0 when it rests on few buses."""
-    m = r.group_by(*by, "half").agg(s=pl.col(value).sum(), c=pl.len()).with_columns(half=1 - pl.col("half"), m=pl.col("s") / (pl.col("c") + STEADY))
-    return r.join(m.select(*by, "half", "m"), on=[*by, "half"], how="left").with_columns(pl.col("m").fill_null(fill))
+def learnt(r, by, value):
+    """A mean of `value` per `by`, learnt on each half of the days and given to the buses of the other half, drawn towards 0 when it rests on
+    few buses (0 where the other half has none)."""
+    return held_out(r.lazy(), by, value, "m", steady=STEADY).with_columns(pl.col("m").fill_null(0.0)).drop("n_m").collect()
 
 
 def parts(r, group):
@@ -115,18 +73,18 @@ def parts(r, group):
     slope = r.group_by(*g, "half").agg(sl=(pl.col("left2") * pl.col("behind")).sum() / (pl.col("behind") ** 2).sum()).with_columns(half=1 - pl.col("half"))
     r = r.join(slope, on=[*g, "half"], how="left").with_columns(left3=pl.col("left2") - pl.col("sl").fill_null(0) * pl.col("behind"))
     sq = lambda c: (pl.col(c) ** 2).sum()
-    within = (pl.col("off") ** 2 * (pl.col("n") - 1) / pl.col("n")).sum()
+    within = (pl.col("off") ** 2 * (pl.col("n_cell") - 1) / pl.col("n_cell")).sum()
     out = r.group_by(g).agg(
         buses=pl.len(), fewest=pl.min_horizontal((pl.col("half") == 0).sum(), (pl.col("half") == 1).sum()),
-        median_s=pl.col("t").median(), all_var=pl.col("x").var(), within=within / pl.len(),
+        median_s=pl.col("x").median(), all_var=pl.col("lx").var(), within=within / pl.len(),
         line=(sq("off") - sq("left1")) / within, gap=(sq("left1") - sq("left2")) / within, ride=(sq("left2") - sq("left3")) / within,
         q90_before=pl.col("off").abs().quantile(0.9), q90_after=pl.col("left3").abs().quantile(0.9),
-        now=pl.col("now").median(), per_half_hour=pl.col("n").mean(),
+        now=pl.col("now").median(), per_half_hour=pl.col("n_cell").mean(),
     )  # fmt: skip
     # The same on each half of the days alone: how far the halves differ shows how much of a stretch's number is chance.
     halves = r.group_by(*g, "half").agg(
         line=(sq("off") - sq("left1")) / within, gap=(sq("left1") - sq("left2")) / within, ride=(sq("left2") - sq("left3")) / within,
-        road=1 - (within / pl.len()) / pl.col("x").var(),
+        road=1 - (within / pl.len()) / pl.col("lx").var(),
     ).pivot("half", index=g, values=["road", "line", "gap", "ride"])  # fmt: skip
     out = out.join(halves, on=g, how="left")
     share = r.group_by(*g, "line").len().with_columns(share=pl.col("len") / pl.col("len").sum().over(g))
@@ -136,22 +94,6 @@ def parts(r, group):
         within_s=pl.col("within").sqrt() * pl.col("median_s"),
         q90_before_s=(pl.col("q90_before").exp() - 1) * pl.col("median_s"), q90_after_s=(pl.col("q90_after").exp() - 1) * pl.col("median_s"),
     )  # fmt: skip
-    return out
-
-
-def stretch_names(k, keys, days):
-    """The first and last stop of each stretch, by name."""
-    sections = find_sections(read_patterns())
-    names = dict(read_patterns().group_by("stop_code").agg(pl.col("stop_name").first()).iter_rows())
-    one = pl.read_parquet(CACHE / f"1_{len(days) - 1:03d}.parquet", columns=["key", "ride", "seq"])
-    runs = pl.read_parquet(CACHE / f"{k}_{len(days) - 1:03d}.parquet", columns=["key", "ride", "seq"]).filter(pl.col("key").is_in(keys)).unique("key")
-    first = runs.join(one.rename({"key": "first"}), on=["ride", "seq"]).join(one.rename({"key": "last"}).with_columns(seq=pl.col("seq") - (k - 1)), on=["ride", "seq"])
-    ends = sections.unique("section_id").select("section_id", "from_code", "to_code")
-    out = {}
-    for key, a, b in first.select("key", "first", "last").rows():
-        f = ends.filter(pl.col("section_id") == a)["from_code"][0]
-        t = ends.filter(pl.col("section_id") == b)["to_code"][0]
-        out[key] = (names.get(f, str(f)), names.get(t, str(t)))
     return out
 
 
@@ -184,23 +126,21 @@ def spread_of(t, col):
 
 def main():
     days = ordinary_days()
-    cached = len(list(CACHE.glob("1_*.parquet")))
-    if cached != len(days):  # the cache numbers days by their place in the list: new days must go through one_section.py first
-        raise SystemExit(f"{len(days)} ordinary days but {cached} cached: run one_section.py first")
-    write_features(days)
+    stretches.ensure(days)
+    stretches.features(days)
     out = {"levels": LEVEL_NAMES, "runs": {}}
     for k in RUNS:
         whole, by_level = [], []
-        for p in range(PIECES):
-            r = buses(k, p)
+        for p, buckets in enumerate(stretches.pieces(PIECES)):
+            r = buses(k, days, buckets)
             whole.append(parts(r, []))
-            by_level.append(parts(r, ["level"]))
+            by_level.append(parts(r.filter(pl.col("level").is_not_null()), ["level"]))  # half hours of LEAST_CELL to LEAST_IN buses have no level
             print(f"{k} sections, piece {p + 1} of {PIECES}: {whole[-1].height:,} stretches", flush=True)
         whole, by_level = pl.concat(whole, how="diagonal"), pl.concat(by_level, how="diagonal")
         counts = by_level.group_by("key").agg(levels=pl.len(), jam_buses=pl.col("buses").filter(pl.col("level") == 2).sum())
         whole = whole.join(counts, on="key", how="left").with_columns(pl.col("levels", "jam_buses").fill_null(0))
         picks = chosen(whole)
-        names = stretch_names(k, picks, days)
+        names = stretches.stretch_names(k, picks)
         columns = ["buses", "median_s", "road", "within_s", *PARTS, "q90_before_s", "q90_after_s", "now", "per_half_hour", "main_lines"]
         row = out["runs"][str(k)] = {"stretches": whole.height, "selected": [], "all": {}, "by_level": {}, "why": {}}
         for key in picks:
@@ -228,7 +168,7 @@ def main():
                     row["why"][col]["whole" if lv is None else LEVEL_NAMES[lv]] = {f: float(t.select(pl.corr(col, f, method="spearman")).item()) for f in ("main_lines", "now", "per_half_hour", "median_s", "buses")}
         whole.write_parquet(DATA_DIR / "analysis" / f"bus_differences_{k}_whole.parquet")
         by_level.write_parquet(DATA_DIR / "analysis" / f"bus_differences_{k}_levels.parquet")
-    save("bus_differences", out, __file__, days, LEFT_OUT, cap=CAP, least_others=LEAST_CELL, steady=STEADY, least_buses=LEAST, levels=LEVELS,
+    save("bus_differences", out, __file__, days, LEFT_OUT, cap=CAP, least_others=LEAST_CELL, least_in_half_hour=LEAST_IN, steady=STEADY, least_buses=LEAST, levels=LEVELS,
          line_gap_cuts=LINE_CUTS, any_gap_cuts_min=ANY_CUTS, sections_before=[BEFORE[0], BEFORE[1] - 1], runs=RUNS)  # fmt: skip
 
 

@@ -16,8 +16,8 @@ LEVELS = [0.5, 0.7, 0.85, 1.15, 1.5, 2, 4]
 def measure(day):
     rides = stretches(day, least_m=1200).filter(pl.len().over("key") >= 100)
     pairs, scatter = [], []
-    for _, g in rides.sort("key", "t").group_by("key", maintain_order=True):
-        t, x = g["t"].to_numpy() / 60, g["x"].to_numpy()
+    for _, g in rides.sort("key", "start_s").group_by("key", maintain_order=True):
+        t, x = g["start_s"].to_numpy() / 60, g["x"].to_numpy()  # minutes, to the second
         i, j = np.triu_indices(len(t), 1)
         bin_, half = np.digitize(t[j] - t[i], GAPS) - 1, (x[j] - x[i]) ** 2 / 2
         pairs.append([half[bin_ == b].mean() if (bin_ == b).sum() >= 20 else np.nan for b in range(len(GAPS) - 1)])

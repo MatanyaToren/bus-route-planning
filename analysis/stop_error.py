@@ -4,7 +4,7 @@ The bus reaches the stop after the report before it (time tA) and before the rep
 fraction u of that gap that had passed: 0 at tA, 1 at tB. Constant speed puts it at u0, where the stop lies between the two
 reports by distance. A bus that drove through should arrive near u0; one that waited at the stop arrived earlier.
 
-To see u, we hide a report that caught the bus at a stop (within AT_STOP_M) and take the reports on either side as A and B.
+To see u, we hide a report that caught the bus at a stop (within AT_STOP_M) and take the reports on either side as A and B\n(the pipeline keeps these reports in the StopHiddenReport table, transit/stop_reports.py).
   rolling past (speed > 0)   the true arrival is known: the moment of that report, corrected by the few metres to the stop.
   standing (speed 0)         we only know the arrival came before that report: u lies between 0 and that report's fraction.
 Families, each confined to 0 < u < 1 and placed relative to u0: truncated normal, truncated Laplace, beta, a mixture of two
@@ -35,52 +35,31 @@ import numpy as np
 import polars as pl
 from departures import LEFT_OUT, ordinary_days
 from provenance import save
+from stretches import stop_names
 from scipy.optimize import minimize
 from scipy.special import betainc, expit
 from scipy.stats import beta as beta_dist
 from scipy.stats import norm
 
 from transit.config import AT_STOP_M
-from transit.passage import at_stops, slices
-from transit.schemas import Position, Ride
-from transit.store import read_day, read_patterns
+from transit.schemas import StopHiddenReport
+from transit.stop_reports import KNOWN, STANDING, TRUTH_S
+from transit.store import read_day
 
 LEAST = 600  # cases of one stop at one gap length, for the stop to count (300 per half of the days)
 SELECTED = 3000  # cases, for a stop to be one of the examples drawn in full
-KMH = 3.6
 GAPS = {"1 min": (45, 75), "2 min": (105, 135)}  # seconds between the two reports left after hiding one
 EPS = 1e-4
 BINS = np.linspace(0, 1, 41)
 
 
 def one_day(day: date, d: int) -> pl.DataFrame:
-    rides = read_day(Ride, day).filter(pl.col("mode") == "bus", pl.col("pattern_id").is_not_null())
-    positions = read_day(Position, day).join(rides.select("ride_id"), on="ride_id", how="semi").sort("ride_id", "t")
-    stops = read_patterns().join(rides.select("ride_id", "pattern_id"), on="pattern_id").sort("ride_id", "stop_sequence")
-    stops = stops.filter(pl.col("stop_sequence") > pl.col("stop_sequence").min().over("ride_id"))
-    t = positions["t"].dt.epoch("us").to_numpy() / 1e6
-    raw = positions["along_road_m"].to_numpy()
-    v = positions["velocity"].fill_null(np.nan).to_numpy() / KMH
-    of = dict(slices(positions["ride_id"].to_numpy()))
-    at, code = stops["along_road_m"].to_numpy(), stops["stop_code"].to_numpy()
-    out = []
-    for ride, here in slices(stops["ride_id"].to_numpy()):
-        rows = of.get(ride)
-        if rows is None or rows.stop - rows.start < 3:
-            continue
-        s = at[here]
-        dd, tr, vr, rr = at_stops(raw[rows], s), t[rows], v[rows], raw[rows]
-        k = np.arange(1, len(dd) - 1)
-        k = k[np.isin(dd[k], s) & (dd[k - 1] < dd[k]) & (dd[k + 1] > dd[k])]
-        if not len(k):
-            continue
-        gap = tr[k + 1] - tr[k - 1]
-        u0 = (dd[k] - dd[k - 1]) / (dd[k + 1] - dd[k - 1])
-        with np.errstate(divide="ignore", invalid="ignore"):
-            truth = np.where(vr[k] > 0, tr[k] + (dd[k] - rr[k]) / vr[k], tr[k])
-        stop = code[here][np.searchsorted(s, dd[k])]  # the stop the hidden report was put at
-        out.append(pl.DataFrame({"stop": stop, "day": np.full(len(k), d), "gap": gap, "u0": u0, "u": (truth - tr[k - 1]) / gap, "standing": vr[k] == 0}))
-    banded = pl.concat(out).filter(pl.any_horizontal(pl.col("gap").is_between(lo, hi) for lo, hi in GAPS.values()))
+    """The hidden reports of one day at gaps of about 1 and 2 minutes: stop, gap, where the stop lies in it (u0), and when the bus really
+    got there (u: for a bus found standing, the latest it can have arrived)."""
+    h = read_day(StopHiddenReport, day).filter(KNOWN)
+    gap = pl.col("b_s") - pl.col("a_s")
+    out = h.select(stop="stop_code", day=pl.lit(d), gap=gap, u0=pl.col("a_m") / (pl.col("a_m") + pl.col("b_m")), u=(TRUTH_S - pl.col("a_s")) / gap, standing=STANDING)
+    banded = out.filter(pl.any_horizontal(pl.col("gap").is_between(lo, hi) for lo, hi in GAPS.values()))
     return banded.with_columns(band=pl.when(pl.col("gap") < 90).then(pl.lit("1 min")).otherwise(pl.lit("2 min")))
 
 
@@ -307,7 +286,7 @@ def chosen(sizes: pl.DataFrame) -> list[int]:
 def main():
     days = ordinary_days()
     cases = pl.concat([one_day(day, d) for d, day in enumerate(days)]).filter(pl.col("u0").is_between(*U0), pl.col("u").is_finite())
-    names = dict(read_patterns().group_by("stop_code").agg(pl.col("stop_name").first()).iter_rows())
+    names = stop_names()
     out = {"bins": BINS, "selected": [], "stops": {}}
     sizes = cases.filter(pl.col("band") == "2 min").group_by("stop").agg(cases=pl.len(), standing=pl.col("standing").mean())
     for stop in chosen(sizes):

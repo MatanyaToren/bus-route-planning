@@ -30,11 +30,11 @@ from provenance import save
 
 from transit.config import AT_STOP_M
 from transit.passage import at_stops, slices
-from transit.schemas import Position, Ride
+from transit.schemas import Position, Ride, StopHiddenReport
+from transit.stop_reports import KMH, KNOWN, STANDING, TRUTH_S
 from transit.store import read_day, read_patterns
 
 DAYS = 7  # the last ordinary days
-KMH = 3.6  # reported speed ÷ metres per second (measured: 3.6 on 15 December)
 LEAST_BUSES = 30  # arrivals at a stop, for the stop to count
 Q = (0.1, 0.25, 0.5, 0.75, 0.9)
 WIDTH_EDGES = np.arange(0, 181, 5)
@@ -52,7 +52,7 @@ def one_day(day: date) -> tuple[pl.DataFrame, pl.DataFrame]:
     v = positions["velocity"].fill_null(np.nan).to_numpy() / KMH
     of = dict(slices(positions["ride_id"].to_numpy()))
     at, code = stops["along_road_m"].to_numpy(), stops["stop_code"].to_numpy()
-    windows, hidden = [], []
+    windows = []
     for ride, here in slices(stops["ride_id"].to_numpy()):
         rows = of.get(ride)
         if rows is None or rows.stop - rows.start < 3:
@@ -72,23 +72,22 @@ def one_day(day: date) -> tuple[pl.DataFrame, pl.DataFrame]:
             "stop": c, "gap": gap, "interp": interp - tr[a], "lo": lo - tr[a], "hi": hi - tr[a],
             "wide": gap - (da + db) / top, "standing_at_stop": (db == 0) & (vr[b] == 0),
         }))  # fmt: skip
-        # hidden reports: consecutive A, R, B with R put at a stop, A before it and B past it
-        k = np.arange(1, len(d) - 1)
-        on = np.isin(d[k], s) & (d[k - 1] < d[k]) & (d[k + 1] > d[k])
-        k = k[on & (k >= 2)]
-        if len(k):
-            st, ta, tb = d[k], tr[k - 1], tr[k + 1]
-            da, step = st - d[k - 1], d[k + 1] - d[k - 1]
-            before = (d[k - 1] - d[k - 2]) / np.where(tr[k - 1] > tr[k - 2], tr[k - 1] - tr[k - 2], np.nan)
-            with np.errstate(divide="ignore", invalid="ignore"):
-                truth = np.where(vr[k] > 0, tr[k] + (st - rr[k]) / vr[k], tr[k])  # moving: when it was at the stop itself
-                hidden.append(pl.DataFrame({
-                    "standing": vr[k] == 0, "gap": tb - ta,
-                    "interp": ta + da / step * (tb - ta) - truth,
-                    "kept_reported": np.where(vr[k - 1] > 0, ta + da / vr[k - 1], np.nan) - truth,
-                    "kept_before": np.where(before > 0, ta + da / before, np.nan) - truth,
-                }))  # fmt: skip
-    return pl.concat(windows), pl.concat(hidden)
+    return pl.concat(windows), hidden_of(day)
+
+
+def hidden_of(day: date) -> pl.DataFrame:
+    """Reports hidden at a stop that have two reports before them (for the speed before): the error of each way of estimating the
+    arrival, against the truth (moving: when it was at the stop itself; standing: the moment of the report)."""
+    h = read_day(StopHiddenReport, day).filter(pl.col("z_s").is_not_null(), KNOWN)
+    truth = TRUTH_S
+    da, step, gap = pl.col("a_m"), pl.col("a_m") + pl.col("b_m"), pl.col("b_s") - pl.col("a_s")
+    before = (pl.col("z_m") - pl.col("a_m")) / pl.when(pl.col("a_s") > pl.col("z_s")).then(pl.col("a_s") - pl.col("z_s"))
+    return h.select(
+        standing=STANDING, gap=gap,
+        interp=pl.col("a_s") + da / step * gap - truth,
+        kept_reported=pl.when(pl.col("v_a") > 0).then(pl.col("a_s") + da / pl.col("v_a")) - truth,
+        kept_before=pl.when(before > 0).then(pl.col("a_s") + da / before) - truth,
+    )  # fmt: skip
 
 
 def quantiles(x: pl.Series) -> list[float]:

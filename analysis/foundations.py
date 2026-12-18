@@ -8,18 +8,18 @@ from concurrent.futures import ProcessPoolExecutor
 from datetime import date
 from multiprocessing import get_context
 
-import numpy as np
 import polars as pl
 import road_link
 import same_bus_link
 import spread
-from common import stretches
-from departures import CAP, FIRST_MIN, BIN_MIN, LEFT_OUT, load, ordinary_days, usual
+import stretches
+from common import stretches as stretches_of
+from departures import BIN_MIN, CAP, FIRST_MIN, LAST_MIN, LEFT_OUT, ordinary_days
 from provenance import fingerprint, save
+from stretches import USUAL
 
-from transit.days import local_wall_clock
-from transit.schemas import HiddenReport, Passage, Position, Ride, RideQuality, RoutePoint, Section, StopPairTime
-from transit.sections import find_sections, section_roads
+from transit.schemas import HiddenReport, Passage, Position, Ride, RideQuality, RoutePoint, Section
+from transit.sections import section_roads
 from transit.store import ROADS_PATH, available_days, read_day, read_patterns, read_table
 
 GAP_EDGES = [0, 45, 75, 105, 150, 210, 300, 600]
@@ -39,16 +39,12 @@ def data_of(day):
             "report_gap": quality["median_report_gap_s"].drop_nulls().quantile(0.5)}  # fmt: skip
 
 
-def shared_by_lines(day, sections):
-    """How many lines drive a section, and whether a line's median differs from that of all of them in the same hour."""
-    at = local_wall_clock(pl.col("stop_time"))
-    rides = (
-        read_day(StopPairTime, day).filter(pl.col("travel_s") > 0)
-        .join(read_day(Ride, day).filter(pl.col("mode") == "bus").select("ride_id", "line_key"), on="ride_id")
-        .join(sections.select("pattern_id", "from_sequence", "section_id"), on=["pattern_id", "from_sequence"])
-        .join(read_day(Passage, day).select("ride_id", "stop_time", from_sequence="stop_sequence"), on=["ride_id", "from_sequence"])
-        .select("section_id", "line_key", hour=at.dt.hour(), x=pl.col("travel_s").log())
-    )  # fmt: skip
+def shared_by_lines(day):
+    """How many lines drive a section, and whether a line's median differs from that of all of them in the same hour (sections of the
+    stretch cache, all hours)."""
+    stretches.ensure([day], say=lambda *_: None)
+    r = stretches.read(1, [day], columns=["line", "minute", "t"], all_hours=True).collect()
+    rides = r.select(section_id="key", line_key="line", hour=pl.col("minute") // 60, x=pl.col("t").cast(pl.Float64).log())
     lines = rides.group_by("section_id").agg(lines=pl.col("line_key").n_unique(), buses=pl.len())
     counts = lines.group_by(pl.col("lines").clip(upper_bound=10)).agg(sections=pl.len(), buses=pl.col("buses").sum()).sort("lines")
     per = rides.with_columns(all=pl.col("x").median().over("section_id", "hour")).group_by("section_id", "hour", "line_key").agg(off=pl.col("x").median() - pl.col("all").first(), n=pl.len())
@@ -61,11 +57,11 @@ def shared_by_lines(day, sections):
 
 
 def one_day(job):
-    day, sections, ordinary = job
+    day, ordinary = job
     warnings.filterwarnings("ignore")
     found = data_of(day) | {"raw": fingerprint(day)}
     if ordinary:
-        found |= {"shared": shared_by_lines(day, sections), "spread": spread.measure(day), "road_link": road_link.measure(day), "same_bus": same_bus_link.measure(day)}
+        found |= {"shared": shared_by_lines(day), "spread": spread.measure(day), "road_link": road_link.measure(day), "same_bus": same_bus_link.measure(day)}
     print(day, flush=True)
     return found
 
@@ -73,13 +69,12 @@ def one_day(job):
 def example():
     """One stretch on one afternoon, and one ride on its way along the road."""
     names = read_patterns().unique("stop_code", keep="first").select("stop_code", "stop_name")
-    rides = stretches(EXAMPLE_DAY).with_columns(long=pl.len().over("key"))
-    line = read_day(Ride, EXAMPLE_DAY).filter(pl.col("short_name") == "64").select("ride_id")
-    of_line = rides.join(line, on="ride_id", how="semi").filter(pl.col("stop_sequence") == 19)
+    rides = stretches_of(EXAMPLE_DAY)
+    line = read_day(Ride, EXAMPLE_DAY).filter(pl.col("short_name") == "64").select("ride_id", ride=pl.col("ride_id").hash())
+    of_line = rides.join(line, on="ride").filter(pl.col("seq") == 19).sort("ride_id")
     street = names.filter(pl.col("stop_name").str.contains("אלוף שדה"))["stop_code"]  # other cities have a line 64 too
     key = of_line.filter(pl.col("first_stop").is_in(street.implode()))["key"].mode()[0]
-    some = rides.filter(pl.col("key") == key).sort("t")
-    clock = some.select(m=local_wall_clock(pl.col("stop_time")).dt.hour().cast(pl.Int64) * 60 + local_wall_clock(pl.col("stop_time")).dt.minute())["m"]
+    some = rides.filter(pl.col("key") == key).sort("minute")
     stops = [names.filter(pl.col("stop_code") == some[c][0])["stop_name"][0] for c in ("first_stop", "last_stop")]
     # A ride through that stretch late in the afternoon.
     ride = of_line.filter(pl.col("key") == key, pl.col("h") == 16)["ride_id"][0]
@@ -87,34 +82,40 @@ def example():
     passed = read_day(Passage, EXAMPLE_DAY).filter(pl.col("ride_id") == ride, pl.col("stop_time").is_not_null()).join(read_patterns().select("pattern_id", "stop_sequence", "along_road_m"), on=["pattern_id", "stop_sequence"]).sort("stop_sequence")
     start = seen["t"][0]
     minutes = lambda c: ((c - start).dt.total_seconds() / 60).to_list()
-    return {"minute": clock.to_list(), "seconds": some["seconds"].to_list(), "from": stops[0], "to": stops[1], "road_m": some["road_m"].median(),
+    return {"minute": some["minute"].to_list(), "seconds": some["seconds"].to_list(), "from": stops[0], "to": stops[1], "road_m": some["road_m"].median(),
             "ride": {"t": minutes(seen["t"]), "m": seen["along_road_m"].to_list(), "stop_t": minutes(passed["stop_time"]), "stop_m": passed["along_road_m"].to_list()}}  # fmt: skip
 
 
 def congestion(days):
-    """How much of the traffic meets each level of congestion through the day, and the usual congestion of every section at three times."""
-    data = load(days)
-    level, above = usual(data)
-    total, count = data.total.sum(0), data.count.sum(0)
-    free = np.nanmin(level - above, axis=1)[:, None, None]
-    now = np.exp(np.where(count >= 3, total / np.maximum(count, 1), np.nan) - free)
-    edges = [1.1, 1.25, 1.5, 1.8]
-    share = lambda kind, w: [[float(w[..., t, :][kind[..., t, :] == c].sum() / w[..., t, :][kind[..., t, :] >= 0].sum()) for c in range(5)] for t in range(count.shape[1])]
-    kind = np.where(np.isfinite(now), np.digitize(now, edges), -1)
-    lines = section_roads(Section.validate(data.on_patterns), read_table(RoutePoint, ROADS_PATH)).join(data.sections.select("section_id", "s"), on="section_id").sort("s", "point")
-    roads = {s: g.select("lon", "lat").to_numpy().round(4).tolist() for (s,), g in lines.group_by("s", maintain_order=True)}
+    """How much of the traffic meets each level of congestion through the day, and the usual congestion of every section at three times.
+    The shared preparation (stretches.prepare): a bus's level from the other buses of its half hour against the section's free road, in
+    the classes USUAL (the classes STATES over 1.8 taken together)."""
+    stretches.ensure(days, say=lambda *_: None)
+    counts, levels = [], []
+    for piece in stretches.pieces(8):
+        r = stretches.prepare(stretches.read(1, days, piece, ["t", "bin"]), len(days))
+        counts.append(r.filter(pl.col("state").is_not_null()).group_by("bin", kind=pl.col("state").clip(upper_bound=len(USUAL))).agg(n=pl.len()).collect())
+        levels.append(r.group_by("key", "bin").agg(pl.col("usual").first(), n=pl.len()).collect())
+    count = pl.concat(counts).group_by("bin", "kind").agg(pl.col("n").sum()).with_columns(share=pl.col("n") / pl.col("n").sum().over("bin"))
+    share = {(b, k): v for b, k, v in count.select("bin", "kind", "share").iter_rows()}
+    level = pl.concat(levels)
+    found = stretches.sections()
+    lines = section_roads(Section.validate(found.join(level.select(section_id=pl.col("key").cast(pl.Int64)).unique(), on="section_id", how="semi")), read_table(RoutePoint, ROADS_PATH)).sort("section_id", "point")
+    roads = {s: g.select("lon", "lat").to_numpy().round(4).tolist() for (s,), g in lines.group_by("section_id", maintain_order=True)}
     at = {"06:30": 1, "08:30": 5, "17:00": 22}
     assert FIRST_MIN == 360 and BIN_MIN == 30
-    drawn = [{"road": roads[s], "usual": [None if not np.isfinite(above[s, t]) else round(float(np.exp(above[s, t])), 2) for t in at.values()]} for s in roads]
-    return {"edges": edges, "now": share(kind, np.where(count >= 3, count, 0)), "map_times": list(at), "map": drawn, "sections": len(data.sections), "passages": float(count.sum())}
+    usual = {(int(k), b): u for k, b, u in level.drop_nulls("usual").select("key", "bin", "usual").iter_rows()}
+    drawn = [{"road": roads[s], "usual": [None if (u := usual.get((s, t))) is None else round(float(u), 2) for t in at.values()]} for s in roads]
+    bins = (LAST_MIN - FIRST_MIN) // BIN_MIN
+    return {"edges": USUAL, "now": [[share.get((t, c), 0.0) for c in range(len(USUAL) + 1)] for t in range(bins)], "map_times": list(at), "map": drawn,
+            "sections": level["key"].n_unique(), "passages": float(level["n"].sum())}  # fmt: skip
 
 
 def main():
     ordinary = set(ordinary_days())
     days = sorted(available_days(RideQuality))
-    sections = find_sections(read_patterns())
     with ProcessPoolExecutor(2, mp_context=get_context("spawn")) as pool:  # polars hangs in forked processes
-        found = list(pool.map(one_day, [(d, sections, d in ordinary) for d in days]))
+        found = list(pool.map(one_day, [(d, d in ordinary) for d in days]))
     result = {"days": {str(d): f for d, f in zip(days, found)}, "example": example(), "congestion": congestion(sorted(ordinary))}
     save("foundations", result, __file__, sorted(ordinary), LEFT_OUT, cap=CAP)
 

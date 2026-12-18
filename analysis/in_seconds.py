@@ -5,6 +5,9 @@ same on a short and on a long section, but a passenger loses minutes. And an ave
 So here the same parts are worked out for the travel time itself, and section by section, each from its own buses only.
 A section counts as known when the standard error of its part that differs from bus to bus is small enough; the others are only counted.
 
+The travel times are those of one_section.piece (the shared preparation of stretches.py): the time and its log, both cut at CAP times
+the stretch's median over all its buses, and the usual congestion of the half hour of the day from stretches.levels.
+
 Is it fair to speak of percent? If buses differ in proportion to the travel time, then on one section the spread doubles when the road takes
 twice as long. For every section by itself: the slope of the log spread of a bus on the log mean time, over its half hours. 1 is in proportion, 0 a constant number of seconds.
 
@@ -13,12 +16,11 @@ uv run python analysis/in_seconds.py
 
 import numpy as np
 import polars as pl
+import stretches
 from departures import CAP, LEFT_OUT, ordinary_days
-from one_section import BLOCKS, LEAST_CELL, LEAST_DAYS, NEAR_MIN, PIECES, RUNS, USUAL, USUAL_NAMES, parts, piece, with_errors, write_runs
+from one_section import BLOCKS, LEAST_CELL, LEAST_DAYS, NEAR_MIN, PIECES, RUNS, USUAL, USUAL_NAMES, close_pairs, parts, piece, with_errors
 from provenance import save
 
-from transit.sections import find_sections
-from transit.store import read_patterns
 
 KNOWN, RANGE, LEAST_PAIRS = 0.05, 1.4, 100  # largest standard error of a share; the road must take this many times longer at its slowest; pairs of buses in a half hour for the slope
 CLEAR, JAMMED = 1.15, 1.5  # usual congestion of the clear and the jammed half hours of one section
@@ -56,33 +58,28 @@ def with_error(full, rest, *columns):
 
 def stops_of(key):
     """The names of the two stops of one section."""
-    patterns = read_patterns()
-    s = find_sections(patterns).filter(pl.col("section_id").cast(pl.UInt64) == key).row(0, named=True)
-    along = patterns.filter(pl.col("pattern_id") == s["pattern_id"], pl.col("stop_sequence") >= s["from_sequence"]).sort("stop_sequence")
-    return along["stop_name"].head(2).to_list()
+    return list(stretches.stretch_names(1, [key])[key])
 
 
 def main():
     days = ordinary_days()
-    write_runs(days)
+    stretches.ensure(days)
     out = {}
     for k in RUNS:
         slots = {"log": [[] for _ in range(BLOCKS + 1)], "seconds": [[] for _ in range(BLOCKS + 1)]}
         seconds, means, about = [], [[] for _ in range(BLOCKS + 1)], []
         for p in range(PIECES):
-            r = piece(k, p)
-            middle = pl.col("t").cast(pl.Float64).median().over("key")
-            in_seconds = r.with_columns(x=pl.col("t").cast(pl.Float64).clip(middle / CAP, middle * CAP))
+            r = piece(k, p, days)
+            in_seconds = r.with_columns(x=pl.col("seconds"))
             about.append(r.group_by("key").agg(metres=pl.col("metres").median().cast(pl.Float64), median_s=pl.col("t").median().cast(pl.Float64)))
             seconds.append(r.sample(fraction=0.02, seed=0)["t"])
             for i in range(BLOCKS + 1):
                 take = lambda v: v if i == 0 else v.filter(pl.col("day") % BLOCKS != i - 1)
                 log = parts(take(r))
-                cell = ["key", "bin", "day"]
-                near = take(r).sort(*cell, "minute", "ride").with_columns(gap=pl.col("minute").diff().over(cell)).filter(pl.col("gap").is_between(1, NEAR_MIN)).group_by("key", "bin").agg(pairs=pl.len())
+                near = close_pairs(take(r)).group_by("key", "bin").agg(pairs=pl.len())
                 means[i].append(take(in_seconds).group_by("key", "bin").agg(mean_t=pl.col("x").mean()).join(near, on=["key", "bin"]))
                 slots["log"][i].append(log)
-                slots["seconds"][i].append(parts(take(in_seconds)).drop("usual").join(log.select("key", "bin", "usual"), on=["key", "bin"]))
+                slots["seconds"][i].append(parts(take(in_seconds)))
         out[str(k)] = {"median_s": float(pl.concat(seconds).median())}
         for unit, s in slots.items():
             s = [pl.concat(v) for v in s]

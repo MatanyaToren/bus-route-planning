@@ -18,6 +18,10 @@ from transit.schemas import Pattern, Position, Ride, StopHiddenReport
 from transit.store import read_day, read_patterns, write_day
 
 KMH = 3.6  # reported speed ÷ metres per second (measured: 3.6 on 15 December)
+KNOWN = pl.col("v_r").is_not_null()  # the hidden report's speed is known (it tells whether the bus was moving)
+STANDING = pl.col("v_r") == 0
+TRUTH_S = pl.when(pl.col("v_r") > 0).then(pl.col("r_m") / pl.col("v_r")).otherwise(0.0)
+"""Seconds after the hidden report: when the bus was at the stop if moving, the report itself if standing (it had arrived by then)."""
 
 
 @pa.check_types

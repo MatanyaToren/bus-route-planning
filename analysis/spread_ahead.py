@@ -8,12 +8,15 @@ a comparison with the usual spread of the very same sections and half hours on t
 and the test of a forecast of fixed width: the best straight-line forecast, with the width that is right on average for that usual
 congestion. If the width may really be fixed, 5% of the buses exceed its 95% limit whatever the last buses showed.
 
+Travel times come from departures.load (the stretch cache), each relative to the section's median and cut at CAP times it. The usual
+congestion of a section and half hour of the day is departures.usual, against the free road all analyses share.
+
 uv run python analysis/spread_ahead.py
 """
 
 import numpy as np
 import polars as pl
-from departures import CAP, CLIP, LEFT_OUT, load, ordinary_days, rides_of, usual
+from departures import CAP, CLIP, LEFT_OUT, VARIANT, load, ordinary_days, rides_of, usual
 from provenance import save
 
 
@@ -43,7 +46,7 @@ def main():
 
     def each_day():
         for k, d in enumerate(days):
-            r = rides_of(d, data.on_patterns).select(pl.col("section_id").cast(pl.Int32), "bin", "x").join(index, on="section_id")
+            r = rides_of(d).select(pl.col("section_id").cast(pl.Int32), "bin", "x").join(index, on="section_id")
             s, b, x = r["s"].to_numpy(), r["bin"].to_numpy(), (r["x"] - r["c"]).clip(-CLIP, CLIP).to_numpy()
             for j, lag in enumerate(LAGS):
                 before = np.where(b >= lag, seen[s, np.maximum(b - lag, 0), k], np.nan)
@@ -105,7 +108,7 @@ def main():
                 ratio = (against[j, c, p, 0] / against[j, c, p, 1]) ** 0.5
                 rows.append({"against_own": ratio, "when": name, "where": where, "seen": edge, "buses": m, "quantiles": q, "spread": var**0.5, "luck": own**0.5, "state": max(var - own, 0) ** 0.5, "over": over, "under": under})
                 print(f"  {edge:16s} {m:10,.0f} " + " ".join(f"{v:+6.2f}" for v in q) + f"   {var**0.5:6.2f} {own**0.5:6.2f} {max(var - own, 0) ** 0.5:6.2f}   {over:6.1%} {under:6.1%}    x{ratio:.2f}")
-    save("spread_ahead", {"rows": rows, "slope": slope}, __file__, days, LEFT_OUT, cap=CAP, least_buses=LEAST)
+    save(f"spread_ahead{VARIANT}", {"rows": rows, "slope": slope}, __file__, days, LEFT_OUT, cap=CAP, least_buses=LEAST)
 
 
 if __name__ == "__main__":

@@ -40,7 +40,7 @@ def code_of(script):
         if p in found or not p.exists():
             continue
         found.add(p)
-        look += [here / f"{m}.py" for m in re.findall(r"^(?:from|import) (\w+)", p.read_text(), re.M)]
+        look += [here / f"{m}.py" for m in re.findall(r"^\s*(?:from|import) (\w+)", p.read_text(), re.M)]
     return sorted(found) + sorted((PROJECT_DIR / "src" / "transit").glob("*.py"))
 
 

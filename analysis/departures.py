@@ -23,8 +23,7 @@ import polars as pl
 from transit.days import local_wall_clock
 from transit.route import to_metres
 from transit.schemas import Passage, Ride, RideQuality, StopPairTime
-from transit.sections import find_sections
-from transit.store import available_days, read_day, read_patterns
+from transit.store import available_days, read_day
 
 BIN_MIN, FIRST_MIN, LAST_MIN = 30, 6 * 60, 23 * 60
 GROUPS = 4  # rides are split at random. Products are only taken between groups, so never within one ride.
@@ -107,8 +106,9 @@ def load(days, keep_share=1.0, seed=0):
     """`keep_share` below 1 throws rides away at random, to test that scarcity changes nothing but the certainty.
 
     Goes through the days one at a time, because all rides at once need more memory than there is."""
-    patterns = read_patterns()
-    found = find_sections(patterns)
+    import stretches
+
+    patterns, found = stretches.patterns(), stretches.sections()  # the same numbering as the cache's keys
     medians = section_medians(days, found) if keep_share == 1 else section_medians(days, found, keep_share, seed)
     place = patterns.select("pattern_id", from_sequence="stop_sequence", lat="stop_lat", lon="stop_lon")
     sections = (
@@ -271,6 +271,7 @@ def pooled(values, w):
 
 
 def jackknife(per_drop):
-    """Estimate and standard error from leaving out one day at a time."""
-    each = per_drop[1:]
-    return per_drop[0], np.sqrt((len(each) - 1) / len(each) * ((each - each.mean()) ** 2).sum())
+    """Estimate and standard error from leaving out one day at a time: `per_drop` holds the estimate from all days, then one per day left out."""
+    import stretches  # here, not above: stretches imports this module's constants
+
+    return per_drop[0], float(stretches.jackknife(per_drop[1:]))

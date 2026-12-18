@@ -76,6 +76,26 @@ With constant speed, 39% of the buses that were standing at the stop get an arri
 
 **Decision (18 December 2026).** We keep constant speed between reports, which is simple and right for buses that drive through. Instead, the model will treat each stop time as uncertain, with the size of that uncertainty measured from the data.
 
+### What distribution does the true stop time follow?
+
+To carry the uncertainty of a stop time into the model, we need its distribution. The bus reached the stop after the report before it and before the report after it, so the true arrival lies somewhere in that gap. We describe it as the share of the gap that had passed when the bus got to the stop. Constant speed puts it where the stop lies between the two reports by distance.
+
+We use the same hidden reports as above. When the hidden report finds the bus rolling past, we know its true arrival. When it finds the bus standing, we only know that it arrived before that report, so the case gives a range, not a point. Each distribution is fitted to both kinds of case at once, each counting for exactly what it tells us. We fit on half of the days and judge on the other half, both ways round. The gaps are matched to the usual ones: hiding a report of a bus that reports every half minute leaves a gap of about 1 minute (17,464 cases), and hiding one of a bus that reports every minute leaves about 2 minutes (1,300,550 cases).
+
+![Figure 1.5. Which distribution best describes where in the gap between two reports a bus really reached a stop](figures/stop-error.png)
+
+**Figure 1.5.** *Which distribution best describes where in the gap between two reports a bus really reached a stop. (a) How much more likely each fitted family makes the cases of the held-out days than a distribution that puts the arrival anywhere in the gap with equal chance, per case, in natural log units. *Truncated normal*, *truncated Laplace* and *beta* are confined to the gap; *two truncated normals* is a mixture of two. *Gaps of about 1 min* and *about 2 min*: the time between the two reports around the stop, fitted separately. (b) The fitted truncated normal and mixture for a gap of about 2 minutes and a stop halfway between the two reports, in seconds from the time that constant speed gives.*
+
+<sub>Data: [stop_error](README.md#where-the-numbers-come-from): 7 days, 1 December to 16 December 2026, code 43a4d45adf3a</sub>
+
+Every family is far better than "anywhere in the gap". The truncated normal is almost as good as the mixture of two, and better than the Laplace and the beta. As a share of the gap, the truncated normal comes out nearly the same for both gaps: centred 17% and 20% of the gap before the time from constant speed, with a spread of 19% and 20%. In seconds that's 12 ± 14 seconds early for gaps of about 1 minute, and 24 ± 23 seconds for about 2 minutes. So the error grows in proportion to the gap. The mixture splits into the two cases we expected: 52% of the buses arrive just before the time from constant speed (12% of the gap), with a narrow spread, as if they drove through; the rest arrive well before it (38% of the gap), with a wide spread, as if they waited.
+
+> **Where a bus really reached a stop, within the gap between two reports, is described about as well by a truncated normal as by anything we tried.** ✓ holds
+
+> **The stop-time error grows in proportion to the gap between the two reports.** ✓ holds
+
+**What it does not show.** These are only reports that happened to catch the bus at the stop, and 69% of them found it standing. A bus that stands longer is more likely to be caught, so waiting is more common here than at an ordinary stop time. The shape of the distribution can be used, but its centre and the share of waiting are too large for an ordinary stop. Also, this puts all stops together. By our rule, each stop must be measured by itself before the numbers go into the model; this answers only which family to use.
+
 ## 1.3 Which days did we use?
 
 We used 38 days, Sunday to Thursday, from 6:00 to 23:00. Together they have 41 million cases of a bus driving a section.
@@ -92,15 +112,15 @@ We collected 7 more days and dropped them. One is in Hanukkah, when traffic is d
 | Sun 29 Nov 2026 | 76% of the usual | 67% of the usual |
 | Thu 10 Dec 2026 (Hanukkah) | – | – |
 
-![Figure 1.5. How much data each day we collected has, and which days we used](figures/days.png)
+![Figure 1.6. How much data each day we collected has, and which days we used](figures/days.png)
 
-**Figure 1.5.** *How much data each day we collected has, and which days we used. (a) The number of bus rides in the data. (b) The share of the planned stops of those rides that got a stop time. *Used*: the 38 days used in all the measurements. *Left out*: the 7 days we dropped; the table above gives the reason for each.*
+**Figure 1.6.** *How much data each day we collected has, and which days we used. (a) The number of bus rides in the data. (b) The share of the planned stops of those rides that got a stop time. *Used*: the 38 days used in all the measurements. *Left out*: the 7 days we dropped; the table above gives the reason for each.*
 
 <sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
 
-![Figure 1.6. The same data by hour of the day, on the 38 days we used](figures/timed-by-hour.png)
+![Figure 1.7. The same data by hour of the day, on the 38 days we used](figures/timed-by-hour.png)
 
-**Figure 1.6.** *The same data by hour of the day, on the 38 days we used. Each ride counts in the hour it starts. (a) The number of bus rides that start in each hour. (b) The share of the planned stops of those rides that got a stop time. The line is the median day, and the band holds 80% of the days, from the 10th to the 90th percentile. In (a) the days are so alike that the band is hidden behind the line.*
+**Figure 1.7.** *The same data by hour of the day, on the 38 days we used. Each ride counts in the hour it starts. (a) The number of bus rides that start in each hour. (b) The share of the planned stops of those rides that got a stop time. The line is the median day, and the band holds 80% of the days, from the 10th to the 90th percentile. In (a) the days are so alike that the band is hidden behind the line.*
 
 <sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
 

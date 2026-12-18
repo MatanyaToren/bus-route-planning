@@ -1306,3 +1306,35 @@ def stop_bounds(m):
     panel(c, "c", "Window at each stop", "typical width of the window (s)", "% of stops")
     fig.legend(*a.get_legend_handles_labels(), loc="outside upper center", ncols=2, fontsize=8.5, title="the estimate assumes:", title_fontsize=8.5)
     return fig
+
+
+@figure("stop-error", "stop_error")
+def stop_error(m):
+    from scipy.special import expit
+    from scipy.stats import norm
+
+    fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 3.8), gridspec_kw={"width_ratios": [1, 1.2]})
+    gaps, families = list(m["gaps"]), [f for f in m["gaps"][next(iter(m["gaps"]))]["score"] if f != "uniform"]
+    y = np.arange(len(families))
+    for j, (g, color) in enumerate(zip(gaps, (MIDDLE, JAM))):
+        s = m["gaps"][g]["score"]
+        a.barh(y + (j - 0.5) * 0.36, [s[f] - s["uniform"] for f in families], height=0.34, color=color, label=f"gaps of about {g}")
+    a.set_yticks(y, families), a.invert_yaxis(), a.grid(axis="y", visible=False), a.set_xlim(0, a.get_xlim()[1] * 1.8), a.legend(loc="upper right", fontsize=8.5)
+    panel(a, "a", "How well each family fits", "gain in log-likelihood per case,\nagainst anywhere in the gap", " ")
+    g = gaps[-1]
+    secs, u0 = m["gaps"][g]["gap_s"], 0.5
+    u = np.linspace(0.001, 0.999, 400)
+
+    def tn(p):
+        mu, sd = u0 + p[0], np.exp(p[1])
+        return norm.pdf(u, mu, sd) / (norm.cdf((1 - mu) / sd) - norm.cdf(-mu / sd))
+
+    x = (u - u0) * secs  # the fits of the two halves of the days are averaged as densities (a mixture may list its parts in either order)
+    normal = np.mean([tn(p) for p in m["gaps"][g]["params"]["truncated normal"]], axis=0)
+    mix = np.mean([expit(q[4]) * tn(q[0:2]) + (1 - expit(q[4])) * tn(q[2:4]) for q in m["gaps"][g]["params"]["two truncated normals"]], axis=0)
+    b.plot(x, normal / secs, color=MIDDLE, label="truncated normal")
+    b.plot(x, mix / secs, color=ORANGE, label="two truncated normals")
+    b.axvline(0, color=INK, lw=1), b.text(2, b.get_ylim()[1] * 0.3, "constant speed", fontsize=8.5, color=INK, va="top")
+    b.legend(loc="upper right", fontsize=8.5)
+    panel(b, "b", f"Fitted, for a gap of {secs:.0f} s", "true arrival − time from constant speed (s)", "density (per second)")
+    return fig

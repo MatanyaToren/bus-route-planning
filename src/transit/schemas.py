@@ -240,6 +240,31 @@ class HiddenReport(Table):
         unique = ["ride_id", "t"]
 
 
+class StopHiddenReport(Table):
+    """A report that found the bus at a stop (within AT_STOP_M), with the reports before and after it, so that the stop time can be
+    estimated as if this report were missing and compared with what it saw. Times are seconds from the hidden report, distances metres
+    along the road from the stop, speeds metres per second (null where not reported)."""
+
+    ride_id: int
+    stop_code: int
+    stop_sequence: int
+    t: UTC = pa.Field(description="the hidden report")
+    a_s: float = pa.Field(lt=0, description="the report before, seconds before the hidden one")
+    b_s: float = pa.Field(gt=0, description="the report after")
+    z_s: float = pa.Field(nullable=True, lt=0, description="the report before that one, if any")
+    a_m: float = pa.Field(gt=0, description="how far before the stop the report before was")
+    b_m: float = pa.Field(gt=0, description="how far past the stop the report after was")
+    z_m: float = pa.Field(nullable=True, description="how far before the stop the report before that was")
+    r_m: float = pa.Field(description="how far before the stop the hidden report itself really was (negative: past it)")
+    v_a: float = pa.Field(nullable=True, ge=0)
+    v_r: float = pa.Field(nullable=True, ge=0)
+    v_b: float = pa.Field(nullable=True, ge=0)
+    v_z: float = pa.Field(nullable=True, ge=0)
+
+    class Config(Table.Config):
+        unique = ["ride_id", "t"]
+
+
 class RideQuality(Table):
     """One row of quality figures per observed ride. For buses, stops count only inside the study area.
 

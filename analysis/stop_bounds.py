@@ -29,7 +29,7 @@ from departures import LEFT_OUT, ordinary_days
 from provenance import save
 
 from transit.config import AT_STOP_M
-from transit.passage import _at_stops, _slices
+from transit.passage import at_stops, slices
 from transit.schemas import Position, Ride
 from transit.store import read_day, read_patterns
 
@@ -50,14 +50,14 @@ def one_day(day: date) -> tuple[pl.DataFrame, pl.DataFrame]:
     t = positions["t"].dt.epoch("us").to_numpy() / 1e6
     raw = positions["along_road_m"].to_numpy()
     v = positions["velocity"].fill_null(np.nan).to_numpy() / KMH
-    of = dict(_slices(positions["ride_id"].to_numpy()))
+    of = dict(slices(positions["ride_id"].to_numpy()))
     at, code = stops["along_road_m"].to_numpy(), stops["stop_code"].to_numpy()
     windows, hidden = [], []
-    for ride, here in _slices(stops["ride_id"].to_numpy()):
+    for ride, here in slices(stops["ride_id"].to_numpy()):
         rows = of.get(ride)
         if rows is None or rows.stop - rows.start < 3:
             continue
-        s, d = at[here], _at_stops(raw[rows], at[here])
+        s, d = at[here], at_stops(raw[rows], at[here])
         tr, vr, rr = t[rows], v[rows], raw[rows]
         top = np.nanmax(vr) if np.any(vr > 0) else np.nan
         b = np.searchsorted(d, s, side="left")

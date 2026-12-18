@@ -41,7 +41,7 @@ from scipy.stats import beta as beta_dist
 from scipy.stats import norm
 
 from transit.config import AT_STOP_M
-from transit.passage import _at_stops, _slices
+from transit.passage import at_stops, slices
 from transit.schemas import Position, Ride
 from transit.store import read_day, read_patterns
 
@@ -61,15 +61,15 @@ def one_day(day: date, d: int) -> pl.DataFrame:
     t = positions["t"].dt.epoch("us").to_numpy() / 1e6
     raw = positions["along_road_m"].to_numpy()
     v = positions["velocity"].fill_null(np.nan).to_numpy() / KMH
-    of = dict(_slices(positions["ride_id"].to_numpy()))
+    of = dict(slices(positions["ride_id"].to_numpy()))
     at, code = stops["along_road_m"].to_numpy(), stops["stop_code"].to_numpy()
     out = []
-    for ride, here in _slices(stops["ride_id"].to_numpy()):
+    for ride, here in slices(stops["ride_id"].to_numpy()):
         rows = of.get(ride)
         if rows is None or rows.stop - rows.start < 3:
             continue
         s = at[here]
-        dd, tr, vr, rr = _at_stops(raw[rows], s), t[rows], v[rows], raw[rows]
+        dd, tr, vr, rr = at_stops(raw[rows], s), t[rows], v[rows], raw[rows]
         k = np.arange(1, len(dd) - 1)
         k = k[np.isin(dd[k], s) & (dd[k - 1] < dd[k]) & (dd[k + 1] > dd[k])]
         if not len(k):

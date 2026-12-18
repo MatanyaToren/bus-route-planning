@@ -759,42 +759,82 @@ def lights_sections(m):
     return fig
 
 
-@figure("which-bus", "which_bus")
-def which_bus(m):
-    rows = m["runs"]
-    fig, (whole, zoom) = plt.subplots(1, 2, figsize=(10.5, 3.4), sharey=True, gridspec_kw={"width_ratios": [1, 1]})
-    y = np.arange(len(rows))[::-1]
-    parts = (("line", GREEN, "its line"), ("gap", PURPLE, "gap to the bus ahead"), ("ride", ORANGE, "its ride so far"))
-    for ax in (whole, zoom):
-        left = np.zeros(len(rows))
-        for k, color, name in parts:
-            v = np.array([100 * r[k][0] for r in rows.values()])
-            ax.barh(y, v, left=left, color=color, height=0.6, edgecolor=PAPER, label=name)
-            left += v
-        if ax is whole:
-            ax.barh(y, 100 - left, left=left, color="#e5e7eb", height=0.6, edgecolor=PAPER, label="not explained")
-        ax.grid(axis="y", visible=False)
-    whole.set_yticks(y, ["1 section" if k == "1" else f"{k} sections in a row" for k in rows]), whole.set_xlim(0, 100)
-    zoom.set_xlim(0, np.ceil(left.max() / 2 + 0.5) * 2)
-    panel(whole, "a", "All of the variance", "% of the variance between buses", "length of the ride")
-    panel(zoom, "b", "The explained part, enlarged", "% of the variance between buses", " ")
-    fig.legend(*whole.get_legend_handles_labels(), loc="outside upper center", ncols=4, fontsize=8.5)
+LEAST_STRETCHES = 30  # fewer stretches than this at a level of congestion: not drawn as a distribution
+PART_NAMES = {"line": "its line", "gap": "the gaps ahead", "ride": "its ride so far"}
+
+
+def _spread_bar(ax, y, q, color, label=None):
+    """How a number is spread over stretches: 80% of them (thin), the middle half (thick) and the median (dot)."""
+    ax.plot(q[[0, 4]], [y, y], color=color, lw=1.2), ax.plot(q[[1, 3]], [y, y], color=color, lw=6, solid_capstyle="butt", alpha=0.55), ax.plot(q[2], y, "o", ms=5.5, color=color, mec=PAPER, zorder=5, label=label)
+
+
+def _by_level(ax, run, names, levels, scale=100, change=None):
+    """Rows of measures, each with a bar per level of congestion; only levels with enough stretches."""
+    change = change or (lambda v: v)
+    for i, key in enumerate(names):
+        for lv, (level, color) in enumerate(zip(levels, (CLEAR, MIDDLE, JAM))):
+            v = run["by_level"][key].get(level)
+            if v and v["stretches"] >= LEAST_STRETCHES:
+                _spread_bar(ax, i + 0.25 * (lv - 1), scale * change(np.array(v["q"])), color, level if i == 0 else None)
+    ax.axvline(0, color=INK, lw=0.8), ax.set_yticks(range(len(names)), list(names.values())), ax.set_ylim(len(names) - 0.5, -0.5), ax.grid(axis="y", visible=False)
+
+
+def _run_name(k):
+    return "One section" if k == "1" else f"{k} sections in a row"
+
+
+@figure("road-share", "bus_differences")
+def road_share(m):
+    fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 3.6))
+    for k, color in zip(m["runs"], (MIDDLE, ORANGE)):
+        r = m["runs"][k]["all"]["road"]
+        e = 100 * np.linspace(*r["edges"], len(r["histogram"]) + 1)
+        n = np.array(r["histogram"], float)
+        a.stairs(100 * n / n.sum(), e, color=color, fill=True, alpha=0.35), a.stairs(100 * n / n.sum(), e, color=color, lw=1.6, label=_run_name(k).lower())
+    a.set_xlim(0, 100), a.legend()
+    panel(a, "a", "How much the road explains", "% of the variance of a bus's time", "% of stretches")
+    for i, (k, r) in enumerate(m["runs"].items()):
+        for lv, (level, color) in enumerate(zip(m["levels"], (CLEAR, MIDDLE, JAM))):
+            if r["by_level"]["stretches"][level] >= LEAST_STRETCHES:
+                _spread_bar(b, i + 0.25 * (lv - 1), np.array(r["by_level"]["within_s"][level]), color, level if i == 0 else None)
+    b.set_yticks(range(len(m["runs"])), ["one section" if k == "1" else f"{k} sections" for k in m["runs"]]), b.set_ylim(len(m["runs"]) - 0.5, -0.5), b.set_xlim(0), b.grid(axis="y", visible=False)
+    b.legend(title="congestion of the half hour", title_fontsize=8.5, loc="upper right")
+    panel(b, "b", "Spread between buses of one half hour", "standard deviation (s)", " ")
     return fig
 
 
-@figure("bunching", "which_bus")
+@figure("which-bus", "bus_differences")
+def which_bus(m):
+    fig, ax = plt.subplots(1, 2, figsize=(10.5, 3.7), sharey=True, sharex=True)
+    for a, letter, (k, r) in zip(ax, "ab", m["runs"].items()):
+        _by_level(a, r, PART_NAMES, m["levels"])
+        panel(a, letter, _run_name(k), "% of the variance between buses of a half hour", "guessed from" if letter == "a" else " ")
+    ax[0].legend(title="congestion of the half hour", title_fontsize=8.5, loc="lower right")
+    return fig
+
+
+@figure("which-bus-examples", "bus_differences")
+def which_bus_examples(m):
+    rows = m["runs"]["1"]["selected"]
+    fig, axes = plt.subplots(1, len(rows), figsize=(10.5, 3.7), sharey=True)
+    for a, letter, r in zip(axes, "abcd", rows):
+        x = np.arange(len(m["levels"]))
+        for (part, name), color in zip(PART_NAMES.items(), (GREEN, PURPLE, ORANGE)):
+            a.plot(x, [100 * r["by_level"][lv][part] if lv in r["by_level"] else np.nan for lv in m["levels"]], "o-", color=color, mec=PAPER, label=name)
+        a.axhline(0, color=INK, lw=0.8), a.set_xticks(x, m["levels"], fontsize=8.5), a.set_xlim(-0.4, len(x) - 0.6)
+        panel(a, letter, r["chosen"], "congestion", "% of the variance guessed" if letter == "a" else " ")
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="outside upper center", ncols=3)
+    return fig
+
+
+@figure("bunching", "bus_differences")
 def bunching(m):
-    fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 4.2), sharey=True)
-    for ax, letter, kind, edges, title, x, y in ((a, "a", "same_line", m["line_gaps"], "Since its line's last bus", "time since its line's last bus ÷ usual gap", "% slower than the others"), (b, "b", "by_any_gap", m["any_gaps"], "Since the last bus of any line", "time since the last bus of any line (min)", " ")):
-        names = [f"under {edges[0]:g}", *(f"{u:g}–{v:g}" for u, v in zip(edges[:-1], edges[1:])), f"over {edges[-1]:g}"]
-        for k, color in zip(m["runs"], (CLEAR, MIDDLE, JAM)):
-            r = m["runs"][k][kind]
-            keep = [i for i in range(len(names)) if r["share"][i] > 0.004]
-            ax.errorbar(keep, [100 * np.expm1(r["slower"][i]) for i in keep], [200 * r["error"][i] for i in keep], fmt="o-", color=color, mec=PAPER, label="1 section" if k == "1" else f"{k} sections in a row")
-        shown = [i for i in range(len(names)) if any(r[kind]["share"][i] > 0.004 for r in m["runs"].values())]
-        ax.axhline(0, color=INK, lw=0.8), ax.set_xticks(shown, [names[i] for i in shown], rotation=45, ha="right", fontsize=8)
-        panel(ax, letter, title, x, y)
-    a.legend(fontsize=8.5)
+    names = {"near": "soon after its\nline's last bus", "far": "long after its\nline's last bus", "close": "right behind\nany bus"}
+    fig, ax = plt.subplots(1, 2, figsize=(10.5, 3.9), sharey=True, sharex=True)
+    for a, letter, (k, r) in zip(ax, "ab", m["runs"].items()):
+        _by_level(a, r, names, m["levels"], change=np.expm1)
+        panel(a, letter, _run_name(k), "% slower than the others (below 0: faster)", "a bus that comes" if letter == "a" else " ")
+    fig.legend(*ax[0].get_legend_handles_labels(), title="congestion of the half hour", title_fontsize=8.5, loc="outside upper center", ncols=3)
     return fig
 
 

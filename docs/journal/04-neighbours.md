@@ -12,9 +12,9 @@ Say a stretch of road is 10% slower than it is in the evening. How much of that 
 
 **Figure 4.1.** *How much of a delay on one stretch of road shows on another stretch, by how congested the first stretch is, measured with different buses on the two. A stretch is three sections in a row. The congestion of the first stretch is the travel time of other buses on it, within 10 minutes, divided by its median time in the evening (21:00 to midnight). The value is a slope: a slope of 0.5 means that when the first stretch is 10% slower than in the evening, the other is about 5% slower, so 1 means all of the delay shows and 0 none. *The next stretch* starts where the first one ends, and *the stretch before* ends where it starts. *A stretch over 8 km away* is picked at random among the stretches that far away; it can share only the city's daily rhythm. Small dots are single days (38 days); big dots and lines are the median day.*
 
-<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 2acd7bb577d3</sub>
 
-Quite a lot: on a clear road, 88% of it shows on the next stretch. But 64% of it also shows on a road 8 km away. Those two roads have nothing to do with each other, except that the whole city fills up in the morning and empties at night. That's not what we're after. So from here on we compare each road with its own usual time at that hour, and look only at how today is different.
+Quite a lot: on a clear road, 84% of it shows on the next stretch. But 59% of it also shows on a road 8 km away. Those two roads have nothing to do with each other, except that the whole city fills up in the morning and empties at night. That's not what we're after. So from here on we compare each road with its own usual time at that hour, and look only at how today is different.
 
 (The lines go down to the right, which looks like traffic makes roads less connected. It doesn't mean that. Here only the first stretch has to be congested and the other one can be anything. The next figure does it properly.)
 
@@ -100,6 +100,6 @@ So far we used different buses on the two sections. Now we follow one bus: if it
 
 **Figure 4.7.** *Whether a bus that is slower than the buses around it on one stretch is also slower on a later stretch, by how the road was on each. Each stretch is three sections in a row, and there is one section between the two stretches, so that they share no estimated stop time. The road on a stretch is judged from the other buses that drove it within 15 minutes: *clear* when their median time was under 0.85 of the stretch's median that day, *slow* when it was over 1.15, and *usual* in between. Each bus's log travel time is compared with that of the other buses on the same pair of stretches in the same road states that day, and the correlation is between these differences on the two stretches. Small dots are single days (38 days); the bar is the median day.*
 
-<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 2acd7bb577d3</sub>
 
-A little. The correlation is 0.26 when both stretches are clear and 0.15 when both are slow. So we can't tell much about a bus from how it did before, but it isn't nothing.
+A little. The correlation is 0.24 when both stretches are clear and 0.14 when both are slow. So we can't tell much about a bus from how it did before, but it isn't nothing.

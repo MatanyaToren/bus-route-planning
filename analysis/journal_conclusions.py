@@ -159,6 +159,11 @@ def arrival(r, key, i=2):
     return R(r, "arrivals")[key]["quantiles"][i]
 
 
+def _bus(r, k):
+    """What makes buses differ, for stretches of k sections (bus_differences.py)."""
+    return R(r, "bus_differences")["runs"][str(k)]
+
+
 CONCLUSIONS = {
     "stop_times": ("For a bus that drives past, nine out of ten stop times are less than about 20 seconds off", "with reports 45–75 s apart, nine in ten estimates are less than 25 s off", lambda r: hidden_error(r, 1, "nine") < 25),
     "arrival_fixed": ("Buses first seen standing at a stop no longer look slower on the section before it", "on the typical section, they take over 5 s longer than other buses of the same half hour and day with the old times, and less than 2 s more or less with the new ones",
@@ -201,9 +206,16 @@ CONCLUSIONS = {
         lambda r: (v := R(r, "two_groups")["same_luck"])["after_slow"] - v["after_quick"] < 0.2 and R(r, "two_groups")["by_state"]["under 1.1"]["intervals"] > 0.3),
     "lights": ("Where a bus falls in the traffic-light cycle is part of why it's slower or faster than the next", "the correlation between two buses 100–120 s apart is over 0.05 and five standard errors above that at 50–60 s and at 160–170 s, also for buses that report out of step; over half of the sections show it clearly, and under 5% the opposite",
         lambda r: all(comes_back(R(r, "lights")[k]) for k in ("all", "out_of_step")) and R(r, "lights")["share_clear"] > 0.5 and R(r, "lights")["share_against"] < 0.05),
-    "bunching": ("A bus close behind another one of its line is faster, and one after a long gap is slower", "for 1, 3 and 8 sections: at 0.1 to 0.4 of the line's usual gap buses are over 2.5% faster than others of the same line in the same half hour, at 1.5 to 3 times over 2.5% slower, each by more than five standard errors",
-        lambda r: all(all(v["slower"][i] * side > max(0.025, 5 * v["error"][i]) for side, at in ((-1, (1, 2, 3)), (1, (10, 11))) for i in at) for v in (x["same_line"] for x in R(r, "which_bus")["runs"].values()))),
-    "bus_unknown": ("The line, the gap to the bus ahead and the ride so far explain only a small part of how buses differ", "on other days than those learnt from, the three together explain less than 10% of the differences between buses of the same half hour, for 1, 3 and 8 sections", lambda r: all(v["pass"][0] > 0.9 for v in R(r, "which_bus")["runs"].values())),
+    "bunching": ("On a clear road, a bus soon after the last one of its line is faster, and one long after it is slower, on most stretches", "under 1.25 times the free-road time, for one section and for 8: over 2.5% faster and over 2.5% slower on the median stretch, and on at least three quarters of the stretches in that direction",
+        lambda r: all((v := _bus(r, k)["by_level"])["near"]["under 1.25"]["q"][2] < -0.025 and v["far"]["under 1.25"]["q"][2] > 0.025 and v["near"]["under 1.25"]["q"][3] < 0 < v["far"]["under 1.25"]["q"][1] for k in (1, 8))),
+    "bunching_jam": ("In a heavy jam, a bus soon after the last one of its line is no longer faster", "on single sections measured both ways: over 3% faster on the median section on a clear road, and under 2% faster or slower over 1.8 times the free-road time; less of an advantage on over two thirds of them",
+        lambda r: (v := _bus(r, 1)["same_stretches"]["near"]["over 1.8"])["low"] < -0.03 and abs(v["up"]) < 0.02 and v["share_lower"] < 1 / 3),
+    "bus_unknown": ("On most stretches, the line, the gaps ahead and the ride so far explain only a small part of how buses differ", "on other days than those learnt from, at every level of congestion with at least 30 stretches, the three together explain less than 10% on the median stretch and less than 20% on nine in ten, for one section and for 8",
+        lambda r: all(v["rest"][lv][2] > 0.9 and v["rest"][lv][0] > 0.8 for v in (_bus(r, k)["by_level"] for k in (1, 8)) for lv, n in v["stretches"].items() if n >= 30)),
+    "jam_unknown": ("On the same section, the three explain less in a heavy jam than on a clear road", "on single sections measured both ways, the part not explained is larger in a heavy jam on at least two thirds of them",
+        lambda r: _bus(r, 1)["same_stretches"]["rest"]["over 1.8"]["share_lower"] < 1 / 3),
+    "road_differs": ("How much of the differences the road explains is very different from section to section", "a tenth of the sections have over three times the share of another tenth, and the real standard deviation between sections is over three times that of chance",
+        lambda r: (v := _bus(r, 1)["all"]["road"])["q"][4] > 3 * v["q"][0] and v["real_sd"] > 3 * v["chance_sd"]),
     "family_changes": ("In a jam travel times spread out more, and the odd ones out are more often fast than slow", "on one section, from clear to jammed, the standard deviation of the log grows by over 15%, and its skewness goes from about zero to below -0.15",
         lambda r: (v := list(R(r, "families")["1"]["by_state"].values())) and v[-1]["log_spread"][1] > 1.15 * v[0]["log_spread"][1] and v[0]["log_skew"][1] > -0.1 and v[-1]["log_skew"][1] < -0.15),
     "sections_differ": ("How much of the uncertainty is about the bus differs a lot from section to section", "in seconds, on one section, a quarter of the sections have a bus part under 45% and a quarter over 70%", lambda r: typical(r, 1, "bus", 1) < 0.45 and typical(r, 1, "bus", 3) > 0.7),
@@ -339,10 +351,15 @@ NUMBERS = {
     "least_in_half_hour": lambda r: str(r["by_congestion"]["made"]["settings"]["least_in_half_hour"]),
     **{f"pred_{k}": (lambda r, k=k: str(r["predict"]["made"]["settings"][k])) for k in ("road_buses", "sections_before", "sections_before_from", "least_buses", "least_buses_per_half")},
     **{f"late_s_{k}": (lambda r, n=n: f"{states(r)[-1]['families'][n]['seconds_off'][1][2]:.0f}") for k, n in (("one", "lognormal"), ("two", "two lognormals"))},
-    **{f"bus_sd_{k}": (lambda r, k=k: f"{R(r, 'which_bus')['runs'][str(k)]['variance'][0] ** 0.5:.0%}") for k in (1, 8)},
-    **{f"bunch_{n}_{k}": (lambda r, k=k, at=at: f"{100 * abs(np.expm1(np.mean([R(r, 'which_bus')['runs'][str(k)]['same_line']['slower'][i] for i in at]))):.0f}%") for k in (1, 8) for n, at in (("near", (1, 2, 3)), ("far", (10, 11)))},
-    "close_any": lambda r: f"{100 * np.expm1(R(r, 'which_bus')['runs']['1']['by_any_gap']['slower'][1]):.0f}%",
-    "known_8": lambda r: f"{1 - R(r, 'which_bus')['runs']['8']['pass'][0]:.0%}",
+    "road_real": lambda r: f"{100 * _bus(r, 1)['all']['road']['real_sd']:.0f}", "road_chance": lambda r: f"{100 * _bus(r, 1)['all']['road']['chance_sd']:.0f}",
+    "line_real": lambda r: f"{100 * _bus(r, 1)['by_level']['line']['under 1.25']['real_sd']:.1f}", "line_chance": lambda r: f"{100 * _bus(r, 1)['by_level']['line']['under 1.25']['chance_sd']:.1f}",
+    **{f"{n}_clear": (lambda r, n=n: f"{100 * abs(np.expm1(_bus(r, 1)['by_level'][n]['under 1.25']['q'][2])):.0f}%") for n in ("near", "far", "close")},
+    "near_clear_s": lambda r: f"{abs(_bus(r, 1)['by_level']['near_s']['under 1.25'][2]):.0f}",
+    **{f"{n}_clear_8_s": (lambda r, n=n: f"{abs(_bus(r, 8)['by_level'][f'{n}_s']['under 1.25'][2]):.0f}") for n in ("near", "far")},
+    "near_same_low": lambda r: f"{-100 * np.expm1(_bus(r, 1)['same_stretches']['near']['over 1.8']['low']):.0f}%",
+    "near_same_up": lambda r: f"{abs(v):.1f}% {'slower' if v > 0 else 'faster'}" if abs(v := 100 * np.expm1(_bus(r, 1)["same_stretches"]["near"]["over 1.8"]["up"])) >= 0.05 else "no faster",
+    "ride_same_up": lambda r: f"{v:.1%}" if abs(v := _bus(r, 1)["same_stretches"]["ride"]["over 1.8"]["up"]) >= 0.0005 else "nothing",
+    "ride_8_min": lambda r: f"{_bus(r, 8)['by_level']['median_s']['under 1.25'][2] / 60:.0f}",
     "normal_99": lambda r: " to ".join(f"{f(v['families']['normal']['over'][4] for v in states(r)) * 100:.1f}" for f in (min, max)),
     "late_one": lambda r: " to ".join(f"{f(v['families']['lognormal']['over'][3] for v in states(r)) * 100:.1f}" for f in (min, max)),
     "groups_apart": lambda r: " to ".join(f"{R(r, 'two_groups')['seconds_apart'][i]:.0f}" for i in (0, 2)),

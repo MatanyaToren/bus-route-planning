@@ -1,9 +1,9 @@
 {
  "made": {
   "script": "analysis/stop_bounds.py",
-  "at": "2026-12-18 18:24",
-  "commit": "df86a69",
-  "code": "d1e097389df0",
+  "at": "2026-12-18 21:25",
+  "commit": "40d2c97",
+  "code": "90f96168e940",
   "days": [
    "2026-12-01",
    "2026-12-02",

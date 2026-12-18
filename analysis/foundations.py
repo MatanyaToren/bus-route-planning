@@ -14,13 +14,13 @@ import same_bus_link
 import spread
 import stretches
 from common import stretches as stretches_of
-from departures import BIN_MIN, CAP, FIRST_MIN, LAST_MIN, LEFT_OUT, ordinary_days
+from departures import BIN_MIN, CAP, FIRST_MIN, LAST_MIN, LEFT_OUT, ordinary_days, processed_days
 from provenance import fingerprint, save
 from stretches import USUAL
 
 from transit.schemas import HiddenReport, Passage, Position, Ride, RideQuality, RoutePoint, Section
 from transit.sections import section_roads
-from transit.store import ROADS_PATH, available_days, read_day, read_patterns, read_table
+from transit.store import ROADS_PATH, read_day, read_patterns, read_table
 
 GAP_EDGES = [0, 45, 75, 105, 150, 210, 300, 600]
 EXAMPLE_DAY = date(2026, 12, 15)
@@ -113,7 +113,7 @@ def congestion(days):
 
 def main():
     ordinary = set(ordinary_days())
-    days = sorted(available_days(RideQuality))
+    days = processed_days()
     with ProcessPoolExecutor(2, mp_context=get_context("spawn")) as pool:  # polars hangs in forked processes
         found = list(pool.map(one_day, [(d, d in ordinary) for d in days]))
     result = {"days": {str(d): f for d, f in zip(days, found)}, "example": example(), "congestion": congestion(sorted(ordinary))}

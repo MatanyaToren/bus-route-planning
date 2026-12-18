@@ -61,10 +61,17 @@ LEFT_OUT = {}  # filled by ordinary_days: day and reason
 NOT_ORDINARY = [(date(2026, 12, 4), date(2026, 12, 12), "Hanukkah")]
 
 
+def processed_days():
+    """The days with tables; with SPAN=2026-10-11:2026-12-16 in the environment only those from the first to the last of it, to repeat a
+    run on the days it had before new ones were added."""
+    first, last = (date.fromisoformat(d) for d in os.environ.get("SPAN", "2000-01-01:2100-01-01").split(":"))
+    return [d for d in available_days(RideQuality) if first <= d <= last]
+
+
 def ordinary_days(say=print):
     """Processed weekdays, less holidays and days on which many fewer stops than usual could be timed for some part of the day."""
     days, parts = [], []
-    for d in available_days(RideQuality):
+    for d in processed_days():
         why = next((name for a, b, name in NOT_ORDINARY if a <= d <= b), None)
         if why:
             LEFT_OUT[d] = why

@@ -16,6 +16,10 @@ is then measured alone, and so is the whole stretch:
                                   long before it the last bus of any line came, in a few classes
                    its ride       how much slower than its line the same bus was on the sections 2 to 6 before this one (in proportion)
                  The gaps and the ride come from stretches.features. Each removes a part of the variance of what is left. The rest is not explained by these.
+  bunching       how much faster or slower a bus is soon after the last bus of its own line (0.1 to 0.4 of the usual gap) and long after
+                 it (1.5 to 3 times), against the other buses of the SAME line in the same half hour of the same day, so that it cannot
+                 be a difference between lines or hours; and how much slower a bus is 15 to 30 seconds behind a bus of any line,
+                 against all the others of its half hour
 Everything also in seconds: the stretch's median time, the spread between buses of a half hour, and the 90th percentile of how far a bus
 is from the others of its half hour, before and after the forecast.
 
@@ -33,13 +37,13 @@ from provenance import save
 from stretches import BEFORE, LEAST_CELL, LEAST_IN, PIECES, STATES, STEADY, held_out
 
 from transit.config import DATA_DIR
-from transit.sections import find_sections
-from transit.store import read_patterns
 
 RUNS = [1, 8]
 LEVELS, LEVEL_NAMES = [STATES[1], STATES[3]], ["under 1.25", "1.25–1.8", "over 1.8"]  # unions of the classes of stretches.py
 LEAST = 300  # buses of a stretch at a level, in each half of the days, to measure it
 LINE_CUTS, ANY_CUTS = [0.4, 0.7, 1.3, 2.0], [0.5, 2.0, 5.0]  # fewer classes than which_bus.py: each stretch learns them alone
+NEAR, FAR, CLOSE = (0.1, 0.4), (1.5, 3.0), (0.25, 0.5)  # bunching: parts of the line's usual gap; minutes behind a bus of any line
+LEAST_BUNCHED = 30  # buses in such a class, in each half of the days, to measure its effect on a stretch
 Q = (0.1, 0.25, 0.5, 0.75, 0.9)
 PARTS = ("line", "gap", "ride", "rest")
 
@@ -55,7 +59,7 @@ def buses(k, days, buckets):
     # one level per half hour, from all its buses: everything here is measured inside half hours (see stretches.py on cell_state)
     r = r.with_columns(level=(pl.col("cell_state") >= 2).cast(pl.Int32) + (pl.col("cell_state") >= 4).cast(pl.Int32), now=pl.col("cell_now")).collect()  # classes 0-1, 2-3, 4-5: LEVELS
     f = stretches.read_features(days).filter(pl.col("behind").is_not_null()).join(r.lazy().select("day", "ride", "seq"), on=["day", "ride", "seq"], how="semi")
-    f = f.select("day", "ride", "seq", "behind", by_line=classes("line_ratio", LINE_CUTS), by_any=classes("any_gap", ANY_CUTS)).collect()
+    f = f.select("day", "ride", "seq", "behind", "line_ratio", "any_gap", by_line=classes("line_ratio", LINE_CUTS), by_any=classes("any_gap", ANY_CUTS)).collect()
     return r.join(f, on=["day", "ride", "seq"])  # only buses with their whole ride so far: the same buses in every part
 
 
@@ -89,12 +93,41 @@ def parts(r, group):
     out = out.join(halves, on=g, how="left")
     share = r.group_by(*g, "line").len().with_columns(share=pl.col("len") / pl.col("len").sum().over(g))
     out = out.join(share.group_by(g).agg(main_lines=(pl.col("share") >= 0.05).sum()), on=g)
-    out = out.filter(pl.col("fewest") >= LEAST).with_columns(
+    out = out.filter(pl.col("fewest") >= LEAST)
+    enough = r.join(out.select(g), on=g, how="semi")
+    own_line = enough.filter(pl.col("line_ratio").is_not_null())
+    out = out.join(slower(own_line, g, ["line", "bin", "day"], near=("line_ratio", NEAR), far=("line_ratio", FAR)), on=g, how="left")
+    out = out.join(slower(enough, g, ["bin", "day"], close=("any_gap", CLOSE)), on=g, how="left")
+    out = out.with_columns(**{f"{c}_s": pl.col(c) * pl.col("median_s") for c in ("near", "far", "close")}).with_columns(
         road=1 - pl.col("within") / pl.col("all_var"), rest=1 - pl.col("line") - pl.col("gap") - pl.col("ride"),
         within_s=pl.col("within").sqrt() * pl.col("median_s"),
         q90_before_s=(pl.col("q90_before").exp() - 1) * pl.col("median_s"), q90_after_s=(pl.col("q90_after").exp() - 1) * pl.col("median_s"),
     )  # fmt: skip
     return out
+
+
+def slower(r, g, cell, **kinds):
+    """Per stretch: how much slower (in logs) the buses of each kind are than the others of the same `cell`, all kinds fitted together by
+    least squares inside the cells; from all days and from each half of them (`_0`, `_1`). Null with fewer than LEAST_BUNCHED buses of a
+    kind in some half."""
+    names = list(kinds)
+    cell = [*g, *cell]
+    r = r.with_columns(**{n: pl.col(c).is_between(*cut, closed="left").cast(pl.Float64) for n, (c, cut) in kinds.items()})
+    r = r.filter(pl.len().over(cell) >= 2).with_columns(**{f"d_{c}": pl.col(c) - pl.col(c).mean().over(cell) for c in ("off", *names)})
+    sums = [(pl.col(f"d_{a}") * pl.col(f"d_{b}")).sum().alias(f"{a}:{b}") for a in names for b in (*names, "off")]
+    t = r.group_by(*g, "half").agg(*sums, *(pl.col(n).sum().alias(f"n_{n}") for n in names))
+    out = []
+    for (*key,), of in t.sort(*g, "half").group_by(g, maintain_order=True):
+        if of.height < 2 or min(of[f"n_{n}"].min() for n in names) < LEAST_BUNCHED:
+            continue
+        matrix = np.array([[of[f"{a}:{b}"].to_numpy() for b in names] for a in names])
+        target = np.array([of[f"{a}:off"].to_numpy() for a in names])
+        fits = {"": (matrix.sum(2), target.sum(1)), "_0": (matrix[..., 0], target[:, 0]), "_1": (matrix[..., 1], target[:, 1])}
+        if any(np.linalg.cond(m) > 1e6 for m, _ in fits.values()):
+            continue
+        found = {h: np.linalg.solve(m, v) for h, (m, v) in fits.items()}
+        out.append(dict(zip(g, key)) | {f"{n}{h}": float(v[i]) for h, v in found.items() for i, n in enumerate(names)})
+    return pl.DataFrame(out, schema={c: r.schema[c] for c in g} | {f"{n}{h}": pl.Float64 for h in ("", "_0", "_1") for n in names})
 
 
 def chosen(whole):
@@ -111,7 +144,7 @@ def chosen(whole):
     return list(dict.fromkeys(picks))
 
 
-def spread_of(t, col):
+def spread_of(t, col, low=-0.2, high=1.0):
     """How a part is spread over stretches: as measured, and how much of that spread is real. A stretch's number on each half of the
     days carries its own chance; the covariance of the two halves over stretches leaves only what the stretches really differ by."""
     v = t[col].drop_nulls().to_numpy()
@@ -120,7 +153,7 @@ def spread_of(t, col):
     a, b = (t[f"{col}_{h}"].to_numpy() for h in (0, 1))
     ok = np.isfinite(a) & np.isfinite(b)
     real = np.cov(a[ok], b[ok])[0, 1] if ok.sum() > 2 else float("nan")
-    return {"q": np.quantile(v, Q).tolist(), "mean": float(v.mean()), "histogram": np.histogram(np.clip(v, -0.2, 0.999), np.linspace(-0.2, 1, 49))[0].tolist(),
+    return {"q": np.quantile(v, Q).tolist(), "mean": float(v.mean()), "histogram": np.histogram(np.clip(v, low, high - 1e-3), np.linspace(low, high, 49))[0].tolist(), "edges": [low, high],
             "seen_sd": float(v.std()), "real_sd": float(np.sqrt(max(real, 0))), "chance_sd": float(np.sqrt(np.mean((a[ok] - b[ok]) ** 2) / 4)), "stretches": len(v)}  # fmt: skip
 
 
@@ -141,7 +174,7 @@ def main():
         whole = whole.join(counts, on="key", how="left").with_columns(pl.col("levels", "jam_buses").fill_null(0))
         picks = chosen(whole)
         names = stretches.stretch_names(k, picks)
-        columns = ["buses", "median_s", "road", "within_s", *PARTS, "q90_before_s", "q90_after_s", "now", "per_half_hour", "main_lines"]
+        columns = ["buses", "median_s", "road", "within_s", *PARTS, "q90_before_s", "q90_after_s", "now", "per_half_hour", "main_lines", "near", "far", "close", "near_s", "far_s", "close_s"]
         row = out["runs"][str(k)] = {"stretches": whole.height, "selected": [], "all": {}, "by_level": {}, "why": {}}
         for key in picks:
             w = whole.filter(pl.col("key") == key).select(columns).row(0, named=True)
@@ -150,26 +183,29 @@ def main():
             row["selected"].append({"key": int(key), "from": names[key][0], "to": names[key][1], "whole": w, "by_level": levels})
             print(f"  {names[key][0]} – {names[key][1]}: road {w['road']:.0%}; " + "; ".join(
                 f"{lv}: {v['buses']:,} buses, line {v['line']:.1%}, gaps {v['gap']:.1%}, ride {v['ride']:.1%}, spread {v['within_s']:.0f} s" for lv, v in levels.items()), flush=True)  # fmt: skip
-        for col in ("road", "line", "gap", "ride"):
-            row["all"][col] = spread_of(whole, col)
-            row["by_level"][col] = {LEVEL_NAMES[lv]: spread_of(by_level.filter(pl.col("level") == lv), col) for lv in range(len(LEVEL_NAMES))}
+        for col in ("road", "line", "gap", "ride", "near", "far", "close"):
+            edges = (-0.3, 0.3) if col in ("near", "far", "close") else (-0.2, 1.0)
+            row["all"][col] = spread_of(whole, col, *edges)
+            row["by_level"][col] = {LEVEL_NAMES[lv]: spread_of(by_level.filter(pl.col("level") == lv), col, *edges) for lv in range(len(LEVEL_NAMES))}
             for name, v in [("whole", row["all"][col]), *row["by_level"][col].items()]:
                 if v:
                     print(f"  {col}, {name}: {v['stretches']} stretches, median {v['q'][2]:.1%}, seen spread {v['seen_sd']:.1%}, real {v['real_sd']:.1%}, chance {v['chance_sd']:.1%}", flush=True)
-        for col in ("within_s", "q90_before_s", "q90_after_s", "median_s"):
-            row["by_level"][col] = {LEVEL_NAMES[lv]: np.quantile(by_level.filter(pl.col("level") == lv)[col].to_numpy(), Q).tolist() for lv in range(len(LEVEL_NAMES)) if by_level.filter(pl.col("level") == lv).height}
+        for col in ("within_s", "q90_before_s", "q90_after_s", "median_s", "near_s", "far_s", "close_s"):
+            at = {lv: by_level.filter(pl.col("level") == lv)[col].drop_nulls() for lv in range(len(LEVEL_NAMES))}
+            row["by_level"][col] = {LEVEL_NAMES[lv]: np.quantile(v.to_numpy(), Q).tolist() for lv, v in at.items() if len(v)}
+            row["all"][col] = np.quantile(v.to_numpy(), Q).tolist() if len(v := whole[col].drop_nulls()) else None
         row["by_level"]["stretches"] = {LEVEL_NAMES[lv]: by_level.filter(pl.col("level") == lv).height for lv in range(len(LEVEL_NAMES))}
         # What goes with a large part: rank correlation over stretches, per level.
-        for col in ("road", "line", "gap", "ride"):
+        for col in ("road", "line", "gap", "ride", "near", "far"):
             row["why"][col] = {}
             for lv in [None, *range(len(LEVEL_NAMES))]:
                 t = whole if lv is None else by_level.filter(pl.col("level") == lv)
                 if t.height >= 30:
-                    row["why"][col]["whole" if lv is None else LEVEL_NAMES[lv]] = {f: float(t.select(pl.corr(col, f, method="spearman")).item()) for f in ("main_lines", "now", "per_half_hour", "median_s", "buses")}
+                    row["why"][col]["whole" if lv is None else LEVEL_NAMES[lv]] = {f: float(t.drop_nulls(col).select(pl.corr(col, f, method="spearman")).item() or float("nan")) for f in ("main_lines", "now", "per_half_hour", "median_s", "buses")}
         whole.write_parquet(DATA_DIR / "analysis" / f"bus_differences_{k}_whole.parquet")
         by_level.write_parquet(DATA_DIR / "analysis" / f"bus_differences_{k}_levels.parquet")
     save("bus_differences", out, __file__, days, LEFT_OUT, cap=CAP, least_others=LEAST_CELL, least_in_half_hour=LEAST_IN, steady=STEADY, least_buses=LEAST, levels=LEVELS,
-         line_gap_cuts=LINE_CUTS, any_gap_cuts_min=ANY_CUTS, sections_before=[BEFORE[0], BEFORE[1] - 1], runs=RUNS)  # fmt: skip
+         line_gap_cuts=LINE_CUTS, any_gap_cuts_min=ANY_CUTS, sections_before=[BEFORE[0], BEFORE[1] - 1], near=NEAR, far=FAR, close_min=CLOSE, least_bunched=LEAST_BUNCHED, runs=RUNS)  # fmt: skip
 
 
 if __name__ == "__main__":

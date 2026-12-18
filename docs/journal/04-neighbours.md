@@ -6,9 +6,9 @@ This is part A of our guess: roads close to each other are slow together, and ho
 
 ## 4.1 A first look
 
-![Say a stretch of road is 10% slower than it is in the evening](figures/road-link.png)
+![Figure 4.1. Say a stretch of road is 10% slower than it is in the evening](figures/road-link.png)
 
-*Say a stretch of road is 10% slower than it is in the evening. How much of that do you see on the next stretch? 1 means all of it, 0 nothing. Each small dot is one day.*
+**Figure 4.1.** *Say a stretch of road is 10% slower than it is in the evening. How much of that do you see on the next stretch? 1 means all of it, 0 nothing. Each small dot is one day.*
 
 <sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
 
@@ -20,9 +20,9 @@ Quite a lot: on a clear road, 88% of it shows on the next stretch. But 64% of it
 
 We take two sections in a row, with different buses on each, and ask: when one is slower than usual today, is the other one too? We also take out whatever is slow in the whole city that day.
 
-![Left: the correlation between neighbours, by how congested they usually are](figures/link-by-congestion.png)
+![Figure 4.2. Left: the correlation between neighbours, by how congested they usually are](figures/link-by-congestion.png)
 
-*Left: the correlation between neighbours, by how congested they usually are. Two checks go with it: roads that are far apart (grey), and simulated data where we set the correlation to 0.35 ourselves (orange). Right: the same for different parts of the day.*
+**Figure 4.2.** *Left: the correlation between neighbours, by how congested they usually are. Two checks go with it: roads that are far apart (grey), and simulated data where we set the correlation to 0.35 ourselves (orange). Right: the same for different parts of the day.*
 
 <sub>Data: [neighbours](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 151e9b1adc43</sub>
 
@@ -34,9 +34,9 @@ Yes, and more so where there's traffic. The correlation is 0.28 ±0.01 on clear 
 
 Maybe congested roads are just different roads, say big streets with many traffic lights. And congested hours are also particular hours. So we tried to rule out both.
 
-![Left: the correlation when clear and when congested](figures/same-pairs.png)
+![Figure 4.3. Left: the correlation when clear and when congested](figures/same-pairs.png)
 
-*Left: the correlation when clear and when congested. Below, for the same pairs of sections. Above, for the same rush hours. Right: the correlation at each hour (blue), and what we'd expect if we only knew how congested the roads are then (orange).*
+**Figure 4.3.** *Left: the correlation when clear and when congested. Below, for the same pairs of sections. Above, for the same rush hours. Right: the correlation at each hour (blue), and what we'd expect if we only knew how congested the roads are then (orange).*
 
 <sub>Data: [neighbours](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 151e9b1adc43</sub>
 
@@ -52,9 +52,9 @@ Early and late it doesn't work. At 6:00 the correlation is 0.19 and we'd expect 
 
 ## 4.4 How far does it go?
 
-![Left: two sections on the same line, by how far apart they are](figures/reach.png)
+![Figure 4.4. Left: two sections on the same line, by how far apart they are](figures/reach.png)
 
-*Left: two sections on the same line, by how far apart they are. Right: two sections that no line connects.*
+**Figure 4.4.** *Left: two sections on the same line, by how far apart they are. Right: two sections that no line connects.*
 
 <sub>Data: [neighbours](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 151e9b1adc43</sub>
 
@@ -68,9 +68,9 @@ Part of the jump between the first and the second may be our own doing, because 
 
 You'd expect a jam to grow backwards, so that the section ahead gets slow first and the one behind follows. To check, we look at one section now and at the other half an hour or an hour later.
 
-![Blue: the section ahead now, the one behind later](figures/direction.png)
+![Figure 4.5. Blue: the section ahead now, the one behind later](figures/direction.png)
 
-*Blue: the section ahead now, the one behind later. Orange: the other way round.*
+**Figure 4.5.** *Blue: the section ahead now, the one behind later. Orange: the other way round.*
 
 <sub>Data: [neighbours](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 151e9b1adc43</sub>
 
@@ -82,9 +82,9 @@ It may be the same traffic moving on, or the same slow buses. And half an hour i
 
 ## 4.6 Twice as slow here, twice as slow there?
 
-![How much slower than usual one section is (across), and the other one with it (up)](figures/on-the-day.png)
+![Figure 4.6. How much slower than usual one section is (across), and the other one with it (up)](figures/on-the-day.png)
 
-*How much slower than usual one section is (across), and the other one with it (up). Left: its neighbour. Right: a section 8 km away.*
+**Figure 4.6.** *How much slower than usual one section is (across), and the other one with it (up). Left: its neighbour. Right: a section 8 km away.*
 
 <sub>Data: [neighbours](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 151e9b1adc43</sub>
 
@@ -94,9 +94,9 @@ On average, yes: the lines on the left are close to straight. If a section is sl
 
 So far we used different buses on the two sections. Now we follow one bus: if it's slower than the buses around it on one stretch, is it also slower on the next?
 
-![The correlation for one bus on two stretches, by how the road was on each](figures/same-bus.png)
+![Figure 4.7. The correlation for one bus on two stretches, by how the road was on each](figures/same-bus.png)
 
-*The correlation for one bus on two stretches, by how the road was on each. Each dot is one day.*
+**Figure 4.7.** *The correlation for one bus on two stretches, by how the road was on each. Each dot is one day.*
 
 <sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
 

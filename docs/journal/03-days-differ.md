@@ -8,25 +8,25 @@ The same road at the same hour can be fine on Monday and terrible on Tuesday. Ho
 
 Say only three buses pass in a half hour, and one of them was held up. The average for that half hour goes up, even though the road was no slower than on other days. With few buses, days will always look different from each other.
 
-![The two things we want to keep apart](figures/deviation-drawing.png)
+![Figure 3.1. The two things we want to keep apart](figures/deviation-drawing.png)
 
-*The two things we want to keep apart. The whole road is slower than usual today (red), and one bus is slower than the others (orange).*
+**Figure 3.1.** *The two things we want to keep apart. The whole road is slower than usual today (red), and one bus is slower than the others (orange).*
 
 <sub>Illustration, no data.</sub>
 
 So we don't use averages. We take two different buses from the same half hour of the same day, see how much slower than usual each one was, and multiply the two numbers. If one bus was held up by a red light, that has nothing to do with the other bus, and over many pairs it cancels out. If the whole road was slow, both buses were slow, and that doesn't cancel.
 
-![An average still has the trouble of single buses in it](figures/pairs-drawing.png)
+![Figure 3.2. An average still has the trouble of single buses in it](figures/pairs-drawing.png)
 
-*An average still has the trouble of single buses in it. A product of two buses only keeps what they share. Pairs from different days share nothing, so we use them as the zero point.*
+**Figure 3.2.** *An average still has the trouble of single buses in it. A product of two buses only keeps what they share. Pairs from different days share nothing, so we use them as the zero point.*
 
 <sub>Illustration, no data.</sub>
 
 Does it work? We took busy sections and threw away most of the buses. The roads didn't change, so the answer shouldn't either.
 
-![The same roads with fewer and fewer buses](figures/scarcity.png)
+![Figure 3.3. The same roads with fewer and fewer buses](figures/scarcity.png)
 
-*The same roads with fewer and fewer buses. Orange uses averages, blue uses pairs of buses.*
+**Figure 3.3.** *The same roads with fewer and fewer buses. Orange uses averages, blue uses pairs of buses.*
 
 <sub>Data: [neighbours](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 151e9b1adc43</sub>
 
@@ -36,9 +36,9 @@ With 13 buses in a half hour, averages say that days typically differ by 17%. Wi
 
 ## 3.2 Where and when do days differ most?
 
-![How much days typically differ, by hour and by how congested the road usually is.](figures/deviation-size.png)
+![Figure 3.4. How much days typically differ, by hour and by how congested the road usually is.](figures/deviation-size.png)
 
-*How much days typically differ, by hour and by how congested the road usually is.*
+**Figure 3.4.** *How much days typically differ, by hour and by how congested the road usually is.*
 
 <sub>Data: [neighbours](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 151e9b1adc43</sub>
 
@@ -60,9 +60,9 @@ We only have seven or eight of each weekday, and no Fridays or Saturdays, so thi
 
 ## 3.4 If the road is slow now, for how long?
 
-![How well the road now tells you about the same road later that day](figures/lasting.png)
+![Figure 3.5. How well the road now tells you about the same road later that day](figures/lasting.png)
 
-*How well the road now tells you about the same road later that day. The orange line also has the cases where a road goes from clear to congested in between. Those are harder to tell, so it's the lowest.*
+**Figure 3.5.** *How well the road now tells you about the same road later that day. The orange line also has the cases where a road goes from clear to congested in between. Those are harder to tell, so it's the lowest.*
 
 <sub>Data: [neighbours](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 151e9b1adc43</sub>
 

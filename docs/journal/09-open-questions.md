@@ -16,9 +16,9 @@ What we want is the distribution of one bus's travel time, given everything we'v
 
 p(t | {t}, θ) = ∫∫ p(t | road later) · p(road later | road now, θ) · p(road now | {t}, θ)
 
-![{t} is every travel time we've seen so far today, and θ is what we've learned from past days.](figures/estimate-drawing.png)
+![Figure 9.1. {t} is every travel time we've seen so far today, and θ is what we've learned from past days.](figures/estimate-drawing.png)
 
-*{t} is every travel time we've seen so far today, and θ is what we've learned from past days.*
+**Figure 9.1.** *{t} is every travel time we've seen so far today, and θ is what we've learned from past days.*
 
 <sub>Illustration, no data.</sub>
 

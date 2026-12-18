@@ -6,25 +6,25 @@
 
 Think of a queue in front of a traffic light. As long as it's short, only the section with the light is slow. Once it reaches back past the stop, the section behind gets slow too.
 
-![What a queue does, and what it would look like in our data: the section behind doesn't care how slow the one ahead is, up to a point](figures/queue-drawing.png)
+![Figure 5.1. What a queue does, and what it would look like in our data: the section behind doesn't care how slow the one ahead is, up to a point](figures/queue-drawing.png)
 
-*What a queue does, and what it would look like in our data: the section behind doesn't care how slow the one ahead is, up to a point. Then it does.*
+**Figure 5.1.** *What a queue does, and what it would look like in our data: the section behind doesn't care how slow the one ahead is, up to a point. Then it does.*
 
 <sub>Illustration, no data.</sub>
 
 So for every two sections in a row we drew the time on one against the time on the other, and looked for a curve that starts flat and then goes up. We only count clear cases. The bend has to be more than three standard errors, and the rise at the end has to be steeper than 0.3. Some pairs will pass by chance, and to know how many, we did the same on simulated data without any bends.
 
-![How many pairs look like a queue, and how many we'd get by chance.](figures/bends-count.png)
+![Figure 5.2. How many pairs look like a queue, and how many we'd get by chance.](figures/bends-count.png)
 
-*How many pairs look like a queue, and how many we'd get by chance.*
+**Figure 5.2.** *How many pairs look like a queue, and how many we'd get by chance.*
 
 <sub>Data: [bends](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code da0af6b5b80f</sub>
 
 We found 142 pairs where the section behind acts like this, out of 6,016. By chance we'd get 12. They are in 113 different places.
 
-![The six clearest ones](figures/queue-examples.png)
+![Figure 5.3. The six clearest ones](figures/queue-examples.png)
 
-*The six clearest ones. The titles give the stops before, between and after the two sections.*
+**Figure 5.3.** *The six clearest ones. The titles give the stops before, between and after the two sections.*
 
 <sub>Data: [bends](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code da0af6b5b80f</sub>
 
@@ -52,14 +52,14 @@ The bend itself is less clear. We still find 53 pairs with one (by chance 5), bu
 
 ## 5.4 What do the other pairs look like?
 
-![Most pairs are like this](figures/straight-examples.png)
+![Figure 5.4. Most pairs are like this](figures/straight-examples.png)
 
-*Most pairs are like this. The slower one section is, the slower the other, with no bend.*
+**Figure 5.4.** *Most pairs are like this. The slower one section is, the slower the other, with no bend.*
 
 <sub>Data: [bends](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code da0af6b5b80f</sub>
 
-![A few go the other way: the curve starts steep and then flattens.](figures/flatter-examples.png)
+![Figure 5.5. A few go the other way: the curve starts steep and then flattens.](figures/flatter-examples.png)
 
-*A few go the other way: the curve starts steep and then flattens.*
+**Figure 5.5.** *A few go the other way: the curve starts steep and then flattens.*
 
 <sub>Data: [bends](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code da0af6b5b80f</sub>

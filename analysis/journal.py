@@ -83,7 +83,7 @@ def main():
         except (KeyError, IndexError, TypeError, StopIteration) as e:
             state[name] = None
             problems.append(f"conclusion {name} could not be checked: {e!r}")
-    used, where, texts = set(), {}, {}
+    used, where, texts, counted = set(), {}, {}, {}
 
     def conclusion(m):
         return f"> **{CONCLUSIONS[m[1]][0]}.** { {True: '✓ holds', False: '✗ DOES NOT HOLD on these days', None: '? NOT CHECKED'}[state[m[1]]]}"
@@ -96,12 +96,15 @@ def main():
             problems.append(f"figure {name} waits for {', '.join(lacking)}")
             return f"*(Figure to come: the measurement {', '.join(lacking)} has not run yet.)*"
         try:
-            fig = draw(*(results[n]["result"] for n in names))
+            fig = draw(*figures.arguments(name, results))
         except (KeyError, IndexError, TypeError) as e:
             problems.append(f"figure {name}: {e!r}")
             return f"*(Figure to come: {', '.join(names)} must be run again.)*"
         figures.finish(fig, JOURNAL / "figures" / f"{name}.png", [(n, results[n]["made"]) for n in names])
-        return f"![{caption.split('. ')[0]}](figures/{name}.png)\n\n*{caption}*\n\n{made_from(results, names) if names else '<sub>Illustration, no data.</sub>'}"
+        chapter = page.split("-")[0]
+        counted[page] = counted.get(page, 0) + 1
+        label = f"Figure {int(chapter)}.{counted[page]}." if chapter.isdigit() else f"Figure {counted[page]}."
+        return f"![{label} {caption.split('. ')[0]}](figures/{name}.png)\n\n**{label}** *{caption}*\n\n{made_from(results, names) if names else '<sub>Illustration, no data.</sub>'}"
 
     def number(m):
         inside = m[1]

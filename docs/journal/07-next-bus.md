@@ -8,9 +8,9 @@ This is what it's all for. Some buses have just passed. What do they tell us abo
 
 We took every half hour with at least four buses, looked at how much slower than usual they were on average, and then at the buses of the next half hour.
 
-![Across: how much slower than usual the last buses were](figures/ahead.png)
+![Figure 7.1. Across: how much slower than usual the last buses were](figures/ahead.png)
 
-*Across: how much slower than usual the last buses were. Up: how the next ones did. The band holds 80% of the buses, and 5% are above the red line.*
+**Figure 7.1.** *Across: how much slower than usual the last buses were. Up: how the next ones did. The band holds 80% of the buses, and 5% are above the red line.*
 
 <sub>Data: [spread_ahead](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 3bd695ae4fb5</sub>
 
@@ -24,9 +24,9 @@ The simplest forecast would be a best guess plus a margin that's always the same
 
 Both sides matter. If the bus is slow, you arrive late. If it's faster than you thought, it may leave your stop before you get there, and you wait for the next one.
 
-![Left: how many buses are slower than the margin allows](figures/ahead-limit.png)
+![Figure 7.2. Left: how many buses are slower than the margin allows](figures/ahead-limit.png)
 
-*Left: how many buses are slower than the margin allows. Middle: how many are faster. Right: how wide the margin should have been, compared with usual.*
+**Figure 7.2.** *Left: how many buses are slower than the margin allows. Middle: how many are faster. Right: how wide the margin should have been, compared with usual.*
 
 <sub>Data: [spread_ahead](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 3bd695ae4fb5</sub>
 
@@ -44,9 +44,9 @@ We tested this on the same days that we used to make the forecast. On new days i
 
 Here we ask about the bus, not the road. Two buses drive the same section a few minutes apart, so they meet the same road. How much do they differ, and does that change when there's traffic?
 
-![Left: how much they differ, by congestion](figures/luck.png)
+![Figure 7.3. Left: how much they differ, by congestion](figures/luck.png)
 
-*Left: how much they differ, by congestion. Middle: the same, compared with what's normal for that section. Right: each section's jammed hours compared with its own clear hours. Left of 1 means they differ less in a jam.*
+**Figure 7.3.** *Left: how much they differ, by congestion. Middle: the same, compared with what's normal for that section. Right: each section's jammed hours compared with its own clear hours. Left of 1 means they differ less in a jam.*
 
 <sub>Data: [luck](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 204fda962364</sub>
 

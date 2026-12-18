@@ -6,9 +6,9 @@
 
 We don't, exactly. Buses report where they are about once a minute, not when they reach a stop. So we take the report just before the stop and the one just after it, and assume the bus drove at a steady speed in between. If it was already standing at the stop when it reported, we take the time of that report, which can be too late ([2.7](02-one-section.md#is-it-our-own-stop-times)). That gives us a time for 88% of the planned stops.
 
-![One ride](figures/ride.png)
+![Figure 1.1. One ride](figures/ride.png)
 
-*One ride. Blue dots are the reports, red diamonds are the stop times we worked out. On the right, five of the stops up close.*
+**Figure 1.1.** *One ride. Blue dots are the reports, red diamonds are the stop times we worked out. On the right, five of the stops up close.*
 
 <sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
 
@@ -16,9 +16,9 @@ We don't, exactly. Buses report where they are about once a minute, not when the
 
 To find out, we play a trick. We hide one report, work out from its two neighbours when the bus should have been there, and compare that with the real time.
 
-![Left: how much time there was between the two neighbours](figures/hidden.png)
+![Figure 1.2. Left: how much time there was between the two neighbours](figures/hidden.png)
 
-*Left: how much time there was between the two neighbours. Right: how far off we were.*
+**Figure 1.2.** *Left: how much time there was between the two neighbours. Right: how far off we were.*
 
 <sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
 
@@ -36,9 +36,9 @@ Now we assume that the bus kept the speed it had between the two reports before,
 
 No bus reports often enough to show the real arrival, so we can't test this the way we tested moving buses. But there's something a right time has to do. On the same section, in the same half hour of the same day, a bus that happens to be seen standing at the stop at the end of the section shouldn't take longer to get there than the others. Waiting at that stop belongs to the next section, which counts from arrival to arrival. We compared the two kinds of bus on each section by itself, over 7 days.
 
-![Each section counts once: how many seconds longer its buses take when they're first seen at the stop at its end than its other buses, in the same half hour and day](figures/arrivals.png)
+![Figure 1.3. Each section counts once: how many seconds longer its buses take when they're first seen at the stop at its end than its other buses, in the same half hour and day](figures/arrivals.png)
 
-*Each section counts once: how many seconds longer its buses take when they're first seen at the stop at its end than its other buses, in the same half hour and day. Left: this section. Right: the next one, which now includes the waiting.*
+**Figure 1.3.** *Each section counts once: how many seconds longer its buses take when they're first seen at the stop at its end than its other buses, in the same half hour and day. Left: this section. Right: the next one, which now includes the waiting.*
 
 <sub>Data: [arrivals](README.md#where-the-numbers-come-from): 7 days, 1 December to 16 December 2026, code 376e209d7b51</sub>
 
@@ -66,15 +66,15 @@ We collected 7 more days and dropped them. One is in Hanukkah, when traffic is d
 | Sun 29 Nov 2026 | 76% of the usual | 67% of the usual |
 | Thu 10 Dec 2026 (Hanukkah) | – | – |
 
-![Rides and timed stops on each day](figures/days.png)
+![Figure 1.4. Rides and timed stops on each day](figures/days.png)
 
-*Rides and timed stops on each day. We dropped the grey ones.*
+**Figure 1.4.** *Rides and timed stops on each day. We dropped the grey ones.*
 
 <sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
 
-![The same, by hour, for the days we kept](figures/timed-by-hour.png)
+![Figure 1.5. The same, by hour, for the days we kept](figures/timed-by-hour.png)
 
-*The same, by hour, for the days we kept. The band covers 80% of the days.*
+**Figure 1.5.** *The same, by hour, for the days we kept. The band covers 80% of the days.*
 
 <sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
 

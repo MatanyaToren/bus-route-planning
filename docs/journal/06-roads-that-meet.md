@@ -4,15 +4,15 @@
 
 Two sections in a row are mostly driven by the same buses. So maybe they're slow together because of the buses, and not because of the road. To find out, we looked at sections that are close to each other but that no line connects.
 
-![The ways in which two sections can meet, with a real example of each](figures/kinds-drawing.png)
+![Figure 6.1. The ways in which two sections can meet, with a real example of each](figures/kinds-drawing.png)
 
-*The ways in which two sections can meet, with a real example of each. A circle is where a section starts, an arrow where it ends.*
+**Figure 6.1.** *The ways in which two sections can meet, with a real example of each. A circle is where a section starts, an arrow where it ends.*
 
 <sub>Data: [roads_that_meet](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code fc7a5379244a</sub>
 
-![Left: the correlation for each kind, for sections 200–400 m apart](figures/meet.png)
+![Figure 6.2. Left: the correlation for each kind, for sections 200–400 m apart](figures/meet.png)
 
-*Left: the correlation for each kind, for sections 200–400 m apart. Right: neighbours on the same line, by how many of their buses drive both.*
+**Figure 6.2.** *Left: the correlation for each kind, for sections 200–400 m apart. Right: neighbours on the same line, by how many of their buses drive both.*
 
 <sub>Data: [roads_that_meet](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code fc7a5379244a</sub>
 
@@ -30,15 +30,15 @@ Then why is it weaker when no line connects them? We don't know. If no bus drive
 
 We looked for queues as in [chapter 5](05-queues.md).
 
-![How many pairs look like a queue, out of every thousand, for each way of meeting.](figures/meet-queues.png)
+![Figure 6.3. How many pairs look like a queue, out of every thousand, for each way of meeting.](figures/meet-queues.png)
 
-*How many pairs look like a queue, out of every thousand, for each way of meeting.*
+**Figure 6.3.** *How many pairs look like a queue, out of every thousand, for each way of meeting.*
 
 <sub>Data: [roads_that_meet](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code fc7a5379244a</sub>
 
-![Six that look like a queue, where no line drives both sections.](figures/meet-examples.png)
+![Figure 6.4. Six that look like a queue, where no line drives both sections.](figures/meet-examples.png)
 
-*Six that look like a queue, where no line drives both sections.*
+**Figure 6.4.** *Six that look like a queue, where no line drives both sections.*
 
 <sub>Data: [roads_that_meet](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code fc7a5379244a</sub>
 

@@ -33,9 +33,9 @@ Things we said earlier that turned out to be wrong.
 
 A wrong record can give a bus a far too long time, and a few of those would ruin an average. So we cut times at some multiple of the section's median. At first that was 4 times, and it turned out to cut real jams. Now it's 15 times.
 
-![The same measurements with both limits.](figures/cap.png)
+![Figure 8.1. The same measurements with both limits.](figures/cap.png)
 
-*The same measurements with both limits.*
+**Figure 8.1.** *The same measurements with both limits.*
 
 <sub>Data: [neighbours](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 151e9b1adc43 · [neighbours_cap4](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 151e9b1adc43 · [bends](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code da0af6b5b80f · [bends_cap4](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code da0af6b5b80f</sub>
 

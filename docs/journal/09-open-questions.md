@@ -16,9 +16,9 @@ What we want is the distribution of one bus's travel time, given everything we'v
 
 p(t | {t}, θ) = ∫∫ p(t | road later) · p(road later | road now, θ) · p(road now | {t}, θ)
 
-![Figure 9.1. {t} is every travel time we've seen so far today, and θ is what we've learned from past days.](figures/estimate-drawing.png)
+![Figure 9.1. A drawing, not data, of the proposed forecast](figures/estimate-drawing.png)
 
-**Figure 9.1.** *{t} is every travel time we've seen so far today, and θ is what we've learned from past days.*
+**Figure 9.1.** *A drawing, not data, of the proposed forecast. It goes from left to right: from every travel time seen so far today, {t}, to the congestion of the section now, kept as several possibilities, each with a probability; then to the congestion when the bus gets there; and from that to the distribution of one bus's travel time, p(t | …). Congestion is what the formula above calls the road: how slow the section is for every bus at that time. The grey boxes below are what is learned from past days, θ: how much buses differ at a given congestion, and how congestion changes over time and spreads to neighbouring sections.*
 
 <sub>Illustration, no data.</sub>
 

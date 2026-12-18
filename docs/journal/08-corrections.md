@@ -34,9 +34,9 @@ Things we said earlier that turned out to be wrong.
 
 A wrong record can give a bus a far too long time, and a few of those would ruin an average. So we cut times at some multiple of the section's median. At first that was 4 times, and it turned out to cut real jams. Now it's 15 times.
 
-![Figure 8.1. The same measurements with both limits.](figures/cap.png)
+![Figure 8.1. Three measurements made twice: with travel times cut at 15 times the median of the section, as now, and at 4 times, as before](figures/cap.png)
 
-**Figure 8.1.** *The same measurements with both limits.*
+**Figure 8.1.** *Three measurements made twice: with travel times cut at 15 times the median of the section, as now, and at 4 times, as before. (a) How much days typically differ: the standard deviation over days of how much slower or quicker than usual a section is in a half hour, measured with pairs of buses, with the part that the whole city shares taken out, and written as the percentage it means. (b) The correlation of those differences between two neighbouring sections on a line, whose middles are 250 to 450 m apart, both in the same class of usual congestion. In (a) and (b), usual congestion is the section's usual travel time at that half hour divided by its free-road time, the time of its quickest half hours, and the bars are ± one standard error, from leaving out one day at a time. (c) The number of pairs of sections that look like a queue, as in chapter 5, where the second section is behind the first, ahead of it, or over 8 km away.*
 
 <sub>Data: [neighbours](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 151e9b1adc43 · [neighbours_cap4](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 151e9b1adc43 · [bends](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code da0af6b5b80f · [bends_cap4](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code da0af6b5b80f</sub>
 

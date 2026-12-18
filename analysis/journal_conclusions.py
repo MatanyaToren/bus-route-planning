@@ -437,3 +437,10 @@ NUMBERS |= {
         ("cases", lambda r, g=g: f"{R(r, 'stop_error')['gaps'][g]['cases']:,}"), ("standing", lambda r, g=g: f"{R(r, 'stop_error')['gaps'][g]['standing_share']:.0%}"),
     )
 }  # fmt: skip
+
+# Numbers given in the captions and text of chapter 7: the top class of the previous buses, the fewest buses behind a point, and the sections compared.
+NUMBERS |= {
+    "ahead_top": lambda r: f"{100 * np.expm1(float(next(v['seen'] for v in R(r, 'spread_ahead')['rows'] if v['seen'].startswith('over')).split()[-1])):.0f}%",
+    "ahead_least": lambda r: f"{min(v['buses'] for v in R(r, 'spread_ahead')['rows'] if v['when'] == 'the next half hour'):,.0f}",
+    "luck_sections": lambda r: f"{len(R(r, 'luck')['change']):,}",
+}

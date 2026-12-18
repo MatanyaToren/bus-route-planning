@@ -8,7 +8,8 @@ one level for the whole half hour, since everything here is measured inside half
 levels are unions of the classes of stretches.py: under 1.25 (classes 0 and 1), 1.25 to 1.8 (2 and 3), over 1.8 (4 and 5). Each level
 is then measured alone, and so is the whole stretch:
   the road       how much of the variance of a bus's log time is between half hours on the day (the hour and that day's traffic),
-                 and how much is left between buses of the same half hour
+                 and how much is left between buses of the same half hour. Only for the whole stretch: a level is cut by the half hours'
+                 own means, which squeezes them together, so inside a level this share would say nothing (it even comes out below 0)
   what is left   each bus less the mean of the other buses of its half hour. A forecast of this is learnt on half of the days and judged
                  on the other half, adding one thing at a time, each learnt on the same stretch and level only:
                    its line       how the line usually differs at that half hour of the day
@@ -69,28 +70,38 @@ def learnt(r, by, value):
     return held_out(r.lazy(), by, value, "m", steady=STEADY).with_columns(pl.col("m").fill_null(0.0)).drop("n_m").collect()
 
 
-def parts(r, group):
-    """Per stretch and `group`: the road's part, what each forecast takes away from what is left, and the same in seconds."""
-    g = ["key", *group]
+def forecast(r, g):
+    """What is left of every bus's difference after its line (left1), then the gaps (left2), then its ride (left3), each learnt per `g` on
+    the other half of the days."""
     r = learnt(r, [*g, "line", "bin"], "off").rename({"m": "p_line"}).with_columns(left1=pl.col("off") - pl.col("p_line"))
     r = learnt(r, [*g, "by_line", "by_any"], "left1").rename({"m": "p_gap"}).with_columns(left2=pl.col("left1") - pl.col("p_gap"))
     slope = r.group_by(*g, "half").agg(sl=(pl.col("left2") * pl.col("behind")).sum() / (pl.col("behind") ** 2).sum()).with_columns(half=1 - pl.col("half"))
-    r = r.join(slope, on=[*g, "half"], how="left").with_columns(left3=pl.col("left2") - pl.col("sl").fill_null(0) * pl.col("behind"))
+    return r.join(slope, on=[*g, "half"], how="left").with_columns(left3=pl.col("left2") - pl.col("sl").fill_null(0) * pl.col("behind"))
+
+
+def parts(r, group):
+    """Per stretch and `group`: the road's part, what each forecast takes away from what is left, and the same in seconds."""
+    g = ["key", *group]
+    everything = r
+    r = forecast(r, g)
     sq = lambda c: (pl.col(c) ** 2).sum()
     within = (pl.col("off") ** 2 * (pl.col("n_cell") - 1) / pl.col("n_cell")).sum()
+    shares = {"line": (sq("off") - sq("left1")) / within, "gap": (sq("left1") - sq("left2")) / within, "ride": (sq("left2") - sq("left3")) / within}
     out = r.group_by(g).agg(
         buses=pl.len(), fewest=pl.min_horizontal((pl.col("half") == 0).sum(), (pl.col("half") == 1).sum()),
         median_s=pl.col("x").median(), all_var=pl.col("lx").var(), within=within / pl.len(),
-        line=(sq("off") - sq("left1")) / within, gap=(sq("left1") - sq("left2")) / within, ride=(sq("left2") - sq("left3")) / within,
+        **shares,
         q90_before=pl.col("off").abs().quantile(0.9), q90_after=pl.col("left3").abs().quantile(0.9),
         now=pl.col("now").median(), per_half_hour=pl.col("n_cell").mean(),
     )  # fmt: skip
-    # The same on each half of the days alone: how far the halves differ shows how much of a stretch's number is chance.
-    halves = r.group_by(*g, "half").agg(
-        line=(sq("off") - sq("left1")) / within, gap=(sq("left1") - sq("left2")) / within, ride=(sq("left2") - sq("left3")) / within,
-        road=1 - (within / pl.len()) / pl.col("lx").var(),
-    ).pivot("half", index=g, values=["road", "line", "gap", "ride"])  # fmt: skip
-    out = out.join(halves, on=g, how="left")
+    # How much of a stretch's number is chance: the same from two sets of days that share nothing. A forecast learns on one part of a set
+    # and is judged on the other, so the sets are days 0, 1, 4, 5, ... and 2, 3, 6, 7, ... (the halves themselves would not do: each is
+    # judged with what was learnt on the other, so both carry the same chance).
+    for b in (0, 1):
+        own = everything.filter(pl.col("day") % 4 // 2 == b)
+        road = own.group_by(g).agg(road=1 - (within / pl.len()) / pl.col("lx").var())
+        own = forecast(own, g).group_by(g).agg(**shares).join(road, on=g)
+        out = out.join(own.rename({c: f"{c}_{b}" for c in (*shares, "road")}), on=g, how="left")
     share = r.group_by(*g, "line").len().with_columns(share=pl.col("len") / pl.col("len").sum().over(g))
     out = out.join(share.group_by(g).agg(main_lines=(pl.col("share") >= 0.05).sum()), on=g)
     out = out.filter(pl.col("fewest") >= LEAST)
@@ -145,8 +156,8 @@ def chosen(whole):
 
 
 def spread_of(t, col, low=-0.2, high=1.0):
-    """How a part is spread over stretches: as measured, and how much of that spread is real. A stretch's number on each half of the
-    days carries its own chance; the covariance of the two halves over stretches leaves only what the stretches really differ by."""
+    """How a part is spread over stretches: as measured, and how much of that spread is real. A stretch's number on each of two
+    separate sets of days carries its own chance; the covariance of the two over stretches leaves only what the stretches really differ by."""
     v = t[col].drop_nulls().to_numpy()
     if len(v) < 2:
         return None
@@ -178,7 +189,7 @@ def main():
         row = out["runs"][str(k)] = {"stretches": whole.height, "selected": [], "all": {}, "by_level": {}, "why": {}}
         for key in picks:
             w = whole.filter(pl.col("key") == key).select(columns).row(0, named=True)
-            levels = {LEVEL_NAMES[lv]: by_level.filter(pl.col("key") == key, pl.col("level") == lv).select(columns).row(0, named=True)
+            levels = {LEVEL_NAMES[lv]: by_level.filter(pl.col("key") == key, pl.col("level") == lv).select(c for c in columns if c != "road").row(0, named=True)
                       for lv in range(len(LEVEL_NAMES)) if by_level.filter(pl.col("key") == key, pl.col("level") == lv).height}  # fmt: skip
             row["selected"].append({"key": int(key), "from": names[key][0], "to": names[key][1], "whole": w, "by_level": levels})
             print(f"  {names[key][0]} – {names[key][1]}: road {w['road']:.0%}; " + "; ".join(
@@ -186,8 +197,9 @@ def main():
         for col in ("road", "line", "gap", "ride", "near", "far", "close"):
             edges = (-0.3, 0.3) if col in ("near", "far", "close") else (-0.2, 1.0)
             row["all"][col] = spread_of(whole, col, *edges)
-            row["by_level"][col] = {LEVEL_NAMES[lv]: spread_of(by_level.filter(pl.col("level") == lv), col, *edges) for lv in range(len(LEVEL_NAMES))}
-            for name, v in [("whole", row["all"][col]), *row["by_level"][col].items()]:
+            if col != "road":
+                row["by_level"][col] = {LEVEL_NAMES[lv]: spread_of(by_level.filter(pl.col("level") == lv), col, *edges) for lv in range(len(LEVEL_NAMES))}
+            for name, v in [("whole", row["all"][col]), *row["by_level"].get(col, {}).items()]:
                 if v:
                     print(f"  {col}, {name}: {v['stretches']} stretches, median {v['q'][2]:.1%}, seen spread {v['seen_sd']:.1%}, real {v['real_sd']:.1%}, chance {v['chance_sd']:.1%}", flush=True)
         for col in ("within_s", "q90_before_s", "q90_after_s", "median_s", "near_s", "far_s", "close_s"):
@@ -198,7 +210,7 @@ def main():
         # What goes with a large part: rank correlation over stretches, per level.
         for col in ("road", "line", "gap", "ride", "near", "far"):
             row["why"][col] = {}
-            for lv in [None, *range(len(LEVEL_NAMES))]:
+            for lv in [None, *(range(len(LEVEL_NAMES)) if col != "road" else ())]:
                 t = whole if lv is None else by_level.filter(pl.col("level") == lv)
                 if t.height >= 30:
                     row["why"][col]["whole" if lv is None else LEVEL_NAMES[lv]] = {f: float(t.drop_nulls(col).select(pl.corr(col, f, method="spearman")).item() or float("nan")) for f in ("main_lines", "now", "per_half_hour", "median_s", "buses")}

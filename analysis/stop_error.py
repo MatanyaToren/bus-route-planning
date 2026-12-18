@@ -38,11 +38,11 @@ import numpy as np
 import polars as pl
 from departures import LEFT_OUT, ordinary_days
 from provenance import save
-from stretches import stop_names
 from scipy import stats
 from scipy.optimize import minimize
 from scipy.special import betainc, expit, log_ndtr, ndtr
 from scipy.stats import beta as beta_dist
+from stretches import stop_names
 
 from transit.config import AT_STOP_M
 from transit.schemas import StopHiddenReport
@@ -54,6 +54,7 @@ SELECTED = 3000  # cases, for a stop to be one of the examples drawn in full
 GAPS = {"1 min": (45, 75), "2 min": (105, 135)}  # seconds between the two reports left after hiding one
 EPS = 1e-4
 BINS = np.linspace(0, 1, 41)
+QS = (0.1, 0.25, 0.5, 0.75, 0.9)
 
 
 def one_day(day: date, d: int) -> pl.DataFrame:
@@ -113,6 +114,21 @@ def tn_cdf(u, u0, p):
 def tn_logpdf(u, u0, p):
     m, s = u0 + p[0], _width(p[1])
     return _normal_logpdf(u, m, s) - _log_mass(log_ndtr, -m / s, (1 - m) / s)
+
+
+GRID = np.linspace(0, 1, 2001)
+
+
+def tn_moments(u0: float, p) -> tuple[float, float]:
+    """Mean and standard deviation of the truncated normal itself, inside the gap. At some stops the best normal has its centre far
+    outside the gap and only its tail is used; its own centre and width then say nothing, but these two still do."""
+    m, s = u0 + p[0], _width(p[1])
+    log = GRID * (m / s) / s - GRID**2 / 2 / s / s  # the normal density up to a constant, safe for any centre and width
+    w = np.exp(log - log.max())
+    w[[0, -1]] /= 2
+    w /= w.sum()
+    mean = float(w @ GRID)
+    return mean, float(np.sqrt(w @ (GRID - mean) ** 2))
 
 
 def lap_cdf(u, u0, p):
@@ -268,6 +284,7 @@ def one_stop(columns: dict) -> dict:
             params[f].append(q.tolist())
             scores[f].append(float(loglik(judge, cdf, logpdf, q).mean()))
     return {"cases": len(x), "standing_share": float(np.mean(x["standing"].to_numpy())), "gap_s": float(np.median(x["gap"].to_numpy())),
+            "u0": (u0 := float(np.median(x["u0"].to_numpy()))), "normal": [tn_moments(u0, p) for p in params["truncated normal"]],
             "score": {f: float(np.mean(v)) for f, v in scores.items()}, "params": params}  # fmt: skip
 
 
@@ -290,6 +307,11 @@ def chosen(sizes: pl.DataFrame) -> list[int]:
         if stop not in picks:
             picks.append(stop)
     return picks
+
+
+def early(r: dict) -> np.ndarray:
+    """For each half of the days: how many seconds before the time constant speed gives the fitted normal puts the arrival on average, and its spread in seconds."""
+    return np.array([[(r["u0"] - mean) * r["gap_s"], sd * r["gap_s"]] for mean, sd in r["normal"]])
 
 
 def differ(halves: np.ndarray, standing: np.ndarray) -> dict:
@@ -329,26 +351,25 @@ def main():
         fams = list(FAMILIES)
         gain = {f: np.array([r["score"][f] - r["score"]["uniform"] for r in fits.values()]) for f in fams}
         best = [max(fams, key=lambda f: r["score"][f]) for r in fits.values()]
-        normal = np.array([np.mean(r["params"]["truncated normal"], axis=0) for r in fits.values()])
+        by_half = np.array([early(r) for r in fits.values()])  # stops x halves x (seconds before constant speed, spread in seconds)
+        shift_s, sd_s = by_half.mean(1).T
         gap_s = np.array([r["gap_s"] for r in fits.values()])
-        by_half = np.array([r["params"]["truncated normal"] for r in fits.values()])  # stops x halves x (shift, log width)
         caught = np.array([r["standing_share"] for r in fits.values()])
         out["stops"][band] = {
             "stops": len(fits), "best_share": {f: best.count(f) / len(best) for f in fams},
-            "gain": {f: np.quantile(gain[f], (0.1, 0.25, 0.5, 0.75, 0.9)) for f in fams},
-            "vs_normal": {f: np.quantile(gain[f] - gain["truncated normal"], (0.1, 0.25, 0.5, 0.75, 0.9)) for f in fams},
-            "shift": np.quantile(-normal[:, 0], (0.1, 0.25, 0.5, 0.75, 0.9)), "sd": np.quantile(_width(normal[:, 1]), (0.1, 0.25, 0.5, 0.75, 0.9)),
-            "shift_s": np.quantile(-normal[:, 0] * gap_s, (0.1, 0.25, 0.5, 0.75, 0.9)), "sd_s": np.quantile(_width(normal[:, 1]) * gap_s, (0.1, 0.25, 0.5, 0.75, 0.9)),
-            "sd_s_histogram": np.histogram(np.clip(_width(normal[:, 1]) * gap_s, 0, 59.9), np.arange(0, 61, 2.5))[0],
-            "shift_s_histogram": np.histogram(np.clip(-normal[:, 0] * gap_s, -20, 59.9), np.arange(-20, 61, 2.5))[0],
-            "differ": {"shift_s": differ(-by_half[..., 0] * gap_s[:, None], caught), "sd_s": differ(_width(by_half[..., 1]) * gap_s[:, None], caught)} if len(fits) >= 30 else None,
-            "standing": np.quantile(caught, (0.1, 0.25, 0.5, 0.75, 0.9)),
+            "gain": {f: np.quantile(gain[f], QS) for f in fams},
+            "vs_normal": {f: np.quantile(gain[f] - gain["truncated normal"], QS) for f in fams},
+            "shift": np.quantile(shift_s / gap_s, QS), "sd": np.quantile(sd_s / gap_s, QS), "shift_s": np.quantile(shift_s, QS), "sd_s": np.quantile(sd_s, QS),
+            "shift_s_histogram": np.histogram(np.clip(shift_s, -20, 59.9), np.arange(-20, 61, 2.5))[0],
+            "sd_s_histogram": np.histogram(np.clip(sd_s, 0, 59.9), np.arange(0, 61, 2.5))[0],
+            "differ": {"shift_s": differ(by_half[..., 0], caught), "sd_s": differ(by_half[..., 1], caught)} if len(fits) >= 30 else None,
+            "standing": np.quantile(caught, QS),
         }  # fmt: skip
         print(f"every stop, gaps of {band}: {len(fits):,} stops; best: " + ", ".join(f"{f} {v:.0%}" for f, v in out["stops"][band]["best_share"].items()), flush=True)
     short, long = (every.get(b, {}) for b in GAPS)
-    number = lambda r: {"cases": r["cases"], "gap_s": r["gap_s"], "shift": float(-np.mean(r["params"]["truncated normal"], axis=0)[0]), "sd": float(_width(np.mean(r["params"]["truncated normal"], axis=0)[1]))}
+    number = lambda r: {"cases": r["cases"], "gap_s": r["gap_s"], "shift_s": float(early(r).mean(0)[0]), "sd_s": float(early(r).mean(0)[1])}
     out["both_gaps"] = [{"stop": k, "name": names.get(k, ""), **{b: number(every[b][k]) for b in GAPS}} for k in short if k in long]
-    print("stops with both gaps:", [(b["name"], [(round(b[g]["shift"], 2), round(b[g]["sd"], 2)) for g in GAPS]) for b in out["both_gaps"]])
+    print("stops with both gaps:", [(b["name"], [(round(b[g]["shift_s"]), round(b[g]["sd_s"])) for g in GAPS]) for b in out["both_gaps"]])
     save("stop_error", out, __file__, days, LEFT_OUT, gaps=GAPS, least_cases=LEAST, selected_cases=SELECTED, at_stop_m=AT_STOP_M, u0_kept=U0)
 
 

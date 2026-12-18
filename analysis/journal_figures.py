@@ -1425,8 +1425,9 @@ def stop_error_data(m):
             a.bar(e[1:-2], 100 * n[1:-1] / n.sum(), width=np.diff(e)[1:-1], align="edge", color=color, edgecolor=PAPER, lw=0.3)
             a.axvline(0, color=RED, lw=1.2, label="time from constant speed")
             a.set_xlim(-60, 45)
+            a.set_ylim(0, 1.3 * a.get_ylim()[1] if j == 0 else None)  # room for the words in the first column
             title = _stop_title(r) if i == 0 else ("standing" if j == 0 else "")
-            panel(a, "abcdefgh"[i * len(rows) + j], title, "seconds from constant speed" if i == 1 else "", "% of cases" if j == 0 else " ")
+            panel(a, "abcdefgh"[i * len(rows) + j], title, "seconds from constant speed" if i == 1 else " ", "% of cases" if j == 0 else " ")
     ax[0, 0].text(0.03, 0.95, "rolling past:\ntrue arrival", transform=ax[0, 0].transAxes, va="top", fontsize=8.5, color=INK)
     ax[1, 0].text(0.03, 0.95, "standing:\nlatest possible\narrival", transform=ax[1, 0].transAxes, va="top", fontsize=8.5, color=INK)
     for j in range(len(rows)):
@@ -1449,7 +1450,7 @@ def stop_error(m):
                    ls=":" if f == "exponential" else "-", label=f)  # fmt: skip
         a.axvline(0, color=INK, lw=0.8)
         a.set_xlim(-75, 45)
-        panel(a, "abcd"[k], _stop_title(r), "true arrival − time from constant speed (s)" if k >= 2 else "", "% of cases per second" if k % 2 == 0 else " ")
+        panel(a, "abcd"[k], _stop_title(r), "true arrival − time from constant speed (s)" if k >= 2 else " ", "% of cases per second" if k % 2 == 0 else " ")
     for a in ax.flat[len(rows) :]:
         a.set_visible(False)
     fig.legend(*ax[0, 0].get_legend_handles_labels(), loc="outside lower center", ncols=4, fontsize=8.5)
@@ -1473,7 +1474,7 @@ def stop_error_stops(m):
         a.scatter([1000 * (sc[f] - sc["truncated normal"]) for f in fams], y + 0.28, marker=mark, s=18, color=MUTED, label=_stop_title(r))
     a.axvline(0, color=INK, lw=0.8)
     a.set_yticks(y, fams), a.invert_yaxis(), a.grid(axis="y", visible=False)
-    a.legend(loc="lower left", fontsize=7.5, ncols=2)
+    fig.legend(*a.get_legend_handles_labels(), loc="outside upper center", fontsize=8, ncols=4)
     panel(a, "a", "Each family against the normal", "log-likelihood gained per 1,000 cases", " ")
     b.barh(y, [100 * x["best_share"][f] for f in fams], color=[FAMILY_COLORS[f] for f in fams])
     b.set_yticks(y, fams), b.invert_yaxis(), b.grid(axis="y", visible=False)
@@ -1482,5 +1483,5 @@ def stop_error_stops(m):
                                            (d, "sd_s_histogram", np.arange(0, 61, 2.5), "spread of the arrival time (s)", "d")):  # fmt: skip
         n = np.array(x[key], float)
         ax_.bar(edges[:-1], 100 * n / n.sum(), width=2.5, align="edge", color=MIDDLE, edgecolor=PAPER)
-        panel(ax_, letter, "Truncated normal at each stop: " + ("shift" if letter == "c" else "spread"), label, "% of stops")
+        panel(ax_, letter, "How early at each stop" if letter == "c" else "Spread at each stop", label, "% of stops")
     return fig

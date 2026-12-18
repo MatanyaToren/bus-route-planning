@@ -29,6 +29,11 @@ def several_lines(r, kind):
     return float(np.mean([1 - dict(zip(v["shared"]["lines"]["lines"], v["shared"]["lines"][kind])).get(1, 0) / sum(v["shared"]["lines"][kind]) for v in used_days(r)]))
 
 
+def _stops(r):
+    """Every stop fitted by itself, at gaps of about two minutes (almost no stop has enough cases at one minute)."""
+    return R(r, "stop_error")["stops"]["2 min"]
+
+
 def hidden_error(r, part, key="middle"):
     return over_days(r, lambda v: [h[key] for h in v["hidden"] if h["part"] == part][0])
 
@@ -170,10 +175,11 @@ CONCLUSIONS = {
         lambda r: arrival(r, "end_there_old") > 5 and abs(arrival(r, "end_there_new")) < 2),
     "arrival_scatter": ("The corrected stop times are right on average, but make single buses look more different, most where reports are far apart", "the spread between buses of a half hour is larger than with the old times on over two thirds of the sections; on the typical section by over 3%, and by over 10% where reports come over 120 s apart, where standing buses take less than 5 s more or less than the others",
         lambda r: (v := R(r, "arrivals")["scatter"])["all"]["share_larger"] > 2 / 3 and v["all"]["ratio"][2] > 1.03 and v["over 120 s"]["ratio"][2] > 1.1 and abs(R(r, "arrivals")["by_gap"]["over 120 s"]["new"]["quantiles"][2]) < 5),
-    "stop_error_normal": ("Where a bus really reached a stop, within the gap between two reports, is described about as well by a truncated normal as by anything we tried", "on held-out days, for gaps of about 1 and 2 minutes, every family is far better than 'anywhere in the gap' (by over 0.2 per case), and the truncated normal is within 0.01 per case of the best",
-        lambda r: all(min(v for k, v in g["score"].items() if k != "uniform") - g["score"]["uniform"] > 0.2 and max(g["score"].values()) - g["score"]["truncated normal"] < 0.01 for g in R(r, "stop_error")["gaps"].values())),
-    "stop_error_scales": ("The stop-time error grows in proportion to the gap between the two reports", "the fitted spread, as a share of the gap, differs by less than a fifth between gaps of about 1 and 2 minutes",
-        lambda r: abs(_err(r, "1 min")[1] / _err(r, "2 min")[1] - 1) < 0.2),
+    "stop_error_normal": ("At nearly every stop, a truncated normal describes where in the gap a bus really arrived almost as well as anything we tried", "on held-out days, stop by stop: at nine stops in ten it beats 'anywhere in the gap' by over 0.3 per case, and no other family beats it by over 0.05 per case",
+        lambda r: _stops(r)["gain"]["truncated normal"][0] > 0.3 and max(v[4] for v in _stops(r)["vs_normal"].values()) < 0.05),
+    "stop_error_stops": ("How early buses really arrive, compared with constant speed, is different from stop to stop", "the real spread between stops is over twice the one from chance, measured with two halves of the days",
+        lambda r: _stops(r)["differ"]["shift_s"]["real_sd"] > 2 * _stops(r)["differ"]["shift_s"]["chance_sd"]),
+    "stop_error_standing": ("Where buses are more often caught standing, they really arrived earlier than constant speed says", "rank correlation over stops above 0.3", lambda r: _stops(r)["differ"]["shift_s"]["with_standing"] > 0.3),
     "waited_late": ("A bus that waited between two reports gets a stop time that is often too late", "with the report at the stop hidden, constant speed puts the arrival after the moment the bus was already standing there in over 25% of cases, while a bus rolling past is timed within 10 s at the median",
         lambda r: R(r, "stop_bounds")["test"]["standing"]["interp"]["late_share"] > 0.25 and abs(R(r, "stop_bounds")["test"]["moving"]["interp"]["error"][2]) < 10),
     "shared_stop_error": ("Errors in our stop times spread a bus's delay over two sections when its reports come about a minute apart, and make it look slow on one and fast on the next when they come two minutes apart or more",
@@ -431,36 +437,11 @@ NUMBERS |= {
 }
 
 
-def _err(r, g):
-    """The fitted truncated normal for gap g, averaged over the two halves: its centre and spread as shares of the gap."""
-    p = np.mean(R(r, "stop_error")["gaps"][g]["params"]["truncated normal"], axis=0)
-    return float(p[0]), float(np.exp(p[1]))
-
-
-def _mix(r, g):
-    """The two parts of the mixture for gap g: (share, centre, spread) of the narrow one and of the wide one, each averaged over
-    the two halves of the days after sorting the parts of each half by spread (a fit may list them in either order)."""
-    halves = []
-    for q in R(r, "stop_error")["gaps"][g]["params"]["two truncated normals"]:
-        w = 1 / (1 + np.exp(-q[4]))
-        halves.append(sorted([(w, q[0], np.exp(q[1])), (1 - w, q[2], np.exp(q[3]))], key=lambda x: x[2]))
-    return np.mean(np.array(halves), axis=0)
-
-
-NUMBERS |= {
-    f"err_{k}_{name}": f
-    for g, name in (("1 min", "one"), ("2 min", "two"))
-    for k, f in (
-        ("shift", lambda r, g=g: f"{-100 * _err(r, g)[0]:.0f}%"), ("sd", lambda r, g=g: f"{100 * _err(r, g)[1]:.0f}%"),
-        ("shift_s", lambda r, g=g: f"{-_err(r, g)[0] * R(r, 'stop_error')['gaps'][g]['gap_s']:.0f}"), ("sd_s", lambda r, g=g: f"{_err(r, g)[1] * R(r, 'stop_error')['gaps'][g]['gap_s']:.0f}"),
-        ("narrow_share", lambda r, g=g: f"{_mix(r, g)[0][0]:.0%}"), ("narrow_shift", lambda r, g=g: f"{-100 * _mix(r, g)[0][1]:.0f}%"), ("wide_shift", lambda r, g=g: f"{-100 * _mix(r, g)[1][1]:.0f}%"),
-        ("cases", lambda r, g=g: f"{R(r, 'stop_error')['gaps'][g]['cases']:,}"), ("standing", lambda r, g=g: f"{R(r, 'stop_error')['gaps'][g]['standing_share']:.0%}"),
-    )
-}  # fmt: skip
-
 # Numbers given in the captions and text of chapter 7: the top class of the previous buses, the fewest buses behind a point, and the sections compared.
 NUMBERS |= {
     "ahead_top": lambda r: f"{100 * np.expm1(float(next(v['seen'] for v in R(r, 'spread_ahead')['rows'] if v['seen'].startswith('over')).split()[-1])):.0f}%",
     "ahead_least": lambda r: f"{min(v['buses'] for v in R(r, 'spread_ahead')['rows'] if v['when'] == 'the next half hour'):,.0f}",
     "luck_sections": lambda r: f"{len(R(r, 'luck')['change']):,}",
 }
+
+NUMBERS |= {"both_gaps": lambda r: {0: "no", 1: "one", 2: "two", 3: "three", 4: "four", 5: "five"}.get(n := len(R(r, "stop_error")["both_gaps"]), str(n))}

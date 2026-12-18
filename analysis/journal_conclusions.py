@@ -363,3 +363,32 @@ NUMBERS |= {
     "lines_sample": lambda r: f"{len(R(r, 'lines')['halves']):,}",
     "example_buses": lambda r: f"{len(R(r, 'one_section')['example']['t']):,}",
 }
+
+
+def _and(items):
+    items = list(items)
+    return ", ".join(items[:-1]) + " and " + items[-1] if len(items) > 1 else items[0]
+
+
+def _family_example(r, kind):
+    """The section and hours of one row of the family-example figure: the clearest, one in between and the most congested (as the figure picks them)."""
+    rows = R(r, "families")["1"]["examples"][kind]
+    picked = rows[0], rows[len(rows) // 2], rows[-1]
+    return f"{picked[0]['metres']:.0f} m long, in hours whose usual congestion is {_and(v['state'] for v in picked)}, with {_and(f'{v['n']:,}' for v in picked)} buses"
+
+
+def _groups_hours(r):
+    """The hours of the two-groups-hours figure, picked as the figure picks them: their congestion and number of buses."""
+    every = R(r, "two_groups")["by_hour"]
+    rows = [every[i] for i in np.unique(np.linspace(0, len(every) - 1, min(len(every), 5)).round().astype(int))]
+    return f"the typical congestion of the half hour was {_and(f'{v['now']:.2f}' for v in rows)}, and the numbers of buses were {_and(f'{v['buses']:,}' for v in rows)}"
+
+
+# Counts and descriptions given in the captions of chapter 2, sections 2.4 to 2.8.
+NUMBERS |= {
+    "fam_ex_typical": lambda r: _family_example(r, "typical"),
+    "fam_ex_busiest": lambda r: _family_example(r, "busiest"),
+    "groups_cases": lambda r: f"{len(R(r, 'two_groups')['apart_and_share']):,}",
+    "groups_hours": _groups_hours,
+    "cycle_sections": lambda r: f"{int(sum(R(r, 'lights')['cycles'])):,}",
+}

@@ -1346,33 +1346,84 @@ def stop_bounds(m):
     return fig
 
 
+FAMILY_COLORS = {"truncated normal": MIDDLE, "truncated Laplace": PURPLE, "beta": GREEN, "two truncated normals": ORANGE,
+                 "lognormal": RED, "exponential": INK}  # fmt: skip
+STOP_GAP = "2 min"  # most stops have enough cases only for gaps of about two minutes
+
+
+def _stop_title(row):
+    return _short(row["name"], 24) if row["name"] else str(row["stop"])
+
+
+@figure("stop-error-data", "stop_error")
+def stop_error_data(m):
+    rows = [r for r in m["selected"] if STOP_GAP in r["bands"]]
+    fig, ax = plt.subplots(2, len(rows), figsize=(10.5, 5.6), sharex=True, squeeze=False)
+    for j, r in enumerate(rows):
+        x = r["bands"][STOP_GAP]
+        e = np.array(x["edges_s"])
+        for i, (key, color) in enumerate((("rolling_s", MIDDLE), ("standing_latest_s", JAM))):
+            n = np.array(x[key], float)
+            a = ax[i, j]
+            a.bar(e[1:-2], 100 * n[1:-1] / n.sum(), width=np.diff(e)[1:-1], align="edge", color=color, edgecolor=PAPER, lw=0.3)
+            a.axvline(0, color=RED, lw=1.2, label="time from constant speed")
+            a.set_xlim(-60, 45)
+            title = _stop_title(r) if i == 0 else ("standing" if j == 0 else "")
+            panel(a, "abcdefgh"[i * len(rows) + j], title, "seconds from constant speed" if i == 1 else "", "% of cases" if j == 0 else " ")
+    ax[0, 0].text(0.03, 0.95, "rolling past:\ntrue arrival", transform=ax[0, 0].transAxes, va="top", fontsize=8.5, color=INK)
+    ax[1, 0].text(0.03, 0.95, "standing:\nlatest possible\narrival", transform=ax[1, 0].transAxes, va="top", fontsize=8.5, color=INK)
+    for j in range(len(rows)):
+        ax[1, j].set_title(f"({'abcdefgh'[len(rows) + j]})", loc="left", fontsize=10)
+    fig.legend(*ax[0, 0].get_legend_handles_labels(), loc="outside lower center", fontsize=8.5)
+    return fig
+
+
 @figure("stop-error", "stop_error")
 def stop_error(m):
-    from scipy.special import expit
-    from scipy.stats import norm
+    rows = [r for r in m["selected"] if STOP_GAP in r["bands"]]
+    fig, ax = plt.subplots(2, 2, figsize=(10.5, 6.6), squeeze=False)
+    for k, (a, r) in enumerate(zip(ax.flat, rows)):
+        x = r["bands"][STOP_GAP]
+        e = np.array(x["edges_s"])
+        w = np.diff(e)[1:-1]
+        a.bar(e[1:-2], 100 * np.array(x["turnbull"])[1:-1] / w, width=w, align="edge", color=GRID, edgecolor=PAPER, label="estimated from the data")
+        for f, color in FAMILY_COLORS.items():
+            a.plot((e[1:-2] + e[2:-1]) / 2, 100 * np.array(x["predicted"][f])[1:-1] / w, color=color, lw=1.5,
+                   ls=":" if f == "exponential" else "-", label=f)  # fmt: skip
+        a.axvline(0, color=INK, lw=0.8)
+        a.set_xlim(-75, 45)
+        panel(a, "abcd"[k], _stop_title(r), "true arrival − time from constant speed (s)" if k >= 2 else "", "% of cases per second" if k % 2 == 0 else " ")
+    for a in ax.flat[len(rows) :]:
+        a.set_visible(False)
+    fig.legend(*ax[0, 0].get_legend_handles_labels(), loc="outside lower center", ncols=4, fontsize=8.5)
+    return fig
 
-    fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 3.8), gridspec_kw={"width_ratios": [1, 1.2]})
-    gaps, families = list(m["gaps"]), [f for f in m["gaps"][next(iter(m["gaps"]))]["score"] if f != "uniform"]
-    y = np.arange(len(families))
-    for j, (g, color) in enumerate(zip(gaps, (MIDDLE, JAM))):
-        s = m["gaps"][g]["score"]
-        a.barh(y + (j - 0.5) * 0.36, [s[f] - s["uniform"] for f in families], height=0.34, color=color, label=f"gaps of about {g}")
-    a.set_yticks(y, families), a.invert_yaxis(), a.grid(axis="y", visible=False), a.set_xlim(0, a.get_xlim()[1] * 1.8), a.legend(loc="upper right", fontsize=8.5)
-    panel(a, "a", "How well each family fits", "gain in log-likelihood per case,\nagainst anywhere in the gap", " ")
-    g = gaps[-1]
-    secs, u0 = m["gaps"][g]["gap_s"], 0.5
-    u = np.linspace(0.001, 0.999, 400)
 
-    def tn(p):
-        mu, sd = u0 + p[0], np.exp(p[1])
-        return norm.pdf(u, mu, sd) / (norm.cdf((1 - mu) / sd) - norm.cdf(-mu / sd))
-
-    x = (u - u0) * secs  # the fits of the two halves of the days are averaged as densities (a mixture may list its parts in either order)
-    normal = np.mean([tn(p) for p in m["gaps"][g]["params"]["truncated normal"]], axis=0)
-    mix = np.mean([expit(q[4]) * tn(q[0:2]) + (1 - expit(q[4])) * tn(q[2:4]) for q in m["gaps"][g]["params"]["two truncated normals"]], axis=0)
-    b.plot(x, normal / secs, color=MIDDLE, label="truncated normal")
-    b.plot(x, mix / secs, color=ORANGE, label="two truncated normals")
-    b.axvline(0, color=INK, lw=1), b.text(2, b.get_ylim()[1] * 0.3, "constant speed", fontsize=8.5, color=INK, va="top")
-    b.legend(loc="upper right", fontsize=8.5)
-    panel(b, "b", f"Fitted, for a gap of {secs:.0f} s", "true arrival − time from constant speed (s)", "density (per second)")
+@figure("stop-error-stops", "stop_error")
+def stop_error_stops(m):
+    x = m["stops"][STOP_GAP]
+    fams = list(FAMILY_COLORS)
+    fig, ax = plt.subplots(2, 2, figsize=(10.5, 6.4), gridspec_kw={"width_ratios": [1.25, 1]})
+    a, b, c, d = ax.flat
+    y = np.arange(len(fams))
+    for i, f in enumerate(fams):
+        q = 1000 * np.array(x["vs_normal"][f])  # per thousand cases
+        a.plot(q[[0, 4]], [i, i], color=FAMILY_COLORS[f], lw=1.5, label="10th to 90th percentile of stops" if i == 1 else None)
+        a.plot(q[[1, 3]], [i, i], color=FAMILY_COLORS[f], lw=5, solid_capstyle="butt", label="middle half of stops" if i == 1 else None)
+        a.plot(q[2], i, "o", color=PAPER, mec=FAMILY_COLORS[f], mew=1.5, label="median stop" if i == 1 else None)
+    for r, mark in zip([r for r in m["selected"] if STOP_GAP in r["bands"]], "^sDv"):
+        sc = r["bands"][STOP_GAP]["score"]
+        a.scatter([1000 * (sc[f] - sc["truncated normal"]) for f in fams], y + 0.28, marker=mark, s=18, color=MUTED, label=_stop_title(r))
+    a.axvline(0, color=INK, lw=0.8)
+    a.set_yticks(y, fams), a.invert_yaxis(), a.grid(axis="y", visible=False)
+    a.legend(loc="lower left", fontsize=7.5, ncols=2)
+    panel(a, "a", "Each family against the normal", "log-likelihood gained per 1,000 cases", " ")
+    b.barh(y, [100 * x["best_share"][f] for f in fams], color=[FAMILY_COLORS[f] for f in fams])
+    b.set_yticks(y, fams), b.invert_yaxis(), b.grid(axis="y", visible=False)
+    panel(b, "b", "Which family fits a stop best", "% of stops", " ")
+    for ax_, key, edges, label, letter in ((c, "shift_s_histogram", np.arange(-20, 61, 2.5), "how much earlier than constant speed (s)", "c"),
+                                           (d, "sd_s_histogram", np.arange(0, 61, 2.5), "spread of the arrival time (s)", "d")):  # fmt: skip
+        n = np.array(x[key], float)
+        ax_.bar(edges[:-1], 100 * n / n.sum(), width=2.5, align="edge", color=MIDDLE, edgecolor=PAPER)
+        panel(ax_, letter, "Truncated normal at each stop: " + ("shift" if letter == "c" else "spread"), label, "% of stops")
     return fig

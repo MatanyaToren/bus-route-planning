@@ -375,7 +375,7 @@ def fair_percent(m):
     return fig
 
 
-CONG = "congestion of the half hour (× free-road time)"
+CONG = "congestion of the half hour (other buses' time ÷ free-road time)"
 LEVEL_COLORS = lambda n: [CONGESTION(i / (n - 1)) for i in range(n)]
 
 
@@ -406,11 +406,11 @@ def levels(m):
     panel(a, "a", "Congestion through the day", "hour of the day", "% of the hour's buses")
     same = m["1_split"]["same_set"]
     here = [s for s in names if s in same]
-    for k, color, name in (("close", JAM, "two buses ≤ 5 min apart"), ("between", ORANGE, "half hours"), ("hour", PURPLE, "hours of the day"), ("line", GREEN, "lines")):
+    for k, color, name in (("close", JAM, "between buses close in time"), ("between", ORANGE, "between half hours"), ("hour", PURPLE, "between hours of the day"), ("line", GREEN, "between lines")):
         q = np.array([same[s][k] for s in here])
         b.fill_between(range(len(here)), q[:, 1], q[:, 3], color=color, alpha=0.13, lw=0), b.plot(range(len(here)), q[:, 2], "o-", color=color, ms=4.5, mec=PAPER, label=name)
     b.set_ylim(0, None), b.legend(loc="upper left", fontsize=8)
-    panel(b, "b", "Differences at the same congestion", CONG, "standard deviation (s)")
+    panel(b, "b", "Differences at the same congestion", CONG.replace(" (", "\n("), "how much they differ (s)")
     b.set_xticks(range(len(here)), here, rotation=30, ha="right")
     return fig
 
@@ -419,20 +419,20 @@ def levels(m):
 def predict(m):
     fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 4.8), gridspec_kw={"width_ratios": [1.35, 1]})
     steps = m["steps"][1:]
-    said = {"the hour": "half hour", "the line": "line", "line and hour": "line and half hour", "+ the road now": "… + last buses", "+ the ride so far": "… + own last sections", "+ road and ride": "… + both", "+ road, ride and gap": "… + both + gap"}
+    said = {"the hour": "half hour of the day", "the line": "line", "line and hour": "line and half hour", "+ the road now": "… + previous buses", "+ the ride so far": "… + its own last sections", "+ road and ride": "… + both", "+ road, ride and gap": "… + both + wait since\nits line's previous bus"}
     for i, st in enumerate(steps):
         q = 100 * np.array(m["share"][st])
         a.plot(q[[0, 4]], [i, i], color=MIDDLE, lw=1.2), a.plot(q[[1, 3]], [i, i], color=MIDDLE, lw=7, solid_capstyle="butt", alpha=0.5), a.plot(q[2], i, "o", ms=6, color=MIDDLE, mec=PAPER, zorder=5)
         a.text(49, i, f"{m['seconds'][st][2]:.1f} s", va="center", ha="right", fontsize=8.5, color=INK)
-    a.text(49, -0.8, "RMS error", va="bottom", ha="right", fontsize=8.5, color=MUTED)
+    a.text(49, -0.8, "error left", va="bottom", ha="right", fontsize=8.5, color=MUTED)
     a.set_yticks(range(len(steps)), [said[st] for st in steps], fontsize=9), a.grid(axis="y", visible=False), a.set_xlim(0, 50), a.set_ylim(len(steps) - 0.5, -1.3), a.set_xticks(range(0, 41, 10))
     panel(a, "a", "Forecasts of one bus", "% of variance removed on unseen days", "forecast from")
     lv, names = m["levels"], list(m["levels"])
-    for st, color, name in (("level and line", GREEN, "+ line"), ("level and hour", PURPLE, "+ half hour"), ("+ ride, road and gap", ORANGE, "+ everything")):
+    for st, color, name in (("level and line", GREEN, "+ line"), ("level and hour", PURPLE, "+ half hour of the day"), ("+ ride, road and gap", ORANGE, "+ everything in (a)")):
         q = 100 * np.array([lv[n]["share"][st] for n in names])
         b.fill_between(range(len(names)), q[:, 1], q[:, 3], color=color, alpha=0.13, lw=0), b.plot(range(len(names)), q[:, 2], "o-", color=color, ms=4.5, mec=PAPER, label=name)
     b.axhline(0, color=INK, lw=0.8), b.legend(loc="upper right", fontsize=8.5)
-    panel(b, "b", "Within one level of congestion", CONG, "% of remaining variance removed")
+    panel(b, "b", "Within one level of congestion", CONG.replace(" (", "\n("), "% of remaining variance removed")
     b.set_xticks(range(len(names)), names, rotation=30, ha="right")
     return fig
 
@@ -440,12 +440,12 @@ def predict(m):
 @figure("families-split", "families", "families_hour_250", "families_state_250")
 def families_split(m, hour, state):
     fig, ax = panels(1, w=8, h=3.6)
-    for v, color, ls, name in ((hour, JAM, "-", "one hour at a time, 250 buses"), (state, ORANGE, "-", "one congestion level, any hour, 250 buses"), (m, GREY, ":", "one hour at a time, all buses")):
+    for v, color, ls, name in ((hour, JAM, "-", "by hour of the day"), (state, ORANGE, "-", "by congestion, any hour"), (m, GREY, ":", "by hour of the day, all buses")):
         rows = v["1"]["by_state"]
         ax.plot(range(len(rows)), [100 * r["two_better"] for r in rows.values()], ls=ls, marker="o", ms=5, color=color, mec=PAPER, label=name)
     names = list(m["1"]["by_state"])
     ax.set_xticks(range(len(names)), names), ax.set_ylim(0, None), ax.legend(loc="upper left", fontsize=8.5)
-    ax.set_title("Two groups of buses, by congestion", loc="left", fontsize=10), ax.set_xlabel("congestion (× free-road time)"), ax.set_ylabel("% of cases with two groups")
+    ax.set_title("When do buses form two groups?", loc="left", fontsize=10), ax.set_xlabel("congestion (time ÷ free-road time)"), ax.set_ylabel("% of cases with two groups")
     return fig
 
 
@@ -466,6 +466,7 @@ def ridge(ax, rows, top, step, letter, title, ylabel, ordered=True):
     ax.set_yticks(np.arange(len(rows)) + 0.15, [f"{short.get(r['name'], r['name'].replace(' of the section', ''))}  ({r['buses']:,})" for r in rows], fontsize=7.5)
     ax.set_xlim(0, top), ax.set_ylim(-0.2, len(rows) + 1.1), ax.grid(axis="y", visible=False)
     panel(ax, letter, title, "travel time (s)", ylabel)
+    ax.title.set_fontsize(9.5)
 
 
 def ridges_of(e, s):
@@ -473,13 +474,13 @@ def ridges_of(e, s):
 
     fig = plt.figure(figsize=(11.5, 10))
     grid = fig.add_gridspec(2, 3, height_ratios=[1.3, 1])
-    ridge(fig.add_subplot(grid[0, 0]), e["the last buses"], e["top"], e["step"], "a", "Last buses", "congestion the last buses showed")
+    ridge(fig.add_subplot(grid[0, 0]), e["the last buses"], e["top"], e["step"], "a", "Previous buses", "previous buses' time ÷ free-road time")
     ridge(fig.add_subplot(grid[0, 1:]), e["the hour"], e["top"], e["step"], "b", "Hour of the day", "hour of the day")
-    for j, (f, title, ylabel, ordered) in enumerate((("the line", "Line", "line", False), ("its ride so far", "Own last sections", f"time on its last {s['sections_before']} sections,\nagainst usual", True), ("the gap", "Gap", "time since its line's last bus\n÷ usual gap", True))):
+    for j, (f, title, ylabel, ordered) in enumerate((("the line", "Line", "line", False), ("its ride so far", "Its own last sections", f"its time on the last {s['sections_before']} sections,\ncompared with usual", True), ("the gap", "Since its line's last bus", "time since its line's last bus\n÷ the usual gap", True))):
         ax = fig.add_subplot(grid[1, j])
         level = e["line_level"] if f == "the line" else e["level"]
         if e[f]:
-            ridge(ax, e[f], e["top"], e["step"], "cde"[j], f"{title}, congestion {level}", ylabel, ordered=ordered)
+            ridge(ax, e[f], e["top"], e["step"], "cde"[j], f"{title}\n(congestion {level} only)", ylabel, ordered=ordered)
         else:
             ax.axis("off")
     marks = [Line2D([], [], color=INK, lw=2.2, label="median"), Line2D([], [], color=INK, lw=1.2, label="5th and 95th percentiles"), Line2D([], [], color=RED, lw=1.6, label="99th percentile")]
@@ -511,7 +512,7 @@ def tails(m):
 def limits(m):
     names = m["levels"]
     fig, axes = plt.subplots(2, 2, figsize=(10.5, 7), sharex=True)
-    steps = (("the section", GREY, "-", "section"), ("the half hour", MIDDLE, "-", "half hour of the day"), ("the last buses", ORANGE, "-", "last buses"), ("the level", JAM, "--", "congestion (afterwards)"), ("level and line", GREEN, "--", "congestion and line (afterwards)"))
+    steps = (("the section", GREY, "-", "all buses"), ("the half hour", MIDDLE, "-", "same half hour of the day"), ("the last buses", ORANGE, "-", "similar previous buses"), ("the level", JAM, "--", "same congestion*"), ("level and line", GREEN, "--", "same congestion and line*"))
     for j, k in enumerate(("1", "3")):
         rows = m[k]["limits"]
         here = [i for i, n in enumerate(names) if n in rows]
@@ -520,11 +521,11 @@ def limits(m):
             axes[1, j].plot(here, [rows[names[i]][st]["how_late"][2] for i in here], ls=ls, marker="o", ms=4, color=color, mec=PAPER)
         axes[0, j].axhline(5, color=INK, lw=1, ls=":")
         n = f"{k} section{'s' if k != '1' else ''}"
-        panel(axes[0, j], "ab"[j], f"{n}: buses past the limit", "", "% of buses")
-        panel(axes[1, j], "cd"[j], f"{n}: how far past", "", "mean seconds past the limit")
+        panel(axes[0, j], "ab"[j], f"{n}: buses later than the limit", "", "% of buses")
+        panel(axes[1, j], "cd"[j], f"{n}: how much later", "", "seconds later (mean)")
         axes[1, j].set_xticks(range(len(names)), names, rotation=30, ha="right"), axes[1, j].set_ylim(0, None)
     fig.supxlabel(CONG)
-    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside upper center", ncols=5, fontsize=8.5)
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside upper center", ncols=5, fontsize=8.5, title="limit learnt from:", title_fontsize=8.5)
     return fig
 
 
@@ -537,11 +538,11 @@ def what_differs(m):
             ax = axes[i, j]
             for what, color in (("line", GREEN), ("half hour", PURPLE)):
                 rows = m[k]["differs"][what]
-                _per_level(ax, rows, names, key, color, f"{what}s, median section")
+                _per_level(ax, rows, names, key, color, f"{what}s, typical section")
                 here = [n for n in names if n in rows]
-                ax.plot([names.index(n) for n in here], [rows[n][key][4] for n in here], ls=":", color=color, lw=1.6, label=f"{what}s, 90th percentile of sections")
+                ax.plot([names.index(n) for n in here], [rows[n][key][4] for n in here], ls=":", color=color, lw=1.6, label=f"{what}s, sections where they differ most")
             ax.axhline(0, color=INK, lw=0.8)
-            panel(ax, "abcd"[2 * i + j], f"{k} section{'s' if k != '1' else ''}, {title}", "", "standard deviation (s)")
+            panel(ax, "abcd"[2 * i + j], f"{k} section{'s' if k != '1' else ''}: {title}", "", "how much they differ (s)")
             if i:
                 ax.set_xticks(range(len(names)), names, rotation=30, ha="right")
     fig.supxlabel(CONG)
@@ -558,16 +559,16 @@ def real_or_usable(m):
         here = [i for i, n in enumerate(names) if n in rows]
         q = lambda key: np.array([rows[names[i]][key][2] for i in here])
         top, bottom = axes[0, j], axes[1, j]
-        top.plot(here, q("buses_s"), "o-", color=GREY, ms=4.5, mec=PAPER, label="single buses")
-        top.plot(here, q("true_s"), "o-", color=GREEN, ms=4.5, mec=PAPER, label=f"true spread of {what}")
-        top.plot(here, q("noise_s"), "o--", color=RED, ms=4.5, mec=PAPER, label="chance error of an average")
+        top.plot(here, q("buses_s"), "o-", color=GREY, ms=4.5, mec=PAPER, label="between single buses")
+        top.plot(here, q("true_s"), "o-", color=GREEN, ms=4.5, mec=PAPER, label=f"between {what}")
+        top.plot(here, q("noise_s"), "o--", color=RED, ms=4.5, mec=PAPER, label=f"noise in one {what[:-1]}'s average")
         top.set_yscale("log"), top.yaxis.set_major_locator(FixedLocator([2, 5, 10, 20, 50, 100])), top.yaxis.set_major_formatter("{x:.0f}"), top.yaxis.set_minor_locator(NullLocator())
-        panel(top, "ab"[j], f"{what.capitalize()}: spread and noise", "", "standard deviation (s)")
+        panel(top, "ab"[j], f"{what.capitalize()}: real differences and noise", "", "how much they differ (s)")
         top.legend(loc="upper left", fontsize=8)
         g = q("gain_s")
         bottom.bar(here, g, color=[GREEN if v > 0 else RED for v in g], width=0.55)
         bottom.axhline(0, color=INK, lw=0.8)
-        panel(bottom, "cd"[j], f"{what.capitalize()}: gain on unseen days", "", "gain (s)")
+        panel(bottom, "cd"[j], f"{what.capitalize()}: does it help a forecast?", "", "gain on unseen days (s)")
         bottom.set_xticks(range(len(names)), names, rotation=30, ha="right")
     fig.supxlabel(CONG)
     return fig

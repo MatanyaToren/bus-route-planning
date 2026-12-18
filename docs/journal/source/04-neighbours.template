@@ -4,7 +4,9 @@ This is part A of our guess: roads close to each other are slow together, and ho
 
 ## 4.1 A first look
 
-![[road-link]] Say a stretch of road is 10% slower than it is in the evening. How much of that do you see on the next stretch? 1 means all of it, 0 nothing. Each small dot is one day.
+Say a stretch of road is 10% slower than it is in the evening. How much of that do you see on the next stretch?
+
+![[road-link]] How much of a delay on one stretch of road shows on another stretch, by how congested the first stretch is, measured with different buses on the two. A stretch is three sections in a row. The congestion of the first stretch is the travel time of other buses on it, within 10 minutes, divided by its median time in the evening (21:00 to midnight). The value is a slope: a slope of 0.5 means that when the first stretch is 10% slower than in the evening, the other is about 5% slower, so 1 means all of the delay shows and 0 none. *The next stretch* starts where the first one ends, and *the stretch before* ends where it starts. *A stretch over 8 km away* is picked at random among the stretches that far away; it can share only the city's daily rhythm. Small dots are single days ({{=road_link_days}} days); big dots and lines are the median day.
 
 Quite a lot: on a clear road, {{=pilot_touching_clear}} of it shows on the next stretch. But {{=pilot_far_clear}} of it also shows on a road 8 km away. Those two roads have nothing to do with each other, except that the whole city fills up in the morning and empties at night. That's not what we're after. So from here on we compare each road with its own usual time at that hour, and look only at how today is different.
 
@@ -14,7 +16,7 @@ Quite a lot: on a clear road, {{=pilot_touching_clear}} of it shows on the next 
 
 We take two sections in a row, with different buses on each, and ask: when one is slower than usual today, is the other one too? We also take out whatever is slow in the whole city that day.
 
-![[link-by-congestion]] Left: the correlation between neighbours, by how congested they usually are. Two checks go with it: roads that are far apart (grey), and simulated data where we set the correlation to 0.35 ourselves (orange). Right: the same for different parts of the day.
+![[link-by-congestion]] The correlation of the day deviations of two neighbouring sections, by how congested both usually are. Neighbouring sections are two sections in a row on a line, whose middles are 250 to 450 m apart along the road. Both sections must be in the same class of usual congestion, and the part that the whole city shares in that half hour of that day is taken out. Bars are ± one standard error, from leaving out one day at a time. (a) *Neighbouring sections*, with two checks. *Sections over 8 km apart* are pairs 8 to 16 km apart in a straight line that no line connects; they should give 0. *Simulated* data have the real numbers of buses and the measured sizes of the day deviations, and a correlation that we set to {{neighbours:check/1/truth|.2f}} at every congestion; the method should find a flat line there. (b) Neighbouring sections, separately in five parts of the day. Usual congestion is the section's usual travel time in that half hour divided by its free-road time, the time of its quickest half hours, measured on the other half of the days.
 
 Yes, and more so where there's traffic. The correlation is {{neighbours:close_link_by_state/0|pm}} on clear roads and goes up to {{neighbours:close_link_by_state/4|pm}} on jammed ones. Both checks come out as they should: far-apart roads show nothing, and the simulated data stays flat, so it isn't our method that makes the line go up.
 
@@ -24,7 +26,7 @@ Yes, and more so where there's traffic. The correlation is {{neighbours:close_li
 
 Maybe congested roads are just different roads, say big streets with many traffic lights. And congested hours are also particular hours. So we tried to rule out both.
 
-![[same-pairs]] Left: the correlation when clear and when congested. Below, for the same pairs of sections. Above, for the same rush hours. Right: the correlation at each hour (blue), and what we'd expect if we only knew how congested the roads are then (orange).
+![[same-pairs]] Whether the higher correlation on congested roads comes from the place or from the hour. (a) The correlation of the day deviations of neighbouring sections when both are *usually clear* (usual congestion under 1.25) and when both are *usually congested* (over 1.5). *Same pairs of sections*: only pairs of sections that have both clear and congested half hours ({{neighbours:same_pairs/pairs/0|,}} pairs on one half of the days, {{neighbours:same_pairs/pairs/1|,}} on the other). *Same rush hours*: only 07:00 to 10:00 and 14:00 to 19:00, with all pairs. (b) The correlation of neighbours at each hour of the day (*measured*), and the correlation that the mix of usual congestion at that hour would give if only congestion mattered (*expected from congestion alone*). For the expected value, each combination of the two sections' usual congestion gets the covariance and variances it has at the other hours, weighted by how often the combination occurs in this hour. Bars are ± one standard error, from leaving out one day at a time.
 
 For the place, we took the same pairs of sections and compared their clear hours with their congested ones: {{neighbours:same_pairs/clear/0|.2f}} and {{neighbours:same_pairs/congested/0|.2f}}. So it's not the place.
 
@@ -38,7 +40,7 @@ Early and late it doesn't work. At 6:00 the correlation is {{neighbours:link_by_
 
 ## 4.4 How far does it go?
 
-![[reach]] Left: two sections on the same line, by how far apart they are. Right: two sections that no line connects.
+![[reach]] How the correlation of day deviations falls with distance. Bars are ± one standard error, from leaving out one day at a time. (a) Two sections on the same line, from {{neighbours:along/0/steps|d}} to {{neighbours:along/8/steps|d}} sections apart, placed at the median distance along the road between their middles. *Usually clear* and *usually congested*: both sections have a usual congestion under 1.25, or both over 1.5; *all* has every pair. The part that the whole city shares is taken out. (b) Two sections that no line drives both, in classes of straight-line distance between their middles from {{neighbours:rings/0/low|d}} to {{neighbours:rings/6/high|,}} m, with {{neighbours:rings/0/pairs|,}} random pairs in each class. Each class is drawn at the geometric middle of its range (of 100 to 300 m for the first). *With the city-wide part* keeps what all sections share in that half hour of that day; *without the city-wide part* takes it out.
 
 Not far. With the next section the correlation is {{neighbours:along/0/local/0|.2f}}, with the one after that {{neighbours:along/1/local/0|.2f}}, and then {{neighbours:along/2/local/0|.2f}}.
 
@@ -50,7 +52,7 @@ Part of the jump between the first and the second may be our own doing, because 
 
 You'd expect a jam to grow backwards, so that the section ahead gets slow first and the one behind follows. To check, we look at one section now and at the other half an hour or an hour later.
 
-![[direction]] Blue: the section ahead now, the one behind later. Orange: the other way round.
+![[direction]] Whether a slow-down shows first on the section ahead or on the section behind. Each point is the correlation between the day deviation of one section in a half hour and that of another section on the same line 30 or 60 minutes later, with the part that the whole city shares taken out. The two sections are 1, 2 or 3 sections apart along the line, and *ahead* means further along in the direction the buses drive. A queue that grows backwards would make *the one ahead now, the one behind later* higher; slowness that moves on with the traffic would make *the one behind now, the one ahead later* higher. Bars are ± one standard error, from leaving out one day at a time.
 
 On average it's the other way round. The section behind now tells us more about the one ahead later ({{neighbours:direction/0/behind_first|pm}}) than the reverse ({{neighbours:direction/0/ahead_first|pm}}). Slowness travels along with the cars.
 
@@ -60,14 +62,14 @@ It may be the same traffic moving on, or the same slow buses. And half an hour i
 
 ## 4.6 Twice as slow here, twice as slow there?
 
-![[on-the-day]] How much slower than usual one section is (across), and the other one with it (up). Left: its neighbour. Right: a section 8 km away.
+![[on-the-day]] How much slower than usual a section's companion is, by how much slower than usual the section itself is on that day. Both axes are day deviations: positive when the section is slower than usual in that half hour, negative when it is quicker. The axes are on a log scale, labelled with the percentages they mean, so that a straight line through 0 means that the other section gets a fixed share of the delay. Each point is a class of section half hours with similar day deviations: across is the mean day deviation of the section, and up is the mean day deviation of the other section in the same half hour. Four separate groups of buses are used: two decide which class a half hour falls in, a third measures the section, and a fourth the other section, so that the scatter of single buses cannot link the two axes. The lines are for pairs of sections that are both *usually clear* (usual congestion under 1.25), both *in between*, or both *usually congested* (over 1.5). Bars are ± one standard error, from leaving out one day at a time. (a) Neighbouring sections, two in a row on a line. (b) Sections 8 to 16 km apart in a straight line that no line connects.
 
-On average, yes: the lines on the left are close to straight. If a section is slower than usual, its neighbour gets {{neighbours:on_the_day/neighbours, usually clear/share/0|.0%}} of that on clear roads and {{neighbours:on_the_day/neighbours, usually congested/share/0|.0%}} on congested ones, whether the delay is small or large. That's the average over all places. Some places behave differently, and those are in [chapter 5](05-queues.md).
+On average, yes: the lines in (a) are close to straight. If a section is slower than usual, its neighbour gets {{neighbours:on_the_day/neighbours, usually clear/share/0|.0%}} of that on clear roads and {{neighbours:on_the_day/neighbours, usually congested/share/0|.0%}} on congested ones, whether the delay is small or large. That's the average over all places. Some places behave differently, and those are in [chapter 5](05-queues.md).
 
 ## 4.7 Does a slow bus stay slow?
 
 So far we used different buses on the two sections. Now we follow one bus: if it's slower than the buses around it on one stretch, is it also slower on the next?
 
-![[same-bus]] The correlation for one bus on two stretches, by how the road was on each. Each dot is one day.
+![[same-bus]] Whether a bus that is slower than the buses around it on one stretch is also slower on a later stretch, by how the road was on each. Each stretch is three sections in a row, and there is one section between the two stretches, so that they share no estimated stop time. The road on a stretch is judged from the other buses that drove it within 15 minutes: *clear* when their median time was under 0.85 of the stretch's median that day, *slow* when it was over 1.15, and *usual* in between. Each bus's log travel time is compared with that of the other buses on the same pair of stretches in the same road states that day, and the correlation is between these differences on the two stretches. Small dots are single days ({{=same_bus_days}} days); the bar is the median day.
 
 A little. The correlation is {{=same_bus_clear}} when both stretches are clear and {{=same_bus_slow}} when both are slow. So we can't tell much about a bus from how it did before, but it isn't nothing.

@@ -8,25 +8,25 @@ The same road at the same hour can be fine on Monday and terrible on Tuesday. Ho
 
 Say only three buses pass in a half hour, and one of them was held up. The average for that half hour goes up, even though the road was no slower than on other days. With few buses, days will always look different from each other.
 
-![Figure 3.1. The two things we want to keep apart](figures/deviation-drawing.png)
+![Figure 3.1. A drawing, not data, of the two reasons why a bus can take longer than usual on a section](figures/deviation-drawing.png)
 
-**Figure 3.1.** *The two things we want to keep apart. The whole road is slower than usual today (red), and one bus is slower than the others (orange).*
+**Figure 3.1.** *A drawing, not data, of the two reasons why a bus can take longer than usual on a section. The *usual time at this hour* (dashed) is the section's average travel time at each half hour of the day, over all days. The *typical time today* (blue) is what the section takes on one particular day, and each dot is one of the *single buses today*. The red arrow is the day deviation: how much slower or quicker than usual the section is that day, which every bus in that half hour feels. The orange arrow is the scatter: how much one bus differs from the other buses of the same day and half hour, for reasons of its own, such as a red light or a crowded stop.*
 
 <sub>Illustration, no data.</sub>
 
 So we don't use averages. We take two different buses from the same half hour of the same day, see how much slower than usual each one was, and multiply the two numbers. If one bus was held up by a red light, that has nothing to do with the other bus, and over many pairs it cancels out. If the whole road was slow, both buses were slow, and that doesn't cancel.
 
-![Figure 3.2. An average still has the trouble of single buses in it](figures/pairs-drawing.png)
+![Figure 3.2. A drawing of two ways to measure how much days differ](figures/pairs-drawing.png)
 
-**Figure 3.2.** *An average still has the trouble of single buses in it. A product of two buses only keeps what they share. Pairs from different days share nothing, so we use them as the zero point.*
+**Figure 3.2.** *A drawing of two ways to measure how much days differ. Each square is one bus on the same section in the same half hour of the day: three on a Sunday (blue) and two on a Monday (orange). (a) An average gives one number per day. It holds the day deviation, plus the part of the buses' scatter that has not averaged out, and that part is larger the fewer buses there are. (b) Instead we take how much slower than usual each bus was, and multiply the numbers of two different buses. Two buses of the same day (red arcs) share the day deviation but not their scatter, so over many pairs the scatter cancels. Two buses of different days (black line) share neither. The mean of their products is the zero point, which is subtracted from the mean over pairs of the same day.*
 
 <sub>Illustration, no data.</sub>
 
 Does it work? We took busy sections and threw away most of the buses. The roads didn't change, so the answer shouldn't either.
 
-![Figure 3.3. The same roads with fewer and fewer buses](figures/scarcity.png)
+![Figure 3.3. How the two ways of measuring answer when buses are thrown away at random](figures/scarcity.png)
 
-**Figure 3.3.** *The same roads with fewer and fewer buses. Orange uses averages, blue uses pairs of buses.*
+**Figure 3.3.** *How the two ways of measuring answer when buses are thrown away at random. The roads are the busiest section half hours, where 13 buses pass on average. We then kept 50% and 25% of the buses, chosen at random, which leaves 6 and 3.1 buses per half hour. The roads are the same each time, so a good measurement should not change. *From averages* uses the mean of each day's buses; *from pairs of buses* uses products of two different buses of the same day. (a) The typical day deviation: the standard deviation, over days, of how much slower or quicker than usual a section is in a half hour, written as the percentage it means. (b) The correlation of the day deviations of two neighbouring sections, one following the other on a line. In both, what all sections of the city share in that half hour of that day is taken out first. The bars on the estimates from pairs are ± one standard error, from leaving out one day at a time; they are mostly smaller than the dots.*
 
 <sub>Data: [neighbours](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 151e9b1adc43</sub>
 
@@ -36,9 +36,9 @@ With 13 buses in a half hour, averages say that days typically differ by 17%. Wi
 
 ## 3.2 Where and when do days differ most?
 
-![Figure 3.4. How much days typically differ, by hour and by how congested the road usually is.](figures/deviation-size.png)
+![Figure 3.4. How much days typically differ, by hour of the day and by how congested the section usually is](figures/deviation-size.png)
 
-**Figure 3.4.** *How much days typically differ, by hour and by how congested the road usually is.*
+**Figure 3.4.** *How much days typically differ, by hour of the day and by how congested the section usually is. The typical day deviation is the standard deviation, over days, of how much slower or quicker than usual a section is in a half hour. It is measured with pairs of buses over all sections, and written as the percentage it means. Bars are ± one standard error, from leaving out one day at a time. (a) By hour of the day. For *without the city-wide part*, we first subtract, in each half hour of each day, the average day deviation of all sections, which is what the whole city shares; *with the city-wide part* keeps it. (b) By the usual congestion of the section in that half hour, separately in five parts of the day, without the city-wide part. Usual congestion is the section's usual travel time at that half hour divided by its free-road time, the time of its quickest half hours. It is measured on the other half of the days, so that one bad day cannot both raise the usual congestion and make the deviation large. Combinations with too little data are not shown.*
 
 <sub>Data: [neighbours](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 151e9b1adc43</sub>
 
@@ -46,7 +46,7 @@ In the rush hours, and on roads that are usually congested. At 6:00 days differ 
 
 > **The more congested a road usually is, the more it differs from day to day.** ✓ holds
 
-Again it's mostly the traffic and not the hour: on the right, the colours lie close together. Only between 6:00 and 7:00 do days differ less than the traffic would suggest.
+Again it's mostly the traffic and not the hour: in (b), the colours lie close together. Only between 6:00 and 7:00 do days differ less than the traffic would suggest.
 
 > **It's the traffic and not the hour that makes days differ.** ✓ holds
 
@@ -60,9 +60,9 @@ We only have seven or eight of each weekday, and no Fridays or Saturdays, so thi
 
 ## 3.4 If the road is slow now, for how long?
 
-![Figure 3.5. How well the road now tells you about the same road later that day](figures/lasting.png)
+![Figure 3.5. How well a section's day deviation now tells its day deviation later on the same day](figures/lasting.png)
 
-**Figure 3.5.** *How well the road now tells you about the same road later that day. The orange line also has the cases where a road goes from clear to congested in between. Those are harder to tell, so it's the lowest.*
+**Figure 3.5.** *How well a section's day deviation now tells its day deviation later on the same day. Each point is the correlation between the day deviation of a section in one half hour and that of the same section some hours later, over all sections and days, with the part that the whole city shares taken out. *Usually clear at both times*: the usual congestion of the section is under 1.25 at both times. *Usually congested at both times*: it is over 1.5 at both. *All* has every pair of times, also those in which the section goes from usually clear to usually congested in between; such changes are harder to follow, so this line is the lowest. Usual congestion is the usual travel time divided by the free-road time. Bars are ± one standard error, from leaving out one day at a time.*
 
 <sub>Data: [neighbours](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 151e9b1adc43</sub>
 

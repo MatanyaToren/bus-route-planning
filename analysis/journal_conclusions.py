@@ -399,3 +399,9 @@ NUMBERS |= {
     "stop_days": lambda r: str(len(r["stop_bounds"]["made"]["days"])),
     "stop_reports": lambda r: f"{R(r, 'stop_bounds')['test']['standing']['reports'] + R(r, 'stop_bounds')['test']['moving']['reports']:,}",
 }
+
+# Counts given in the captions of chapter 4: the days on which each pilot measurement could be made.
+NUMBERS |= {
+    "road_link_days": lambda r: str(sum("road_link" in v for v in R(r, "foundations")["days"].values())),
+    "same_bus_days": lambda r: str(sum("same_bus" in v for v in R(r, "foundations")["days"].values())),
+}

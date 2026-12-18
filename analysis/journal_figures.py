@@ -345,6 +345,22 @@ def arrivals(m):
     return fig
 
 
+@figure("arrivals-cost", "arrivals")
+def arrivals_cost(m):
+    fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 3.6))
+    names = list(m["by_gap"])
+    for i, g in enumerate(names):
+        for side, (column, color, name) in zip((-0.15, 0.15), (("old", GREY, "old stop times"), ("new", JAM, "new stop times"))):
+            _spread_bar(a, i + side, np.array(m["by_gap"][g][column]["quantiles"]), color, name if i == 0 else None)
+        _spread_bar(b, i, np.array(m["scatter"][g]["ratio"]), JAM)
+    a.axvline(0, color=INK, lw=0.8), b.axvline(1, color=INK, lw=0.8), a.legend(loc="upper right")
+    for ax in (a, b):
+        ax.set_yticks(range(len(names)), names), ax.set_ylim(len(names) - 0.5, -0.5), ax.grid(axis="y", visible=False)
+    panel(a, "a", "Buses seen standing at the stop", "extra time on the section before it (s)", "time between reports")
+    panel(b, "b", "Spread between buses", "with the new stop times ÷ with the old ones", " ")
+    return fig
+
+
 @figure("each-section", "in_seconds")
 def each_section(m):
     fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 4.2), gridspec_kw={"width_ratios": [1, 1.25]})
@@ -607,9 +623,10 @@ def timing(o):
         sd = [(np.sqrt(a), e / 2 / np.sqrt(a)) for a, e in v["log_var"]]
         dots(axes[0], v["gap"], [[100 * np.expm1(s), 100 * np.exp(s) * e] for s, e in sd], c, name)
     panel(axes[0], "a", "How much buses differ", "time between reports around the stops (s)", "spread around the other buses (%)"), axes[0].set_ylim(0), axes[0].legend(fontsize=8.5)
-    dots(axes[1], x, t["shared_stop"]["next"], RED, "next section"), dots(axes[1], x, t["shared_stop"]["one_apart"], GREY, "section after next")
-    axes[1].axhline(0, color=INK, lw=0.8), axes[1].set_ylim(0, 260), axes[1].legend(loc="upper left", fontsize=8.5)
-    panel(axes[1], "b", "Delays on two sections", "time between reports around the shared stop (s)", "covariance of the delays (s²)")
+    root = lambda rows: [[np.sign(v) * np.sqrt(abs(v)), e / 2 / max(np.sqrt(abs(v)), np.sqrt(e))] for v, e in rows]
+    dots(axes[1], x, root(t["shared_stop"]["next"]), RED, "next section"), dots(axes[1], x, root(t["shared_stop"]["one_apart"]), GREY, "section after next")
+    axes[1].axhline(0, color=INK, lw=0.8), axes[1].legend(loc="lower left", fontsize=8.5)
+    panel(axes[1], "b", "Delays on two sections", "time between reports around the shared stop (s)", "√ covariance of the delays (s)")
     lag = [r["lag"] for r in t["lags"]]
     axes[2].bar(lag, [r["corr_log"] for r in t["lags"]], color=[RED, *[MIDDLE] * 7], width=0.6), axes[2].grid(axis="x", visible=False), axes[2].set_xticks(lag)
     panel(axes[2], "c", "Further down the road", "sections further on", "correlation of the delays")

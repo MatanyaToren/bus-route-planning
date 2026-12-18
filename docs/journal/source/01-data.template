@@ -34,6 +34,20 @@ With the old times, the buses seen at the stop took {{=arrival_old}} seconds lon
 
 The new times are still not exact. On a quarter of the sections the difference is under {{=arrival_low}} seconds, and on another quarter over {{=arrival_high}}. A typical section's own error is about {{=arrival_error}} seconds, so part of that spread is real. Where a bus drove fast and then met a queue before the stop, the new time is too early.
 
+### Right on average, but less sure for one bus
+
+While running everything again we saw that buses of the same half hour now differ more from each other than before. Is that the correction? It could be, because it's a guess about each bus: one that met a queue did not keep its speed, and is now put at the stop too early. The longer the time between its reports, the further off that guess can be. So we took the same buses on the same sections, once with the old times and once with the new ones, each section by itself.
+
+![[arrivals-cost]] What the correction of stop times does when reports come close together and far apart, over {{=arrival_days}} days. (a) How much longer buses seen standing at the end of a section take than the moving buses of the same half hour and day, as in the figure above, by the time between the two reports around that stop. With right stop times it would be about 0. (b) The spread between buses of the same half hour and day with the new times, divided by the spread of the same buses with the old times; the spread is the standard deviation in seconds, and the classes go by the longer gap between reports at the section's two ends. 1 means no change. In both, the dot is the median section, the thick bar the middle half of the sections, and the thin line 80% of them.
+
+The correction does what it should at every gap. Where reports come over two minutes apart, standing buses used to take {{arrivals:by_gap/over 120 s/old/quantiles/2|.0f}} seconds too long on the typical section, and now it's {{arrivals:by_gap/over 120 s/new/quantiles/2|.0f}}. But the price is there too. With the new times the spread between buses is {{=scatter_all}} larger on the typical section, {{=scatter_short}} where reports are at most 75 seconds apart, and {{=scatter_long}} where they are over two minutes apart. It's larger on {{arrivals:scatter/all/share_larger|.0%}} of the sections.
+
+{{holds:arrival_scatter}}
+
+Some of that could be real: waiting that was hidden before now counts in the right section. But not all of it. With long gaps, a bus that looks slow on one section tends to look fast on the next one, and that only happens when the time at the stop between them is wrong ([2.6](02-one-section.md#26-are-we-just-seeing-our-own-timing-errors)).
+
+**What this means.** We keep the new times, because the old ones were wrong on average, and that would go into every section's usual time. But a single stop time after a long gap can be far off. This is one more reason to give the model the uncertainty of each stop time, and to let it grow with the gap.
+
 All the results in this journal were made again with the new times on 18 December. Where that changed a conclusion, it's in the [corrections](08-corrections.md).
 
 ### Buses that waited between two reports

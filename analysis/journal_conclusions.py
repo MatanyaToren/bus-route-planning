@@ -163,6 +163,8 @@ CONCLUSIONS = {
     "stop_times": ("For a bus that drives past, nine out of ten stop times are less than about 20 seconds off", "with reports 45–75 s apart, nine in ten estimates are less than 25 s off", lambda r: hidden_error(r, 1, "nine") < 25),
     "arrival_fixed": ("Buses first seen standing at a stop no longer look slower on the section before it", "on the typical section, they take over 5 s longer than other buses of the same half hour and day with the old times, and less than 2 s more or less with the new ones",
         lambda r: arrival(r, "end_there_old") > 5 and abs(arrival(r, "end_there_new")) < 2),
+    "waited_late": ("A bus that waited between two reports gets a stop time that is often too late", "with the report at the stop hidden, constant speed puts the arrival after the moment the bus was already standing there in over 25% of cases, while a bus rolling past is timed within 10 s at the median",
+        lambda r: R(r, "stop_bounds")["test"]["standing"]["interp"]["late_share"] > 0.25 and abs(R(r, "stop_bounds")["test"]["moving"]["interp"]["error"][2]) < 10),
     "blur": (
         "Our timing errors spread delays over neighbouring sections, but don't make equal buses look different",
         "with reports under 25 s apart, a bus's delay goes along with the next section no more than with the one after it; with 55–70 s, over 1.5 times as much; and never clearly less",
@@ -391,4 +393,9 @@ NUMBERS |= {
     "groups_cases": lambda r: f"{len(R(r, 'two_groups')['apart_and_share']):,}",
     "groups_hours": _groups_hours,
     "cycle_sections": lambda r: f"{int(sum(R(r, 'lights')['cycles'])):,}",
+}
+
+NUMBERS |= {
+    "stop_days": lambda r: str(len(r["stop_bounds"]["made"]["days"])),
+    "stop_reports": lambda r: f"{R(r, 'stop_bounds')['test']['standing']['reports'] + R(r, 'stop_bounds')['test']['moving']['reports']:,}",
 }

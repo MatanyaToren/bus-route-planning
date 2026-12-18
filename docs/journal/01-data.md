@@ -50,6 +50,32 @@ The new times are still not exact. On a quarter of the sections the difference i
 
 All the results in this journal were made again with the new times on 18 December. Where that changed a conclusion, it's in the [corrections](08-corrections.md).
 
+### Buses that waited between two reports
+
+You asked whether stop times are also wrong when no report finds the bus standing. Between two reports we assume the bus drove at a constant speed along its route. If it waited somewhere in between, at the stop or at a light, that waiting is spread evenly over the whole stretch, and the arrival can come out too late.
+
+You also suggested a window for each arrival. Say the last report before the stop is dA metres before it, at speed vA, and the first report after it is dB metres past it, at speed vB. If the bus never drove faster than those speeds, it reached the stop no earlier than dA/vA after the first report, and no later than dB/vB before the second. Whatever lies between is time that driving at those speeds does not explain.
+
+We tried both ideas on the last 7 ordinary days. The window turned out to be of little use. For 46% of the arrivals of moving buses, the report before the stop has a speed of 0, so the window has no start. Where it has one, it is impossible in 37% of cases: its start comes after its end, because the bus did drive faster than the speed it reported. A reported speed is one moment, and buses speed up and slow down all the time. Where the window does hold, it is 18 seconds wide at the typical stop, and our time is 9 seconds after its start.
+
+A cleaner test uses reports that happen to catch the bus at a stop, 2,864,658 of them. We hide such a report and work out the arrival from the reports on either side, as we always do. If the hidden report finds the bus standing, a right arrival must come before it. If it finds the bus rolling past, a right arrival is about at that moment. Hiding a report makes the gap twice as long as usual, about 133 seconds, so the errors here are larger than in ordinary use.
+
+![Figure 1.4. How far off an arrival is when the bus may have waited between two reports](figures/stop-bounds.png)
+
+**Figure 1.4.** *How far off an arrival is when the bus may have waited between two reports. A report that caught the bus at a stop is hidden, and its arrival is estimated from the reports on either side. *Constant speed*: the bus drove at one speed between those two reports, as we assume everywhere. *Kept its reported speed*: it drove at the speed it reported in the report before the stop until it got there. (a) Hidden reports that found the bus standing at the stop: a right estimate is at or before 0, and the shaded part is impossible. (b) Hidden reports that found the bus rolling past the stop: a right estimate is near 0. Estimates outside -55 to 115 seconds are not drawn. (c) The window of each arrival, from the speeds reported before and after the stop, for arrivals where it holds: its typical (median) width at each stop that has at least 30 such arrivals. Each stop counts once.*
+
+<sub>Data: [stop_bounds](README.md#where-the-numbers-come-from): 7 days, 1 December to 16 December 2026, code d1e097389df0</sub>
+
+With constant speed, 39% of the buses that were standing at the stop get an arrival after the moment they were already there. So our times do run late when a bus waited. For buses rolling past, constant speed is about right: the median error is 3 seconds, and the middle half of the errors lie between -11 and 16 seconds. Keeping the reported speed fixes the first case (15% too late) but spoils the second: its median error is -10 seconds (too early), and a tenth of its estimates are over 73 seconds late. No single rule is right in both cases, and we can't tell from the reports which case we are in.
+
+> **A bus that waited between two reports gets a stop time that is often too late.** ✓ holds
+
+**What this means.** The waiting at a stop belongs to the section that starts there. When the arrival comes out late, part of that waiting moves into the section before. Sections that end at busy stops look a little slower, and the next ones a little faster. Whole rides are not affected, because the time only moves from one section to the next.
+
+**What it does not show.** We don't know how much earlier the standing buses really arrived, only that they were already there. And this test has gaps twice as long as usual.
+
+**Decision (18 December 2026).** We keep constant speed between reports, which is simple and right for buses that drive through. Instead, the model will treat each stop time as uncertain, with the size of that uncertainty measured from the data.
+
 ## 1.3 Which days did we use?
 
 We used 38 days, Sunday to Thursday, from 6:00 to 23:00. Together they have 41 million cases of a bus driving a section.
@@ -66,15 +92,15 @@ We collected 7 more days and dropped them. One is in Hanukkah, when traffic is d
 | Sun 29 Nov 2026 | 76% of the usual | 67% of the usual |
 | Thu 10 Dec 2026 (Hanukkah) | – | – |
 
-![Figure 1.4. How much data each day we collected has, and which days we used](figures/days.png)
+![Figure 1.5. How much data each day we collected has, and which days we used](figures/days.png)
 
-**Figure 1.4.** *How much data each day we collected has, and which days we used. (a) The number of bus rides in the data. (b) The share of the planned stops of those rides that got a stop time. *Used*: the 38 days used in all the measurements. *Left out*: the 7 days we dropped; the table above gives the reason for each.*
+**Figure 1.5.** *How much data each day we collected has, and which days we used. (a) The number of bus rides in the data. (b) The share of the planned stops of those rides that got a stop time. *Used*: the 38 days used in all the measurements. *Left out*: the 7 days we dropped; the table above gives the reason for each.*
 
 <sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
 
-![Figure 1.5. The same data by hour of the day, on the 38 days we used](figures/timed-by-hour.png)
+![Figure 1.6. The same data by hour of the day, on the 38 days we used](figures/timed-by-hour.png)
 
-**Figure 1.5.** *The same data by hour of the day, on the 38 days we used. Each ride counts in the hour it starts. (a) The number of bus rides that start in each hour. (b) The share of the planned stops of those rides that got a stop time. The line is the median day, and the band holds 80% of the days, from the 10th to the 90th percentile. In (a) the days are so alike that the band is hidden behind the line.*
+**Figure 1.6.** *The same data by hour of the day, on the 38 days we used. Each ride counts in the hour it starts. (a) The number of bus rides that start in each hour. (b) The share of the planned stops of those rides that got a stop time. The line is the median day, and the band holds 80% of the days, from the 10th to the 90th percentile. In (a) the days are so alike that the band is hidden behind the line.*
 
 <sub>Data: [foundations](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 7922d0830266</sub>
 

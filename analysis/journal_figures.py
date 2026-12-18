@@ -1248,3 +1248,28 @@ def estimate_drawing():
         box(x, 0.2, 2.5, 1.2, t, "#f3f4f6"), arrow(ax, (x + 1.25, 1.4), (to, 3.05), MUTED, 1)
     ax.text(6.3, -0.25, "learned from past days, θ", ha="center", fontsize=8.5, color=MUTED)
     return fig
+
+
+@figure("stop-bounds", "stop_bounds")
+def stop_bounds(m):
+    fig, (a, b, c) = plt.subplots(1, 3, figsize=(10.5, 3.8), gridspec_kw={"width_ratios": [1, 1, 0.9]})
+    edges, mid = np.array(m["late_edges"]), None
+    mid = (edges[:-1] + edges[1:]) / 2
+    for ax, letter, kind, title in ((a, "a", "standing", "Bus standing at the stop"), (b, "b", "moving", "Bus rolling past the stop")):
+        t = m["test"][kind]
+        for e, color, name in (("interp", MIDDLE, "constant speed (what we use)"), ("kept_reported", ORANGE, "kept its reported speed")):
+            n = np.array(t[e]["histogram"], float)
+            ax.plot(mid[1:-1], 100 * n[1:-1] / n.sum(), color=color, label=name)  # the end bins hold everything beyond them
+        ax.axvline(0, color=INK, lw=1)
+        if kind == "standing":
+            ax.axvspan(0, edges[-2], color=RED, alpha=0.08, lw=0)
+            ax.text(edges[-2] - 3, ax.get_ylim()[1] * 0.92, "impossible", ha="right", va="top", fontsize=8.5, color=RED)
+        ax.set_xlim(edges[1], edges[-2])
+        panel(ax, letter, title, "estimated arrival − time of the hidden report (s)", "% of hidden reports")
+    w = np.array(m["width_edges"])
+    n = np.array(m["stop_width_histogram"], float)
+    c.bar(w[:-1], 100 * n / n.sum(), width=np.diff(w), align="edge", color=MIDDLE, edgecolor=PAPER)
+    c.set_xlim(0, 80)
+    panel(c, "c", "Window at each stop", "typical width of the window (s)", "% of stops")
+    fig.legend(*a.get_legend_handles_labels(), loc="outside upper center", ncols=2, fontsize=8.5, title="the estimate assumes:", title_fontsize=8.5)
+    return fig

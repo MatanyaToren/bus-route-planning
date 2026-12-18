@@ -27,6 +27,7 @@ What we measured says a few things about how to do it:
 - **The road now.** Keep several possibilities, each with a probability, not one best guess. A bus that hasn't arrived yet also tells us something: if it's been four minutes, the road isn't clear.
 - **The road later.** A jam may have cleared by then, or not ([7.1](07-next-bus.md#71-the-last-few-buses-were-slow-now-what)). One best guess with a fixed margin can't say that.
 - **The bus.** Two lognormals, one for the quick buses and one for the slow ones ([2.4](02-one-section.md#24-what-distribution-do-travel-times-follow)). Each section needs its own, and unusual jams a larger width. On one line we saw that congestion mostly changes how many buses are in the slow group. If that's true in general, it makes the model simpler.
+- **The stop times themselves.** We keep constant speed between reports, but each stop time is uncertain, by more when the bus may have waited in between ([1.2](01-data.md#buses-that-waited-between-two-reports)). The model should carry that uncertainty, measured from hidden reports, and keep it apart from how much buses really differ.
 - **The whole ride.** We can't treat sections as unrelated, because a slow bus tends to stay slow ([2.5](02-one-section.md#25-how-much-would-it-help-to-know-the-road)).
 
 We'd test it on days it hasn't seen. When it says there's a 10% chance of being late, are we late 10% of the time? And is that also true in a jam? We'd ask the same about missing a bus because it came early.

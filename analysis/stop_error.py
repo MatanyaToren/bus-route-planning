@@ -41,9 +41,8 @@ from provenance import save
 from stretches import stop_names
 from scipy import stats
 from scipy.optimize import minimize
-from scipy.special import betainc, expit
+from scipy.special import betainc, expit, log_ndtr, ndtr
 from scipy.stats import beta as beta_dist
-from scipy.stats import norm
 
 from transit.config import AT_STOP_M
 from transit.schemas import StopHiddenReport
@@ -76,6 +75,11 @@ NARROWEST = 0.01
 def _width(q):
     return np.maximum(np.exp(q), NARROWEST)
 
+
+def _normal_logpdf(x, m, s):
+    return -0.5 * ((x - m) / s) ** 2 - np.log(s) - 0.5 * np.log(2 * np.pi)
+
+
 def _log1mexp(x):
     """log(1 - e^x) for x <= 0, accurate at both ends."""
     return np.where(x > -0.693, np.log(-np.expm1(x)), np.log1p(-np.exp(x)))
@@ -103,12 +107,12 @@ def _truncated_cdf(logcdf, u, m, s):
 
 
 def tn_cdf(u, u0, p):
-    return _truncated_cdf(norm.logcdf, u, u0 + p[0], _width(p[1]))
+    return _truncated_cdf(log_ndtr, u, u0 + p[0], _width(p[1]))
 
 
 def tn_logpdf(u, u0, p):
     m, s = u0 + p[0], _width(p[1])
-    return norm.logpdf(u, m, s) - _log_mass(norm.logcdf, -m / s, (1 - m) / s)
+    return _normal_logpdf(u, m, s) - _log_mass(log_ndtr, -m / s, (1 - m) / s)
 
 
 def lap_cdf(u, u0, p):
@@ -146,12 +150,12 @@ def mix_logpdf(u, u0, p):
 def logn_cdf(u, u0, p):
     m, sd = p[0], _width(p[1])
     with np.errstate(divide="ignore"):
-        return norm.cdf((np.log(np.maximum(u, 1e-12) / u0) - m) / sd) / norm.cdf((np.log(1 / u0) - m) / sd)
+        return ndtr((np.log(np.maximum(u, 1e-12) / u0) - m) / sd) / ndtr((np.log(1 / u0) - m) / sd)
 
 
 def logn_logpdf(u, u0, p):
     m, sd = p[0], _width(p[1])
-    return norm.logpdf(np.log(u / u0), m, sd) - np.log(u) - np.log(norm.cdf((np.log(1 / u0) - m) / sd))
+    return _normal_logpdf(np.log(u / u0), m, sd) - np.log(u) - np.log(ndtr((np.log(1 / u0) - m) / sd))
 
 
 def exp_cdf(u, u0, p):
@@ -206,10 +210,11 @@ def predicted(x: pl.DataFrame, cdf, params) -> np.ndarray:
 def loglik(x: pl.DataFrame, cdf, logpdf, p) -> np.ndarray:
     """Per case: the log density at u for a bus rolling past, the log probability of 0 < u < uR for one found standing."""
     u0, u, standing = x["u0"].to_numpy(), np.clip(x["u"].to_numpy(), EPS, 1 - EPS), x["standing"].to_numpy()
+    out, moving = np.empty(len(u)), ~standing
     with np.errstate(all="ignore"):
-        exact = logpdf(u, u0, p)
-        ranged = np.log(np.clip(cdf(u, u0, p), 1e-300, 1))
-    return np.where(standing, ranged, exact)
+        out[moving] = logpdf(u[moving], u0[moving], p)
+        out[standing] = np.log(np.clip(cdf(u[standing], u0[standing], p), 1e-300, 1))
+    return out
 
 
 def uniform(x: pl.DataFrame) -> np.ndarray:
@@ -292,7 +297,7 @@ def differ(halves: np.ndarray, standing: np.ndarray) -> dict:
     stops and the one from chance, and the rank correlation with the share of buses caught standing."""
     real = np.cov(halves[:, 0], halves[:, 1])[0, 1]
     return {"real_sd": float(np.sqrt(max(real, 0))), "chance_sd": float(np.sqrt(np.mean((halves[:, 0] - halves[:, 1]) ** 2) / 4)),
-            "with_standing": float(stats.spearmanr(halves.mean(1), standing).statistic)}  # fmt: skip
+            "with_standing": float(stats.spearmanr(halves.mean(1), standing)[0])}  # fmt: skip
 
 
 def main():

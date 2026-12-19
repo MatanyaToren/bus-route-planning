@@ -104,9 +104,9 @@ We use the same trick as above: hide a report that caught the bus at the stop, a
 
 ![Figure 1.6. What the hidden reports say at four stops, one column per stop, when the two reports around the stop are about two minutes apart](figures/stop-error-data.png)
 
-**Figure 1.6.** *What the hidden reports say at four stops, one column per stop, when the two reports around the stop are about two minutes apart. The horizontal axis is the time after (positive) or before (negative) the moment that constant speed gives, which is the red line. (a)–(d) Buses rolling past when the hidden report was made, so this is their true arrival. (e)–(h) Buses standing at the stop at that moment. They had arrived earlier, so this is the latest they can have come. From left to right, the stops have 20,713, 4,637, 4,017 and 5,678 cases, of which 78%, 60%, 77% and 89% were standing. Cases outside the drawn range are not shown.*
+**Figure 1.6.** *What the hidden reports say at four stops, one column per stop, when the two reports around the stop are about two minutes apart. The horizontal axis is the time after (positive) or before (negative) the moment that constant speed gives, which is the red line. (a)–(d) Buses rolling past when the hidden report was made, so this is their true arrival. (e)–(h) Buses standing at the stop at that moment. They had arrived earlier, so this is the latest they can have come. From left to right, the stops have 29,261, 3,418, 7,400 and 4,937 cases, of which 77%, 56%, 76% and 89% were standing. Cases outside the drawn range are not shown.*
 
-<sub>Data: [stop_error](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 51633769bb9a</sub>
+<sub>Data: [stop_error](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 35eda32f9385</sub>
 
 The stops don't look alike. Where constant speed is right on average at one, buses come half a minute earlier at another.
 
@@ -116,29 +116,29 @@ We then fitted six families to each stop by itself. Each is confined to the gap,
 
 **Figure 1.7.** *Six families of distributions fitted to the true arrival at the same four stops, for gaps of about two minutes. *Estimated from the data*: the histogram that makes all the cases together most likely, the exact arrivals and the ones with only a latest moment, without assuming any family. Where nearly all buses were standing, as in (d), few cases say when a bus really came, so this histogram is uncertain itself. The curves are the families, each fitted to the stop's own cases. A curve can have two bumps because a stop doesn't always lie at the same place between the two reports.*
 
-<sub>Data: [stop_error](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 51633769bb9a</sub>
+<sub>Data: [stop_error](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 35eda32f9385</sub>
 
-![Figure 1.8. The same at every stop that has at least 600 cases at gaps of about two minutes: 3,048 stops, each fitted by itself](figures/stop-error-stops.png)
+![Figure 1.8. The same at every stop that has at least 600 cases at gaps of about two minutes: 3,502 stops, each fitted by itself](figures/stop-error-stops.png)
 
-**Figure 1.8.** *The same at every stop that has at least 600 cases at gaps of about two minutes: 3,048 stops, each fitted by itself. (a) How much better or worse each family is than the truncated normal on days it was not fitted to: the difference in log-likelihood per 1,000 cases, where higher is better. The grey marks are the four stops of the figures above. (b) The family that does best at each stop, as a share of the stops. (c) How much earlier than constant speed the bus came on average at each stop, by the truncated normal fitted there. (d) The spread (standard deviation) of the true arrival at each stop, by the same fit.*
+**Figure 1.8.** *The same at every stop that has at least 600 cases at gaps of about two minutes: 3,502 stops, each fitted by itself. (a) How much better or worse each family is than the truncated normal on days it was not fitted to: the difference in log-likelihood per 1,000 cases, where higher is better. The grey marks are the four stops of the figures above. (b) The family that does best at each stop, as a share of the stops. (c) How much earlier than constant speed the bus came on average at each stop, by the truncated normal fitted there. (d) The spread (standard deviation) of the true arrival at each stop, by the same fit.*
 
-<sub>Data: [stop_error](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 51633769bb9a</sub>
+<sub>Data: [stop_error](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 35eda32f9385</sub>
 
-A mixture of two truncated normals is the best family at 64% of the stops, but it wins by very little. The plain truncated normal is close to it almost everywhere. The lognormal is the best at 11% of the stops and clearly worse at many others. The exponential is the worst nearly everywhere: it says that the likeliest moment is right after the first report, and that isn't what buses do.
+A mixture of two truncated normals is the best family at 69% of the stops, but it wins by very little. The plain truncated normal is close to it almost everywhere. The lognormal is the best at 10% of the stops and clearly worse at many others. The exponential is the worst nearly everywhere: it says that the likeliest moment is right after the first report, and that isn't what buses do.
 
 > **At nearly every stop, a truncated normal describes where in the gap a bus really arrived almost as well as anything we tried.** ✓ holds
 
 None of them is perfect. At some stops the histogram has a narrower peak than any of the curves.
 
-What matters more than the family is that stops differ. On the typical stop the bus came 17 seconds earlier than constant speed says, but on a tenth of the stops it's less than 2, and on another tenth over 41. These differences are real: between two halves of the days they repeat, with a spread between stops of 233541 seconds, against 103507 from chance. Around its own average, the arrival at one stop has a spread of 18 seconds on the typical stop, and between 11 and 29 on 80% of them.
+What matters more than the family is that stops differ. On the typical stop the bus came 14 seconds earlier than constant speed says, but on a tenth of the stops it's less than 2, and on another tenth over 29. These differences are real: between two halves of the days they repeat, with a spread between stops of 10 seconds, against 1 from chance. Around its own average, the arrival at one stop has a spread of 16 seconds on the typical stop, and between 10 and 21 on 80% of them.
 
 > **How early buses really arrive, compared with constant speed, is different from stop to stop.** ✓ holds
 
-Part of the reason is how often buses stand there. The more of a stop's buses are caught standing, the earlier they really came. The rank correlation is 0.51. That makes sense: a bus that waits at the stop spends part of the gap there, and constant speed spreads that waiting over the road before it.
+Part of the reason is how often buses stand there. The more of a stop's buses are caught standing, the earlier they really came. The rank correlation is 0.42. That makes sense: a bus that waits at the stop spends part of the gap there, and constant speed spreads that waiting over the road before it.
 
 > **Where buses are more often caught standing, they really arrived earlier than constant speed says.** ✓ holds
 
-**Does the error grow with the gap?** In the first version we said it does, in proportion, by comparing all cases at one minute with all cases at two. Stop by stop we can't say. Only two stops have enough cases at both gaps, because few buses report twice a minute. More indirectly, [2.6](02-one-section.md#26-are-we-just-seeing-our-own-timing-errors) shows that errors are larger where the gap is longer.
+**Does the error grow with the gap?** In the first version we said it does, in proportion, by comparing all cases at one minute with all cases at two. Stop by stop we can't say. Only four stops have enough cases at both gaps, because few buses report twice a minute. More indirectly, [2.6](02-one-section.md#26-are-we-just-seeing-our-own-timing-errors) shows that errors are larger where the gap is longer.
 
 **What it does not show.** A report is more likely to catch a bus at the stop when the bus stands there for long, so waiting is more common here than among all buses. The shape can be used, but the real shift at an ordinary stop time is probably smaller. And all this is for gaps of two minutes, while the usual gap is about one.
 

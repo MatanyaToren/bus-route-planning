@@ -45,6 +45,11 @@ def middle_by_both(r, state, periods=DAYTIME):
     return [r["one_section"]["result"]["shapes"]["by_both"][state][p]["quantiles"][2] for p in periods]
 
 
+def same_way(r, level):
+    """same_hour_or_level.py: how far a half hour at this level is from the other days' half hours at the same time of day, or at the same congestion."""
+    return R(r, "same_hour_or_level")["by_level"][level]
+
+
 def width(r):
     """The range that holds 90% of the buses at each congestion now, in logs."""
     return {v["state"]: v["quantiles"][4] - v["quantiles"][0] for v in R(r, "one_section")["shapes"]["by_state"]}
@@ -202,6 +207,8 @@ CONCLUSIONS = {
         "from 7:00 to 19:00, on equally congested roads (1.1 to 1.8), the medians of the three parts of the day are less than 8% apart",
         lambda r: hour_range(r) < 0.08,
     ),
+    "level_not_hour": ("To find half hours of other days that are like a heavily jammed one, look for the same congestion and not for the same time of day", "each section by itself: in half hours over 2.5, on the typical section, the other days' half hours at the same time of day are over 1.5 times as far off as those at the same congestion, and over 30 s too quick on average; congestion is closer on over 80% of the sections",
+        lambda r: (v := same_way(r, "over 2.5")) and v["time of day"]["off"][2] > 1.5 * v["congestion"]["off"][2] and v["time of day"]["above"][2] > 30 and v["closer"] > 0.8),
     "width_congestion": ("Relative to their travel time, buses are about equally predictable up to a congestion of about 1.5, and less and less beyond that", "the range that holds 90% of the buses (in logs) varies by less than 10% for a congestion of 1 to 1.5, grows with every class above that, and is over 1.3 times as wide above 2.5 as at 1.25 to 1.5",
         lambda r: (w := width(r)) and max(w[s] for s in ("1–1.1", "1.1–1.25", "1.25–1.5")) / min(w[s] for s in ("1–1.1", "1.1–1.25", "1.25–1.5")) < 1.1 and w["1.25–1.5"] < w["1.5–1.8"] < w["1.8–2.5"] < w["over 2.5"] and w["over 2.5"] > 1.3 * w["1.25–1.5"]),
     "family": (
@@ -468,3 +475,10 @@ NUMBERS |= {
 
 # Chapter 3: how much single buses scatter, worked out from the gap between the averages' answer and the pairs' at each number of buses.
 NUMBERS |= {"scatter_implied": lambda r: span([100 * np.expm1(np.sqrt((v["plain_size"] ** 2 - v["size"][0] ** 2) * v["buses"])) for v in R(r, "neighbours")["scarcity"]]) + "%"}
+
+# Section 2.2: the same time of day against the same congestion, in seconds on the typical section.
+NUMBERS |= {
+    **{f"same_{w}_{s}": seconds(lambda r, way=way, level=level: same_way(r, level)[way]["off"][2]) for w, way in (("hour", "time of day"), ("level", "congestion")) for s, level in (("clear", "under 1.1"), ("middle", "1.25–1.5"), ("heavy", "1.8–2.5"), ("jam", "over 2.5"))},
+    "same_hour_jam_above": seconds(lambda r: same_way(r, "over 2.5")["time of day"]["above"][2]),
+    "same_level_jam_closer": percent(lambda r: same_way(r, "over 2.5")["closer"]),
+}

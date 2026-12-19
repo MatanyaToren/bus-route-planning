@@ -5,7 +5,7 @@
 # data/analysis/stretches (analysis/stretches.py), built for new days by the first script that needs them.
 set -e
 cd "$(dirname "$0")/.."
-for step in foundations arrivals stop_bounds stop_error one_section lines families; do bash analysis/run.sh $step; done
+for step in foundations arrivals stop_bounds stop_error same_hour_or_level one_section lines families; do bash analysis/run.sh $step; done
 echo "the fair check of taking one hour at a time: as many buses in every case, by hour and by congestion"
 for split in hour state; do SPLIT=$split SAME=250 LOG=families_${split}_250 bash analysis/run.sh families; done
 for step in two_groups lights bus_differences in_seconds predict by_congestion tails ridges real_or_usable neighbours bends roads_that_meet spread_ahead luck; do bash analysis/run.sh $step; done

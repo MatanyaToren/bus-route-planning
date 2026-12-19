@@ -34,7 +34,7 @@ We'd test it on days it hasn't seen. When it says there's a 10% chance of being 
 
 ## 9.3 What we still don't know
 
-- Several results are still one average over all sections, or put sections together by their congestion: the distributions in [2.4](02-one-section.md#24-what-distribution-do-travel-times-follow) and how the scatter adds up over eight sections in [2.5](02-one-section.md#why-one-average-over-all-sections-misled-us). Each should be done again section by section, with a longer stretch of road or more past days where one section has too few buses.
+- How the scatter adds up over eight sections in [2.5](02-one-section.md#why-one-average-over-all-sections-misled-us) is still one average over all sections. It should be done again section by section, with a longer stretch of road or more past days where one section has too few buses.
 - Why do buses differ by less than a fixed percentage over several sections in a row, while on one section they nearly do? Is it the traffic lights, our timing errors, or something else?
 - Which lines are slow in a jam, on which sections? The differences are real, but our days give too few buses per line in heavy congestion to say ([2.9](02-one-section.md#real-but-can-we-use-it)). More past days would.
 - How do the differences between buses add up over a whole ride?
@@ -42,7 +42,7 @@ We'd test it on days it hasn't seen. When it says there's a 10% chance of being 
 - Are the two groups the buses that caught the green light and those that didn't? We know the lights matter ([2.7](02-one-section.md#27-why-are-there-two-groups-of-buses)), but not if they explain the groups.
 - How much of the difference between buses is just our own error in the stop times? We now correct buses first seen standing at a stop ([1.2](01-data.md#buses-seen-standing-at-a-stop)), and we know how large the remaining error is at single stops ([1.2](01-data.md#what-distribution-does-the-true-stop-time-follow)), but we haven't taken it out of the results yet.
 - What makes two buses on the same road, at the same level of congestion, differ by half a minute? Nothing we know in advance or on the way explains much of it ([2.5](02-one-section.md#what-can-tell-us-how-long-one-bus-will-take)).
-- Do queues back up on particular days at particular places? We have too few days to say for one place, but we could put places together.
+- Where the section behind gets slow once the one ahead is jammed, is it really a queue? We only see travel times ([5.3](05-queues.md#53-or-is-it-just-the-rush-hour)). The bus positions between the stops might show where the buses stand.
 - Why do some neighbouring sections share their jams and others not ([4.2](04-neighbours.md#42-when-one-section-is-jammed-is-the-next-one-too))? They do so more often where most buses go on from one to the next ([chapter 6](06-roads-that-meet.md)), but that's only part of it. Is it also a traffic light between them, or the length of the section?
 - Does a jam next door tell us about this section half an hour later?
 - Why is so much data missing on 29 November?

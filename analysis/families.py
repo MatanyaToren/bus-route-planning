@@ -1,18 +1,17 @@
 """Which family of distributions does the travel time of a bus on a section belong to, and what changes in it with congestion?
 
-The passages of one section are split by the hour of the day, over all days, so that different hours are never mixed: a line can be full at
-one hour and empty at another, and a road clear at one and jammed at another. Each hour is then labelled by how congested it typically is,
-as the other buses of the same half hour show against the stretch's free road (stretches.prepare; only buses in half hours of at least
-five buses are used).
+The passages of one section are split by how congested the road was at that moment, as the other buses of the same half hour show against
+the stretch's free road (stretches.prepare, `state`; only buses in half hours of at least five buses are used), whatever the hour and the
+day. The hour of the day would put clear and jammed days together (same_hour_or_level.py).
 Each family is fitted by greatest likelihood on every other day, and judged on the days between: the average log score of a bus,
 how far the share of buses under a time is from the real one, and how often buses exceed the family's own limits, early and late. Every family gets the same small background (0.3%, spread evenly in log time), so that
 single wrong records do not decide. For reference: a smoothed histogram of the same passages, which has no family at all.
 
 Done for single sections and for runs of three.
 
-For a fair check of what splitting by hour does, SPLIT=state groups by congestion instead (all hours together, as before 18 December 2026),
-and SAME=n takes n random buses for learning and n for judging in every cell, so that both ways have as many buses. These are saved
-as families_<split>_<n>, on single sections only.
+For a fair check of what splitting by the hour of the day would do instead, SPLIT=hour takes each hour by itself, labelled by its typical
+congestion, and SAME=n takes n random buses for learning and n for judging in every cell, so that both ways have as many buses. These are
+saved as families_<split>_<n>, on single sections only.
 
 uv run python analysis/families.py
 """
@@ -32,7 +31,7 @@ from stretches import LEAST_IN, STATE_NAMES, STATES
 LEAST, MOST_STRETCHES, BACKGROUND = 250, 700, 0.003
 LIMITS = (0.5, 0.8, 0.9, 0.95, 0.99, 0.05, 0.01)  # the last two for buses that are early: what is not over them is under
 LENGTHS = [300, 500, 800]
-SPLIT, SAME = os.environ.get("SPLIT", "hour"), int(os.environ.get("SAME", 0))
+SPLIT, SAME = os.environ.get("SPLIT", "state"), int(os.environ.get("SAME", 0))
 CLEARLY = 0.05  # gain per bus from which two groups of buses are plain to see in a histogram
 
 # Every density takes times in units of the cell's middle time, and free parameters in (-inf, inf).
@@ -150,7 +149,7 @@ def judge(task):
 
 
 def tasks(k, days):
-    """Stretches seen often enough at two hours of the day or more, a random sample of them."""
+    """Stretches seen often enough at two levels of congestion (or hours of the day) or more, a random sample of them."""
     files = stretches.read(k, days, None, ["bin", "t", "metres", "minute"])
     often = files.group_by("key").agg(n=pl.len()).filter(pl.col("n") >= 8 * LEAST).collect().sort("key")
     taken = often.sample(min(len(often), 3 * MOST_STRETCHES), seed=1)["key"]
@@ -209,7 +208,7 @@ def known():
 
 def main():
     days = ordinary_days()
-    saved_as = "families" if SPLIT == "hour" and not SAME else f"families_{SPLIT}_{SAME}"
+    saved_as = "families" if SPLIT == "state" and not SAME else f"families_{SPLIT}_{SAME}"
     stretches.ensure(days)
     result = {"known": known()}
     for k in (1, 3) if saved_as == "families" else (1,):
@@ -246,7 +245,7 @@ def main():
             for name, v in picks.items():
                 chosen, found = next(iter(v.values()))["stretch"], []
                 for (train, test, info), c in zip(work, cells):
-                    if info["stretch"] == chosen and c["state"] not in {f["level"] for f in found}:  # one hour for each level of congestion
+                    if info["stretch"] == chosen and c["state"] not in {f["level"] for f in found}:  # with SPLIT=hour, one hour for each level of congestion
                         t = np.concatenate([train, test])
                         least = float(np.quantile(np.clip(train / c["seconds"], 1 / CAP, CAP), 0.005))
                         found.append({"level": c["state"], "state": STATE_NAMES[c["state"]], "hour": c["hour"], "metres": c["metres"], "seconds": c["seconds"], "least": least, "n": len(t), "times": np.bincount(t.astype(int).clip(max=900), minlength=901), "parameters": {n: c["families"][n]["parameters"] for n in FAMILIES}})

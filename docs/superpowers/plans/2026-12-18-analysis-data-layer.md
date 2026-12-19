@@ -69,7 +69,7 @@ so that runs in the main tree keep their code. New caches go to new folders, so 
   rewrite and delete which_bus; stop-time entry per stop; corrections.
 - 19 Dec 2026: everything run on 54 days, journal built, all conclusions hold. Chapters 3, 4, 6 and 7 measured again by actual congestion
   (same_hour_or_level, same_hour, next_section, meeting_sections, later; spread_ahead removed). Merged into stage1-data-pipeline; the old
-  caches (data/analysis/runs, predict, cache/<number>.parquet, meet_*.parquet) deleted. Left: 5.3 and the main view of 2.4.
+  caches (data/analysis/runs, predict, cache/<number>.parquet, meet_*.parquet) deleted. 5.3 and the main view of 2.4 were redone by actual congestion on 19 Dec; nothing is left.
 
 ## Rulings after the review (2026-12-18)
 

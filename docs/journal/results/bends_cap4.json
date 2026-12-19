@@ -1,9 +1,9 @@
 {
  "made": {
   "script": "analysis/bends.py",
-  "at": "2026-12-19 11:22",
-  "commit": "99e8274",
-  "code": "6cf288e4cdac",
+  "at": "2026-12-19 12:19",
+  "commit": "4a05daa",
+  "code": "8577b54f281b",
   "days": [
    "2026-09-02",
    "2026-09-03",
@@ -75,7 +75,12 @@
    "least_cells": 120,
    "least_days": 15,
    "least_spread": 0.08,
-   "rise": 0.3
+   "rise": 0.3,
+   "ahead": [
+    1.25,
+    1.8
+   ],
+   "least_same_hour": 10
   }
  },
  "result": {
@@ -317,246 +322,6 @@
     }
    ]
   },
-  "departures_ahead": {
-   "pairs": 4455,
-   "slope": 0.333734,
-   "slope_clear": 0.340415,
-   "slope_slow": 0.346812,
-   "bent": {
-    "2": {
-     "steeper": 114,
-     "flatter": 471,
-     "steeper_by_luck": 30,
-     "flatter_by_luck": 592
-    },
-    "3": {
-     "steeper": 40,
-     "flatter": 208,
-     "steeper_by_luck": 12,
-     "flatter_by_luck": 220
-    },
-    "4": {
-     "steeper": 18,
-     "flatter": 107,
-     "steeper_by_luck": 6,
-     "flatter_by_luck": 63
-    }
-   },
-   "queues": 26,
-   "queues_by_luck": 5,
-   "by_slowest": [
-    {
-     "from": 0,
-     "to": 1.3,
-     "pairs": 4447,
-     "queues": 25,
-     "queues_by_luck": 5
-    },
-    {
-     "from": 1.3,
-     "to": 1.6,
-     "pairs": 3,
-     "queues": 1,
-     "queues_by_luck": 0
-    },
-    {
-     "from": 1.6,
-     "to": 2,
-     "pairs": 3,
-     "queues": 0,
-     "queues_by_luck": 0
-    },
-    {
-     "from": 2,
-     "to": 3,
-     "pairs": 0,
-     "queues": 0,
-     "queues_by_luck": 0
-    },
-    {
-     "from": 3,
-     "to": 99,
-     "pairs": 0,
-     "queues": 0,
-     "queues_by_luck": 0
-    }
-   ],
-   "again": [
-    {
-     "found": 17,
-     "again": 2,
-     "all": 3993,
-     "all_over_2": 58
-    },
-    {
-     "found": 10,
-     "again": 2,
-     "all": 3993,
-     "all_over_2": 74
-    }
-   ]
-  },
-  "departures_behind": {
-   "pairs": 4432,
-   "slope": 0.312524,
-   "slope_clear": 0.302332,
-   "slope_slow": 0.323732,
-   "bent": {
-    "2": {
-     "steeper": 207,
-     "flatter": 226,
-     "steeper_by_luck": 42,
-     "flatter_by_luck": 493
-    },
-    "3": {
-     "steeper": 68,
-     "flatter": 89,
-     "steeper_by_luck": 5,
-     "flatter_by_luck": 162
-    },
-    "4": {
-     "steeper": 28,
-     "flatter": 40,
-     "steeper_by_luck": 1,
-     "flatter_by_luck": 45
-    }
-   },
-   "queues": 40,
-   "queues_by_luck": 4,
-   "by_slowest": [
-    {
-     "from": 0,
-     "to": 1.3,
-     "pairs": 4424,
-     "queues": 39,
-     "queues_by_luck": 4
-    },
-    {
-     "from": 1.3,
-     "to": 1.6,
-     "pairs": 4,
-     "queues": 0,
-     "queues_by_luck": 0
-    },
-    {
-     "from": 1.6,
-     "to": 2,
-     "pairs": 3,
-     "queues": 1,
-     "queues_by_luck": 0
-    },
-    {
-     "from": 2,
-     "to": 3,
-     "pairs": 0,
-     "queues": 0,
-     "queues_by_luck": 0
-    },
-    {
-     "from": 3,
-     "to": 99,
-     "pairs": 0,
-     "queues": 0,
-     "queues_by_luck": 0
-    }
-   ],
-   "again": [
-    {
-     "found": 32,
-     "again": 7,
-     "all": 3935,
-     "all_over_2": 119
-    },
-    {
-     "found": 26,
-     "again": 6,
-     "all": 3935,
-     "all_over_2": 133
-    }
-   ]
-  },
-  "departures_far": {
-   "pairs": 3061,
-   "slope": 0.0172285,
-   "slope_clear": 0.0243191,
-   "slope_slow": 0.0171214,
-   "bent": {
-    "2": {
-     "steeper": 19,
-     "flatter": 63,
-     "steeper_by_luck": 27,
-     "flatter_by_luck": 46
-    },
-    "3": {
-     "steeper": 3,
-     "flatter": 7,
-     "steeper_by_luck": 4,
-     "flatter_by_luck": 6
-    },
-    "4": {
-     "steeper": 0,
-     "flatter": 1,
-     "steeper_by_luck": 0,
-     "flatter_by_luck": 1
-    }
-   },
-   "queues": 0,
-   "queues_by_luck": 0,
-   "by_slowest": [
-    {
-     "from": 0,
-     "to": 1.3,
-     "pairs": 3058,
-     "queues": 0,
-     "queues_by_luck": 0
-    },
-    {
-     "from": 1.3,
-     "to": 1.6,
-     "pairs": 2,
-     "queues": 0,
-     "queues_by_luck": 0
-    },
-    {
-     "from": 1.6,
-     "to": 2,
-     "pairs": 0,
-     "queues": 0,
-     "queues_by_luck": 0
-    },
-    {
-     "from": 2,
-     "to": 3,
-     "pairs": 0,
-     "queues": 0,
-     "queues_by_luck": 0
-    },
-    {
-     "from": 3,
-     "to": 99,
-     "pairs": 0,
-     "queues": 0,
-     "queues_by_luck": 0
-    }
-   ],
-   "again": [
-    {
-     "found": 0,
-     "again": 0,
-     "all": 2688,
-     "all_over_2": 15
-    },
-    {
-     "found": 1,
-     "again": 0,
-     "all": 2688,
-     "all_over_2": 18
-    }
-   ]
-  },
-  "day_slope_queues": 0.598281,
-  "day_slope_straight": 0.338238,
-  "day_bend_error": 0.19111,
   "places": 102
  }
 }

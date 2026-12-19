@@ -499,11 +499,11 @@ def predict(m):
 @figure("families-split", "families", "families_hour_250", "families_state_250")
 def families_split(m, hour, state):
     fig, ax = panels(1, w=8, h=3.6)
-    for v, color, ls, name in ((hour, JAM, "-", "by hour of the day"), (state, ORANGE, "-", "by congestion, any hour"), (m, GREY, ":", "by hour of the day, all buses")):
+    for v, color, ls, name in ((hour, JAM, "-", "by hour of the day"), (state, ORANGE, "-", "by congestion, any hour"), (m, GREY, ":", "by congestion, all buses")):
         rows = v["1"]["by_state"]
         ax.plot(range(len(rows)), [100 * r["two_better"] for r in rows.values()], ls=ls, marker="o", ms=5, color=color, mec=PAPER, label=name)
     names = list(m["1"]["by_state"])
-    ax.set_xticks(range(len(names)), names), ax.set_ylim(0, None), ax.legend(loc="upper left", fontsize=8.5)
+    ax.set_xticks(range(len(names)), names), ax.set_ylim(0, 95), ax.legend(loc="upper left", ncols=3, fontsize=8.5)
     ax.set_title("When do buses form two groups?", loc="left", fontsize=10), ax.set_xlabel("congestion (time ÷ free-road time)"), ax.set_ylabel("% of cases with two groups")
     return fig
 
@@ -669,7 +669,7 @@ def families(m):
             ax.plot([100 * r["families"][n]["off"][2] for n in order], np.arange(len(order)) + (i - 2.5) * 0.11, "o", ms=5, color=CONGESTION(i / max(len(rows) - 1, 1)), mec=PAPER, mew=0.5, label=state)
         ax.set_yticks(range(len(order)), [plain.get(n, n) for n in order]), ax.set_xlim(0, None)
         panel(ax, letter, title, "largest error in the share of buses (percentage points)", "distribution" if k == "1" else " ")
-    fig.legend(*axes[0].get_legend_handles_labels(), loc="outside upper center", ncols=6, title="usual congestion of the hour (travel time ÷ free-road time)", title_fontsize=8.5)
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="outside upper center", ncols=6, title="congestion (travel time ÷ free-road time)", title_fontsize=8.5)
     return fig
 
 
@@ -688,7 +688,7 @@ def family_limits(m):
                 ax.vlines(x + (j - 1) * 0.2, q[:, 0], np.minimum(q[:, 1], top), color=SHOWN[n], lw=2, alpha=0.5), ax.plot(x + (j - 1) * 0.2, mean, "o", color=SHOWN[n], mec=PAPER, label=said[n])
             ax.axhline(share, color=INK, lw=1, ls="--", label="where it should be")
             panel(ax, "abcd"[2 * r_ + c_], title, "", y if c_ == 0 else " "), ax.set_ylim(0, top), ax.set_xticks(x, list(rows), rotation=30, ha="right"), ax.tick_params(labelbottom=True)
-    fig.supxlabel("usual congestion of the hour (travel time ÷ free-road time)")
+    fig.supxlabel("congestion (travel time ÷ free-road time)")
     fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside upper center", ncols=4, fontsize=8.5)
     return fig
 
@@ -701,7 +701,7 @@ def family_example(m):
     fig, axes = plt.subplots(2, 3, figsize=(10.5, 5.8))
     said = {"lognormal": "one lognormal", "two lognormals": "two lognormals", "normal": "normal"}
     for j, (line, (kind, title)) in enumerate(zip(axes, (("typical", "Typical section"), ("busiest", "Busiest section")))):
-        for i, (ax, r) in enumerate(zip(line, example_hours(m["1"]["examples"][kind]))):
+        for i, (ax, r) in enumerate(zip(line, example_levels(m["1"]["examples"][kind]))):
             n, width = np.array(r["times"], float), 4
             h = 100 * n[: 900 // width * width].reshape(-1, width).sum(1) / n.sum() / width
             t = np.arange(len(h)) * width + width / 2
@@ -711,14 +711,14 @@ def family_example(m):
                 assert name in F
                 ax.plot(fine * r["seconds"], 100 * density_from(name, r["parameters"][name], fine, r["least"]) / r["seconds"], color=SHOWN[name], lw=1.5, label=said[name])
             ax.set_xlim(0, np.searchsorted(np.cumsum(n), 0.99 * n.sum()) * 1.15), ax.set_ylim(0, None), ax.grid(axis="y", visible=False)
-            panel(ax, "abcdef"[3 * j + i], f"{title}, {r['hour']}:00–{r['hour'] + 1}:00", "", "")
+            panel(ax, "abcdef"[3 * j + i], f"{title}, {r['state']}", "", "")
     fig.supxlabel("travel time (s)"), fig.supylabel("% of the buses per second", fontsize=9.5)
     fig.legend(*axes.flat[0].get_legend_handles_labels(), loc="outside upper center", ncols=4, fontsize=8.5)
     return fig
 
 
-def example_hours(rows):
-    """The hours of an example section that the picture shows: the clearest, one in between and the most congested."""
+def example_levels(rows):
+    """The levels of congestion of an example section that the picture shows: the clearest, one in between and the most congested."""
     return rows[0], rows[len(rows) // 2], rows[-1]
 
 
@@ -892,7 +892,7 @@ def family_parameters(m):
     # The spread is the standard deviation of the log travel time; its ticks name the same values as a percentage: one standard deviation above the median.
     ticks = np.log1p(np.arange(0, 0.81, 0.1))
     axes[0].yaxis.set_major_locator(FixedLocator(ticks)), axes[0].yaxis.set_major_formatter(lambda v, _: f"{np.expm1(v) * 100:.0f}%"), axes[0].yaxis.set_minor_locator(NullLocator())
-    fig.supxlabel("usual congestion of the hour (travel time ÷ free-road time)")
+    fig.supxlabel("congestion (travel time ÷ free-road time)")
     fig.legend(*axes[0].get_legend_handles_labels(), loc="outside upper center", ncols=2, fontsize=8.5)
     return fig
 
@@ -1116,12 +1116,36 @@ def queue_drawing():
 
 @figure("bends-count", "bends")
 def bends_count(r):
-    fig, ax = panels(1, w=8.6, h=3.9)
-    rows = [("plain_behind", "behind"), ("plain_ahead", "ahead"), ("plain_far", "over 8 km away"), ("departures_behind", "behind, as differences\nfrom a usual day"), ("departures_ahead", "ahead, as differences\nfrom a usual day")]
+    fig, ax = panels(1, w=8, h=2.9)
+    rows = [("plain_behind", "behind"), ("plain_ahead", "ahead"), ("plain_far", "over 8 km away")]
     y = np.arange(len(rows))
     ax.barh(y - 0.18, [r[k]["queues"] for k, _ in rows], height=0.34, color=JAM, label="found in the data"), ax.barh(y + 0.18, [r[k]["queues_by_luck"] for k, _ in rows], height=0.34, color=GREY, label="by chance (simulated)")
     ax.set_yticks(y, [f"{n}\n({r[k]['pairs']:,} pairs)" for k, n in rows], fontsize=8.5), ax.invert_yaxis(), ax.legend(loc="lower right"), ax.grid(axis="y", visible=False)
     ax.set_title("Pairs of sections that look like a queue", loc="left", fontsize=10), ax.set_xlabel("number of pairs that look like a queue"), ax.set_ylabel("where the second section is")
+    return fig
+
+
+@figure("queues-same-hour", "bends")
+def queues_same_hour(r):
+    fig, (a, b, c) = plt.subplots(1, 3, figsize=(11, 3.9), gridspec_kw={"width_ratios": [1.7, 1, 1]})
+    e = r["same_hour_example"]
+    for level, v in zip(e["ahead_levels"], e["ahead"]):
+        a.plot(v["hour"], v["congestion"], "o-", ms=4, lw=1.4, color=(CLEAR, MIDDLE, JAM)[level], mec=PAPER, mew=0.5, label=("under 1.25", "1.25–1.8", "over 1.8")[level])
+    a.axhline(1, color=INK, lw=0.8), a.set_xticks(range(6, 24, 3), [f"{h}:00" for h in range(6, 24, 3)]), a.set_ylim(0.8, None), a.legend(title="congestion of the section ahead", title_fontsize=8.5, loc="upper center", ncols=3, fontsize=8), a.set_ylim(0.8, 2.1)
+    panel(a, "a", "One place, through the day", "time of day", "congestion of the section behind")
+    kinds = (("queues", JAM, "places with a bend", -0.12), ("straight", GREY, "other pairs", 0.12))
+
+    def spans(ax, values):
+        for kind, color, label, shift in kinds:
+            q = np.array(values(r["same_hour"][kind]))
+            x = np.arange(len(q)) + shift
+            ax.vlines(x, q[:, 1], q[:, 3], color=color, lw=5, alpha=0.35), ax.plot(x, q[:, 2], "o", color=color, mec=PAPER, ms=7, label=label)
+        ax.axhline(0, color=INK, lw=0.8), ax.set_xlim(-0.5, 1.5), ax.grid(axis="x", visible=False)
+
+    spans(b, lambda v: [v["slow"]["seconds"], v["jammed"]["seconds"]]), b.set_xticks((0, 1), ("slow instead\nof clear", "jammed instead\nof slow")), b.legend(loc="upper left", fontsize=8)
+    panel(b, "b", "At the same time of day", "the section ahead", "section behind takes longer by (s)")
+    spans(c, lambda v: [[100 * (q - 1) for q in v["jammed"][k]] for k in ("any_hour", "same_hour")]), c.set_xticks((0, 1), ("any\ntime of day", "same\ntime of day"))
+    panel(c, "c", "Jammed instead of slow", "half hours compared", "section behind takes longer by (%)")
     return fig
 
 

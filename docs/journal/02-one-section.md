@@ -74,7 +74,7 @@ Over all sections, it depends on the traffic. Up to a congestion of 1.5 the two 
 
 **What this means.** The jams are what makes people late, and there the time of day puts jammed and clear days together. So from here on we compare half hours of different days by their congestion. We use the time of day only when the question is what it tells us in advance, or to check whether it still matters at the same congestion.
 
-**What this does not show.** Even at the same congestion, heavily jammed half hours still differ by 49 seconds. One reason is that the class over 2.5 has no upper end. One older entry, [5.3](05-queues.md#53-or-is-it-just-the-rush-hour), still compares with the usual time at that half hour of the day.
+**What this does not show.** Even at the same congestion, heavily jammed half hours still differ by 49 seconds. One reason is that the class over 2.5 has no upper end. 
 
 ### When and where is there traffic?
 
@@ -144,49 +144,51 @@ We don't know why some lines are slower. How full they are is the obvious guess,
 
 To know your chances of being late, we need the whole distribution of travel times, and both of its ends. A slow bus gets you there late. But a fast one can make you late too: it leaves your stop before you get there, and you wait for the next one.
 
-We tried eleven kinds of distributions on 700 busy sections. We took each hour of the day on each section on its own, because a section can be clear at one hour and jammed at the next, and the two together would of course look like a mix. To show the results, we sort these hours by how congested the section usually is at that hour. Each distribution was fitted to half of the days, and then compared with the buses on the other half.
+We tried eleven kinds of distributions on 700 busy sections. A section can be clear at one moment and jammed at another, and the two together would of course look like a mix. So we took each section on its own, and on each section every level of congestion on its own. The congestion is the one each bus actually met, as the other buses of its half hour show it, whatever the time of day ([2.2](#22-is-it-the-hour-or-the-traffic) shows why). Each distribution was fitted to half of the days, and then compared with the buses on the other half.
 
-![Figure 2.13. Travel times on two sections, each at three hours of the day, with three distributions fitted to them](figures/family-example.png)
+![Figure 2.13. Travel times on two sections, each at three levels of congestion, with three distributions fitted to them](figures/family-example.png)
 
-**Figure 2.13.** *Travel times on two sections, each at three hours of the day, with three distributions fitted to them. (a)–(c) A typical section, 410 m long, in hours whose usual congestion is under 1.1, 1.25–1.5 and 1.5–1.8, with 650, 823 and 730 buses. (d)–(f) The busiest section, 736 m long, in hours whose usual congestion is under 1.1, 1.25–1.5 and 1.5–1.8, with 5,847, 7,347 and 8,145 buses. The typical section is the one where a single lognormal falls short of a smoothed histogram by the median amount among all sections. Bars are a histogram of the travel times of all buses on the section in that hour, over all days, in 4-second bins. Lines are distributions fitted to the buses of every other day: *one lognormal*, a mixture of *two lognormals*, and the *normal* distribution. Each panel ends a little beyond the slowest 1% of its buses. The usual congestion of an hour is the median, over its buses, of how slow the other buses of the same half hour of that day were: their typical travel time divided by the section's free-road time, the time of its quickest half hours.*
+**Figure 2.13.** *Travel times on two sections, each at three levels of congestion, with three distributions fitted to them. (a)–(c) A typical section, 198 m long, at a congestion of under 1.1, 1.25–1.5 and 1.8–2.5, with 4,693, 5,506 and 638 buses. (d)–(f) The busiest section, 356 m long, at a congestion of under 1.1, 1.5–1.8 and over 2.5, with 14,993, 7,982 and 1,962 buses. The typical section is the one where a single lognormal falls short of a smoothed histogram by the median amount among all sections. Each title gives the congestion. Bars are a histogram of the travel times of all buses that met that congestion on the section, over all days and times of day, in 4-second bins. Lines are distributions fitted to the buses of every other day: *one lognormal*, a mixture of *two lognormals*, and the *normal* distribution. Each panel ends a little beyond the slowest 1% of its buses. The congestion a bus meets is how slow the other buses of the same half hour of that day were: their typical travel time divided by the section's free-road time, the time of its quickest half hours.*
 
-<sub>Data: [families](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code d5435cbaf855</sub>
+<sub>Data: [families](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code eddfc7bb3d05</sub>
 
 You can see the problem right away. A single lognormal has one peak with a smooth slow side, and some of these histograms have a sharp peak of quick buses and then a long shoulder of slower ones. A mix of two lognormals follows them much better.
 
 How well does each one do overall? We take the share of buses that took less than some time, compare it with what the distribution says, and look for the time where they differ most. A perfect distribution would score 0. But the two halves of the days are never quite the same, so nothing gets there. To see what's possible, we also use no distribution at all, just the smoothed histogram of the other days ("no family").
 
-![Figure 2.14. How far each distribution is from the buses of the days it was not fitted to, by the usual congestion of the hour](figures/families.png)
+![Figure 2.14. How far each distribution is from the buses of the days it was not fitted to, by congestion](figures/families.png)
 
-**Figure 2.14.** *How far each distribution is from the buses of the days it was not fitted to, by the usual congestion of the hour. A case is one section, or one stretch of sections, at one hour of the day, over all days: (a) 8,826 cases on 700 single sections, (b) 3,506 cases on 325 stretches of three sections in a row. Each distribution is fitted to the buses of every other day. Its error is the largest difference, over all travel times, between the share of the other days' buses that took less than that time and the share that the distribution gives, in percentage points; 0 would be perfect. Each dot is the median case at that usual congestion, from light (clear) to dark (jammed). The *smoothed histogram* uses no distribution at all, only the smoothed histogram of the fitting days (the text calls it "no family"); it shows how close the two halves of the days can come to each other. Rows are sorted by their error in (a), the best at the top. A case needs at least 250 buses on each half of the days. The usual congestion of an hour is the median, over its buses, of how slow the other buses of the same half hour of that day were: their typical travel time divided by the section's free-road time, the time of its quickest half hours.*
+**Figure 2.14.** *How far each distribution is from the buses of the days it was not fitted to, by congestion. A case is one section, or one stretch of sections, at one level of congestion, over all days and times of day: (a) 2,745 cases on 700 single sections, (b) 1,858 cases on 538 stretches of three sections in a row. Each distribution is fitted to the buses of every other day. Its error is the largest difference, over all travel times, between the share of the other days' buses that took less than that time and the share that the distribution gives, in percentage points; 0 would be perfect. Each dot is the median case at that congestion, from light (clear) to dark (jammed). The *smoothed histogram* uses no distribution at all, only the smoothed histogram of the fitting days (the text calls it "no family"); it shows how close the two halves of the days can come to each other. Rows are sorted by their error in (a), the best at the top. A case needs at least 250 buses on each half of the days. The congestion a bus meets is how slow the other buses of the same half hour of that day were: their typical travel time divided by the section's free-road time, the time of its quickest half hours.*
 
-<sub>Data: [families](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code d5435cbaf855</sub>
+<sub>Data: [families](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code eddfc7bb3d05</sub>
 
-| Largest error, in points of % | Hours that are usually clear (under 1.1) | Hours that are usually heavily jammed (over 2.5) |
+| Largest error, in points of % | Clear road (under 1.1) | Heavy jam (over 2.5) |
 |---|--:|--:|
-| One lognormal | 5.9 | 10.1 |
-| Two lognormals | 4.8 | 7.7 |
-| No family | 4.9 | 7.1 |
+| One lognormal | 4.4 | 7.9 |
+| Two lognormals | 3.0 | 5.6 |
+| No family | 3.0 | 6.3 |
 
-So two lognormals do as well as you can do at all, except in the hours that are usually heavily jammed (over 2.5). There they are 7.7 points off, against 7.1 for the smoothed histogram. In those hours the road is heavily jammed on some days and much less on others, and that mix is more than two lognormals can follow. When we take together the half hours that are heavily jammed on their day, whatever their hour, two lognormals are as good as the histogram again (8.1 against 7.8, with 250 buses each way). One lognormal is a rough description.
+So at every level of congestion, two lognormals do as well as you can do at all. One lognormal is a rough description.
 
-> **Two lognormals mixed together describe the travel times about as well as anything could, except in the hours that are usually heavily jammed.** ✓ holds
+Every distribution is further off in a jam, and so is the histogram. That's mostly because we have fewer buses there. When we take exactly 250 buses to fit and 250 to judge in every case, the histogram's error only goes from 6.5 on a clear road to 7.8 in a heavy jam.
+
+> **Two lognormals mixed together describe the travel times about as well as anything could, at every level of congestion.** ✓ holds
 
 > **A single lognormal is a rough description.** ✓ holds
 
 ### Does taking one hour at a time get rid of the two peaks?
 
-You suggested that splitting by hour would get rid of the second peak, since a section is clear at some hours and jammed at others. Before 18 December we didn't take one hour at a time. We took all the half hours of a section that had the same level of congestion on that day, whatever their hour. So the question is whether the hour adds something that the level of congestion misses.
+You suggested that splitting by hour would get rid of the second peak, since a section is clear at some hours and jammed at others. Above we split by the congestion itself, which should separate clear from jammed better than the hour does. But maybe the hour adds something that the congestion misses. So we tried it both ways.
 
-It's not fair to compare the two directly. One hour of the day has fewer buses than all half hours at one level, and with fewer buses a second group is harder to see. So we took exactly 250 buses for fitting and 250 for judging in every case, both ways. Two lognormals count as clearly better than one when they do better on the judging days by more than two standard errors.
+It's not fair to compare the two directly. One hour of the day has fewer buses than all the half hours at one level of congestion, and with fewer buses a second group is harder to see. So we took exactly 250 buses for fitting and 250 for judging in every case, both ways. Two lognormals count as clearly better than one when they do better on the judging days by more than two standard errors.
 
 ![Figure 2.15. How often the buses on one section form two groups rather than one, by level of congestion](figures/families-split.png)
 
-**Figure 2.15.** *How often the buses on one section form two groups rather than one, by level of congestion. Each point is the share of cases where a mixture of two lognormal distributions fits the travel times clearly better than a single lognormal. *By hour of the day*: each hour taken by itself, placed at the usual congestion of that hour, with 250 buses for fitting and as many for judging. *By congestion, any hour*: all the half hours at one level of congestion taken together, whatever their hour, with the same numbers of buses. *By hour of the day, all buses*: each hour with all of its buses. If the first line were much lower than the second, taking one hour at a time would remove the second group.*
+**Figure 2.15.** *How often the buses on one section form two groups rather than one, by level of congestion. Each point is the share of cases where a mixture of two lognormal distributions fits the travel times clearly better than a single lognormal. *By hour of the day*: each hour taken by itself, over all days, placed at the typical congestion of that hour, with 250 buses for fitting and as many for judging. *By congestion, any hour*: all the half hours at one level of congestion taken together, whatever their hour, with the same numbers of buses. *By congestion, all buses*: each level of congestion with all of its buses, as in the rest of this section. If the first line were much lower than the second, taking one hour at a time would remove the second group.*
 
-<sub>Data: [families](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code d5435cbaf855 · [families_hour_250](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code d5435cbaf855 · [families_state_250](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code d5435cbaf855</sub>
+<sub>Data: [families](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code eddfc7bb3d05 · [families_hour_250](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code d5435cbaf855 · [families_state_250](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code eddfc7bb3d05</sub>
 
-Taking one hour at a time doesn't get rid of the second group. With as many buses both ways, it's clearly there in 23% of the hours on a nearly free road and in 30% at a congestion of 1.8 to 2.5. Grouped by congestion it's 18% and 24%, so if anything a little less often. With all the buses of an hour we see it more often still, because more buses show a second group more easily.
+Taking one hour at a time doesn't get rid of the second group. With as many buses both ways, it's clearly there in 23% of the hours on a nearly free road and in 30% at a congestion of 1.8 to 2.5. Split by congestion it's 18% and 24%, so if anything a little less often. With all the buses at a level of congestion we see it in about half of the cases or more, because more buses show a second group more easily.
 
 > **Taking one hour of the day at a time doesn't remove the second group of buses.** ✓ holds
 
@@ -196,21 +198,21 @@ So the two groups are not clear and jammed hours put together. What they are is 
 
 If a distribution says that only 1% of the buses are faster than some time, is that true? And what about the slowest ones?
 
-![Figure 2.16. How many buses are really beyond the limits that a distribution gives, on the days it was not fitted to, on single sections, by the usual congestion of the hour](figures/family-limits.png)
+![Figure 2.16. How many buses are really beyond the limits that a distribution gives, on the days it was not fitted to, on single sections, by congestion](figures/family-limits.png)
 
-**Figure 2.16.** *How many buses are really beyond the limits that a distribution gives, on the days it was not fitted to, on single sections, by the usual congestion of the hour. (a) The share of buses faster than the distribution's limit for the fastest 5%; (b) the share slower than its limit for the slowest 5%; (c), (d) the same for the fastest and the slowest 1%. A perfect distribution gives the dashed line (*where it should be*). *One lognormal*, a mixture of *two lognormals* and the *normal* distribution are fitted to the buses of every other day and judged on the days between. A case is one section at one hour of the day, over all days. Each dot is the share over all cases at that usual congestion, each case weighted by its number of buses. Each vertical line holds 80% of the cases, from the 10th to the 90th percentile; lines that reach the top of a panel go on beyond it. The usual congestion of an hour is the median, over its buses, of how slow the other buses of the same half hour of that day were: their typical travel time divided by the section's free-road time, the time of its quickest half hours.*
+**Figure 2.16.** *How many buses are really beyond the limits that a distribution gives, on the days it was not fitted to, on single sections, by congestion. (a) The share of buses faster than the distribution's limit for the fastest 5%; (b) the share slower than its limit for the slowest 5%; (c), (d) the same for the fastest and the slowest 1%. A perfect distribution gives the dashed line (*where it should be*). *One lognormal*, a mixture of *two lognormals* and the *normal* distribution are fitted to the buses of every other day and judged on the days between. A case is one section at one level of congestion, over all days and times of day. Each dot is the share over all cases at that congestion, each case weighted by its number of buses. Each vertical line holds 80% of the cases, from the 10th to the 90th percentile; lines that reach the top of a panel go on beyond it. The congestion a bus meets is how slow the other buses of the same half hour of that day were: their typical travel time divided by the section's free-road time, the time of its quickest half hours.*
 
-<sub>Data: [families](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code d5435cbaf855</sub>
+<sub>Data: [families](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code eddfc7bb3d05</sub>
 
-At the slow end, one lognormal isn't bad on average: 3.1 to 5.4% of the buses are slower than its limit for the slowest 5%. But in a heavy jam that limit itself is typically 42 seconds off, against 14 for two lognormals.
+At the slow end, one lognormal isn't bad on average: 3.2 to 5.2% of the buses are slower than its limit for the slowest 5%. But in a heavy jam that limit itself is typically 44 seconds off, against 22 for two lognormals.
 
-The fast end is worse. In the hours that are usually heavily jammed, 2.1% of the buses are faster than its limit for the fastest 1%, and in the half hours that are heavily jammed on their day 2.1%. So you'd miss the bus about twice as often as it says. With two lognormals it's 1.1% and 1.2%, about right.
+The fast end is worse. In a heavy jam, 2.3% of the buses are faster than its limit for the fastest 1%. So you'd miss the bus about twice as often as it says. With two lognormals it's 1.1%, about right.
 
 > **In a heavy jam, more buses are early than a single lognormal says.** ✓ holds
 
 Single sections can be off by much more than the average, as the long lines in the figure show.
 
-The normal distribution goes wrong at both ends. It expects far too many fast buses, and 2.6 to 3.7% of the buses are slower than its limit for the slowest 1%.
+The normal distribution goes wrong at both ends. It expects far too many fast buses, and 2.8 to 3.2% of the buses are slower than its limit for the slowest 1%.
 
 > **The normal distribution makes very slow buses look rarer than they are.** ✓ holds
 
@@ -218,19 +220,21 @@ The normal distribution goes wrong at both ends. It expects far too many fast bu
 
 The median goes up with traffic, of course. What happens to the rest of the shape?
 
-![Figure 2.17. How the shape of the distribution of travel times changes with the usual congestion of the hour, on single sections and on three sections in a row](figures/family-parameters.png)
+![Figure 2.17. How the shape of the distribution of travel times changes with congestion, on single sections and on three sections in a row](figures/family-parameters.png)
 
-**Figure 2.17.** *How the shape of the distribution of travel times changes with the usual congestion of the hour, on single sections and on three sections in a row. All three measures are of the logarithm of the travel time, leaving out the rare buses that are extremely far from the median. (a) The spread: the standard deviation of the log travel time, shown as the percentage it means, that is how much slower than the median a bus one standard deviation above it is. On the typical single section it goes from 0.32 in logs, or 38%, in hours under 1.1 to 0.47 in logs, or 60%, in hours over 2.5. (b) The skewness: above 0, the slow side is longer than the fast side. (c) The excess kurtosis: above 0, the ends are heavier than those of a normal distribution. For a single lognormal, both the skewness and the excess kurtosis of the log would be 0 (black line). Lines with dots show the median case; shaded bands hold the middle half of the cases. A case is one section, or one stretch of three, at one hour of the day, over all days. The usual congestion of an hour is the median, over its buses, of how slow the other buses of the same half hour of that day were: their typical travel time divided by the section's free-road time, the time of its quickest half hours.*
+**Figure 2.17.** *How the shape of the distribution of travel times changes with congestion, on single sections and on three sections in a row. All three measures are of the logarithm of the travel time, leaving out the rare buses that are extremely far from the median. (a) The spread: the standard deviation of the log travel time, shown as the percentage it means, that is how much slower than the median a bus one standard deviation above it is. On the typical single section it goes from 0.32 in logs, or 38%, at a congestion under 1.1 to 0.45 in logs, or 57%, over 2.5. (b) The skewness: above 0, the slow side is longer than the fast side. (c) The excess kurtosis: above 0, the ends are heavier than those of a normal distribution. For a single lognormal, both the skewness and the excess kurtosis of the log would be 0 (black line). Lines with dots show the median case; shaded bands hold the middle half of the cases. A case is one section, or one stretch of three, at one level of congestion, over all days and times of day. The congestion a bus meets is how slow the other buses of the same half hour of that day were: their typical travel time divided by the section's free-road time, the time of its quickest half hours.*
 
-<sub>Data: [families](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code d5435cbaf855</sub>
+<sub>Data: [families](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code eddfc7bb3d05</sub>
 
-It gets wider, from 0.32 on a clear road to 0.47 in a jam (this is the standard deviation of the log). So in a jam it's not only slower, it's also harder to say how long a bus will take, even relative to the longer time. ([7.3](07-next-bus.md#73-are-buses-less-predictable-in-traffic) looks at whether that's the buses or the road.) The shape also tilts: on a clear road the odd ones out are more often slow buses, and in a heavy jam they are more often fast ones.
+It gets wider, from 0.32 on a clear road to 0.45 in a heavy jam (this is the standard deviation of the log). So in a jam it's not only slower, it's also harder to say how long a bus will take, even relative to the longer time. ([7.3](07-next-bus.md#73-are-buses-less-predictable-in-traffic) looks at whether that's the buses or the road.) The shape also tilts: on a clear road the odd ones out are more often slow buses, and in a heavy jam they are more often fast ones.
 
-Over three sections in a row it's narrower, 0.22 to 0.29, and traffic changes it less.
+But few sections are ever heavily jammed, so the two ends of the figure don't show the same sections. To be sure it's the traffic and not the sections, we compared each section with itself. We have 82 sections that we saw both under 1.1 and over 2.5. On 83% of them the spread is larger in the jam, and it typically goes from 0.35 to 0.45. The skewness is lower on 87% of them, and typically goes from +0.23 to -0.37. So it is the traffic.
 
-> **In a jam travel times spread out more, and the odd ones out are more often fast than slow.** ✓ holds
+Over three sections in a row it's narrower, 0.22 to 0.25, and traffic changes it less. We have too few stretches of three sections over 2.5 to show them.
 
-Keep in mind that we could only test busy sections, and nothing rarer than one bus in a hundred. Why there are two groups is the question of [2.7](#27-why-are-there-two-groups-of-buses).
+> **On the same section, travel times spread out more in a heavy jam than on a clear road, and the odd ones out are more often fast than slow.** ✓ holds
+
+Keep in mind that we could only test busy sections, and nothing rarer than one bus in a hundred. Also, the class over 2.5 has no upper end, so some of its spread comes from jams of different sizes put together. Why there are two groups is the question of [2.7](#27-why-are-there-two-groups-of-buses).
 
 ## 2.5 How much would it help to know the road?
 

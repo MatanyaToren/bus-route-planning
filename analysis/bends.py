@@ -7,9 +7,12 @@ X is never seen, only single buses that scatter around it, and that scatter flat
 of one cell, x_i x_k is X^2 on average, and so on up to X^4, and y_j x_i x_k is Y X^2. So the fit uses only products of different buses.
 The certainty comes from leaving out one day at a time.
 
-Two versions: "plain" travel times, and "departures" from what is usual for the half hour, taken from the other days.
 To know how many bends luck alone gives, the same is done on made-up data: the same first section, and a second that follows the straight
 fit, with whole days of real deviations from that fit dealt out again in random order and with random sign.
+
+Or is it just the rush hour, in which both sections get slow for reasons of their own? (`at_the_same_hour`) Pairs that bend on one half of
+the days are looked at on the other half: at the same half hour of the day, how congested is the second section on the days when the first
+one is clear, slow and jammed (AHEAD)? If only the hour counted, it would be the same. Congestion and buses as in next_section.py.
 
 The travel times are those of departures.load (the stretch cache), relative to the free road of departures.usual: the 10th percentile of
 a section's usual levels over the half hours of the day. They are kept in a folder of single passages per day while the script runs,
@@ -23,7 +26,8 @@ import sys
 
 import numpy as np
 import polars as pl
-from departures import CAP, CLIP, LEFT_OUT, VARIANT, Days, along_a_line, load, ordinary_days, rides_of, usual, without_a_common_line
+from departures import BIN_MIN, CAP, CLIP, FIRST_MIN, LEFT_OUT, VARIANT, Days, along_a_line, load, ordinary_days, rides_of, usual, without_a_common_line
+from next_section import Q, half_hours, together
 from provenance import save
 from stretches import jackknife, stop_names
 
@@ -66,17 +70,6 @@ def prepare(data: Days, name: str) -> Rides:
         r = rides_of(d).join(sections, on="section_id")
         r.select("s", pl.col("ride_id").hash(), pl.col("bin").cast(pl.Int32), v=((pl.col("x") - pl.col("median")).clip(-CLIP, CLIP) - pl.col("free")).exp()).write_parquet(path)
     return Rides(files)
-
-
-def as_departures(rides, shape):
-    """Each travel time less the mean of the same half hour on the other days."""
-    total, count = (np.zeros(shape) for _ in range(2))
-    for k, r in rides.each():
-        cells = r.group_by("s", "bin").agg(pl.col("v").mean())
-        at = cells["s"].to_numpy(), cells["bin"].to_numpy(), k
-        total[at], count[at] = cells["v"].to_numpy(), 1
-    rest = count.sum(2, keepdims=True) - count
-    return Rides(rides.files, level=np.where(rest >= 5, (total.sum(2, keepdims=True) - total) / np.maximum(rest, 1), np.nan))
 
 
 class Cells:
@@ -182,6 +175,8 @@ def measure(cells, rng, least_cells=CELLS, least_days=DAYS):
                               centre_a=pl.Series(cells.centre[cells.a[found["pair"].to_numpy()]]), centre_b=pl.Series(cells.centre[cells.b[found["pair"].to_numpy()]]))  # fmt: skip
 
 
+AHEAD, LEAST_SAME = [1.25, 1.8], 10  # clear, slow and jammed; half hours with the first section slow (or jammed) and other days at the same time to compare with
+LEAST_SHOWN = 3  # days behind every point of the example
 RISE = 0.3  # a queue ends in a clear rise: the slope where the first section is slow
 
 
@@ -255,12 +250,36 @@ def again(table, shape, one, two):
     for k in (0, 1):
         t = measure(Cells(Rides(table.files, table.which[k::2], table.level), shape, one, two), np.random.default_rng(k), CELLS // 2, DAYS // 2)
         found.append(t.select("pair", z=pl.col("bend") / pl.col("bend_error"), end="slope_slow"))
-    out = []
+    out, picked = [], []
     for first, then in ((0, 1), (1, 0)):
         j = found[first].join(found[then], on="pair", suffix="2")
-        q = j.filter(pl.col("z") > 3, pl.col("end") > RISE)
+        bends = (pl.col("z") > 3) & (pl.col("end") > RISE)
+        q = j.filter(bends)
         out.append({"found": len(q), "again": q.filter(pl.col("z2") > 2).height, "all": len(j), "all_over_2": j.filter(pl.col("z2") > 2).height})
-    return out
+        picked.append({"queues": found[first].filter(bends)["pair"].to_numpy(), "straight": found[first].filter(pl.col("z").abs() < 1)["pair"].to_numpy()})
+    return out, picked
+
+
+def by_hour_and_ahead(cells, first, second, half):
+    """Per pair and half hour of the day, on one half of the days: the second section when the first is clear, slow or jammed (`ahead` 0, 1, 2);
+    n is the number of days."""
+    pairs = pl.DataFrame({"a": first, "b": second}, schema={"a": pl.UInt64, "b": pl.UInt64}).unique()
+    r = together(cells.filter(pl.col("half") == half), pairs).with_columns(ahead=pl.col("now_a").cut(AHEAD).to_physical().cast(pl.Int8), log=pl.col("now_b").log().cast(pl.Float64))
+    return r.group_by("a", "b", "bin", "ahead").agg(m=pl.col("log").mean(), s=pl.col("seconds").mean(), over=(pl.col("now_b") > 1.8).mean(), n=pl.len() / 2)
+
+
+def at_the_same_hour(by):
+    """Per pair, the second section's congestion when the first is slow against clear, and jammed against slow: at any hour, and compared
+    at the same half hour of the day, where every half hour of the day counts by how many days of both kinds it has."""
+    out = []
+    for name, low, high in (("slow", 0, 1), ("jammed", 1, 2)):
+        two = by.filter(pl.col("ahead") == low).join(by.filter(pl.col("ahead") == high), on=["a", "b", "bin"], how="full", coalesce=True, suffix="_high").with_columns(w=(pl.col("n") * pl.col("n_high") / (pl.col("n") + pl.col("n_high"))).fill_null(0))
+        mean = lambda c, w: (pl.col(c) * pl.col(w)).sum() / pl.col(w).sum()
+        g = two.group_by("a", "b").agg(
+            days=pl.col("n_high").filter(pl.col("w") > 0).sum(), weight=pl.col("w").sum(),
+            any_hour=(mean("m_high", "n_high") - mean("m", "n")).exp(), same_hour=(mean("m_high", "w") - mean("m", "w")).exp(), seconds=mean("s_high", "w") - mean("s", "w"), over=mean("over", "w"), over_high=mean("over_high", "w"))  # fmt: skip
+        out.append(g.filter(pl.col("days") >= LEAST_SAME, pl.col("weight") >= LEAST_SAME / 2).with_columns(step=pl.lit(name)))
+    return pl.concat(out)
 
 
 def main():
@@ -272,31 +291,45 @@ def main():
     far = without_a_common_line(data, 8000, 16000, len(a))
     print(f"{len(days)} days, {len(a):,} pairs of neighbours")
     result, kept = {"neighbours": len(a)}, {}
-    for version, table in (("plain", rides), ("departures", as_departures(rides, shape))):
-        for place, one, two in (("ahead", a, b), ("behind", b, a), ("far", *far)):
-            one, two = np.asarray(one), np.asarray(two)
-            t = with_stops(measure(Cells(table, shape, one, two), np.random.default_rng(0)), data)
-            t.write_parquet(OUT / f"bends_{version}_{place}{VARIANT}.parquet")
-            r = result[f"{version}_{place}"] = summary(t)
-            say(f"{version}, the second section is {place}", r)
-            r["again"] = again(table, shape, one, two)
-            print("  found on half of the days, and again on the other half:", *(f"{v['again']} of {v['found']} (of all pairs {v['all_over_2'] / v['all']:.0%})" for v in r["again"]), flush=True)
-            kept[version, place] = t
-    # What the pairs that look like queues do once the usual of the hour is taken off.
-    t = kept["plain", "behind"].join(kept["departures", "behind"].select("pair", day_slope="slope", day_error="bend_error"), on="pair", how="left")
+    for place, one, two in (("ahead", a, b), ("behind", b, a), ("far", *far)):
+        one, two = np.asarray(one), np.asarray(two)
+        t = with_stops(measure(Cells(rides, shape, one, two), np.random.default_rng(0)), data)
+        t.write_parquet(OUT / f"bends_plain_{place}{VARIANT}.parquet")
+        r = result[f"plain_{place}"] = summary(t)
+        say(f"the second section is {place}", r)
+        r["again"], picked = again(rides, shape, one, two)
+        print("  found on half of the days, and again on the other half:", *(f"{v['again']} of {v['found']} (of all pairs {v['all_over_2'] / v['all']:.0%})" for v in r["again"]), flush=True)
+        kept[place] = t, picked
+    t, picked = kept["behind"]
     z = pl.col("bend") / pl.col("bend_error")
-    for name, which in (("queues", (z > 3) & (pl.col("slope_slow") > RISE)), ("straight", z.abs() < 1)):
-        result[f"day_slope_{name}"] = t.filter(which)["day_slope"].median()
-    result["day_bend_error"] = t["day_error"].median()
+    if not VARIANT:
+        half_hour, ids = half_hours(days), data.sections["section_id"].to_numpy().astype(np.uint64)
+        result["same_hour"] = {}
+        for kind in ("queues", "straight"):
+            # picked on the days of one half (the even places, then the odd ones), measured on the other
+            hours = [by_hour_and_ahead(half_hour, ids[b[p[kind]]], ids[a[p[kind]]], 1 - k) for k, p in enumerate(picked)]
+            v = pl.concat([at_the_same_hour(by) for by in hours]).group_by("a", "b", "step").mean()
+            if kind == "queues":  # in full: the pair with the most days to compare at the same half hour, with the section ahead slow and jammed
+                top = v.filter(pl.col("step") == "jammed").sort("weight", "a", descending=True).row(0, named=True)
+                shown = next(h for by in hours if len(h := by.filter(pl.col("a") == top["a"], pl.col("b") == top["b"]))).filter(pl.col("n") >= LEAST_SHOWN).sort("ahead", "bin")
+                code = {int(i): (f, t) for i, f, t in data.sections.select("section_id", "from_code", "to_code").iter_rows()}
+                ends = [stop_names()[c] for c in (*code[top["b"]], code[top["a"]][1])]  # the buses drive from the section behind (b) to the one ahead (a)
+                result["same_hour_example"] = {"stops": ends, **{c: top[c] for c in ("same_hour", "any_hour", "seconds")}, "ahead": [{"hour": (FIRST_MIN + (g["bin"].to_numpy() + 0.5) * BIN_MIN) / 60, "congestion": g["m"].exp().to_numpy(), "days": g["n"].to_numpy()} for _, g in shown.group_by("ahead", maintain_order=True)], "ahead_levels": shown["ahead"].unique().sort().to_list()}
+                print("  example:", ends, {c: round(top[c], 2) for c in ("same_hour", "any_hour", "seconds", "weight")})
+            result["same_hour"][kind] = {}
+            for step in ("slow", "jammed"):
+                g = v.filter(pl.col("step") == step)
+                row = result["same_hour"][kind][step] = {"pairs": g.height, "more": float((g["same_hour"] > 1).mean())} | {c: np.quantile(g[c], Q) for c in ("any_hour", "same_hour", "seconds", "over", "over_high")}
+                print(f"  {kind}, the one ahead {step}: {g.height} pairs; the one behind, same hour {np.round(row['same_hour'], 2)}, any hour {np.round(row['any_hour'], 2)}, seconds {np.round(row['seconds'], 1)}, over 1.8 {row['over'][2]:.0%} -> {row['over_high'][2]:.0%}; more congested in {row['more']:.0%}")
     places, seen = 0, set()
     for r in t.filter((z > 3) & (pl.col("slope_slow") > RISE)).sort(z, descending=True).to_dicts():
         places += not {r["a"], r["b"]} & seen
         seen |= {r["a"], r["b"]}
     result["places"] = places
-    print(f"\n{places} separate places. Share of a day's departure passed on: queues {result['day_slope_queues']:.2f}, straight pairs {result['day_slope_straight']:.2f}")
+    print(f"\n{places} separate places")
     if not VARIANT:
-        result["examples"] = {how: examples(kept["plain", "behind"], how, rides) for how in ("queue", "flatter", "straight")}
-    save(f"bends{VARIANT}", result, __file__, days, LEFT_OUT, cap=CAP, least_buses=LEAST, least_cells=CELLS, least_days=DAYS, least_spread=SPREAD, rise=RISE)
+        result["examples"] = {how: examples(t, how, rides) for how in ("queue", "flatter", "straight")}
+    save(f"bends{VARIANT}", result, __file__, days, LEFT_OUT, cap=CAP, least_buses=LEAST, least_cells=CELLS, least_days=DAYS, least_spread=SPREAD, rise=RISE, ahead=AHEAD, least_same_hour=LEAST_SAME, least_shown=LEAST_SHOWN)
 
 
 if __name__ == "__main__":

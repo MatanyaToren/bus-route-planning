@@ -76,3 +76,6 @@ so that runs in the main tree keep their code. New caches go to new folders, so 
 - Ruling: one numbering of the sections per process (`stretches.sections()`, cached), used by every analysis script — new days can add
   patterns while a run goes on — cost if wrong: none known.
 - Ruling: CAP left out of the cache's VERSION (the cache keeps raw times; CAP is applied when read) — the CAP=4 runs no longer rebuild it.
+- 19 Dec 2026: everything run on 54 days, journal built, all conclusions hold. Chapters 3, 4, 6 and 7 measured again by actual congestion
+  (same_hour_or_level, same_hour, next_section, meeting_sections, later; spread_ahead removed). Merged into stage1-data-pipeline; the old
+  caches (data/analysis/runs, predict, cache/<number>.parquet, meet_*.parquet) deleted. Left: 5.3 and the main view of 2.4.

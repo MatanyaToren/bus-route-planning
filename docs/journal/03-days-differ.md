@@ -2,87 +2,66 @@
 
 # 3. How days differ
 
-The same road at the same hour can be fine on Monday and terrible on Tuesday. How big are these differences, where do they happen, and how long do they last?
+Say all we know is the section and the time, as when we plan a trip for next week. The same road at the same hour can be fine on Monday and terrible on Tuesday. How big are these differences, can we see them coming, and once there is a jam, how long does it last?
 
-## 3.1 Are the differences real?
+## 3.1 How different can the same hour be?
 
-Say only three buses pass in a half hour, and one of them was held up. The average for that half hour goes up, even though the road was no slower than on other days. With few buses, days will always look different from each other.
+We took each section at each half hour of the day, and compared its mean travel time over 54 days. With few buses, days always look a little different from each other, only because one bus was lucky and another wasn't. We know how much buses of the same half hour differ, so we know how much this luck adds, and we take it off. What's left is the road.
 
-![Figure 3.1. A drawing, not data, of the two reasons why a bus can take longer than usual on a section](figures/deviation-drawing.png)
+![Figure 3.1. How much the same time of day differs from one day to another](figures/same-hour.png)
 
-**Figure 3.1.** *A drawing, not data, of the two reasons why a bus can take longer than usual on a section. The *usual time at this hour* (dashed) is the section's average travel time at each half hour of the day, over all days. The *typical time today* (blue) is what the section takes on one particular day, and each dot is one of the *single buses today*. The red arrow is the day deviation: how much slower or quicker than usual the section is that day, which every bus in that half hour feels. The orange arrow is the scatter: how much one bus differs from the other buses of the same day and half hour, for reasons of its own, such as a red light or a crowded stop.*
+**Figure 3.1.** *How much the same time of day differs from one day to another. (a) The section whose days are furthest apart in its worst half hour of the day (from the 10th to the 90th percentile of the days), from the stop יוסף לישנסקי/דוד סחרוב to the stop בן גוריון/רבינוביץ. Each dot is the mean travel time of the buses in one half hour of one day. (b) The typical difference between days, in seconds, by the time of day: the standard deviation over the days of a section's mean travel time in that half hour, less what the luck of a few buses adds. The line is the typical (median) section, the shaded band holds the middle half of the sections, and a tenth of the sections are above the dashed line. (c) All the times of day at which a section is jammed on at least one day, by the share of the days on which it is. A jam is a half hour with a congestion over 1.8: the travel time of its buses divided by the section's free-road time. A half hour of a day counts when it has at least 5 buses, and a section's time of day when it has at least 20 such days. There are 3,986 sections.*
 
-<sub>Illustration, no data.</sub>
+<sub>Data: [same_hour](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 10a4b1a3236a</sub>
 
-So we don't use averages. We take two different buses from the same half hour of the same day, see how much slower than usual each one was, and multiply the two numbers. If one bus was held up by a red light, that has nothing to do with the other bus, and over many pairs it cancels out. If the whole road was slow, both buses were slow, and that doesn't cancel.
+On most sections, not very. Even in its worst half hour of the day, the typical section differs by 16 seconds between days. But a quarter of the sections differ by more than 40 seconds then, and a tenth by more than 75. The section in (a) is the extreme case. In its worst half hour of the day, its slowest days take at least 15 minutes more than its quickest ones (the 90th percentile of the days against the 10th).
 
-![Figure 3.2. A drawing of two ways to measure how much days differ](figures/pairs-drawing.png)
+> **At the same time of day, the road differs a lot from one day to the next on some sections, and little on most.** ✓ holds
 
-**Figure 3.2.** *A drawing of two ways to measure how much days differ. Each square is one bus on the same section in the same half hour of the day: three on a Sunday (blue) and two on a Monday (orange). (a) An average gives one number per day. It holds the day deviation, plus the part of the buses' scatter that has not averaged out, and that part is larger the fewer buses there are. (b) Instead we take how much slower than usual each bus was, and multiply the numbers of two different buses. Two buses of the same day (red arcs) share the day deviation but not their scatter, so over many pairs the scatter cancels. Two buses of different days (black line) share neither. The mean of their products is the zero point, which is subtracted from the mean over pairs of the same day.*
+**What this means.** For a trip planned days ahead, most of the risk from the road sits on a small part of the sections. A plan has to know which ones.
 
-<sub>Illustration, no data.</sub>
+## 3.2 Does the hour tell us when there will be a jam?
 
-Does it work? We took busy sections and threw away most of the buses. The roads didn't change, so the answer shouldn't either.
+Seldom. Take all the times of day at which a section is ever jammed. On 74% of them it's jammed on fewer than one day in five, and on only 3% of them on more than four days in five ([panel c](#31-how-different-can-the-same-hour-be) above).
 
-![Figure 3.3. How the two ways of measuring answer when buses are thrown away at random](figures/scarcity.png)
+> **The hour seldom tells us for sure that there will be a jam.** ✓ holds
 
-**Figure 3.3.** *How the two ways of measuring answer when buses are thrown away at random. The roads are the busiest section half hours, where 13 buses pass on average. We then kept 50% and 25% of the buses, chosen at random, which leaves 6 and 3.2 buses per half hour. The roads are the same each time, so a good measurement should not change. *From averages* uses the mean of each day's buses; *from pairs of buses* uses products of two different buses of the same day. (a) The typical day deviation: the standard deviation, over days, of how much slower or quicker than usual a section is in a half hour, written as the percentage it means. (b) The correlation of the day deviations of two neighbouring sections, one following the other on a line. In both, what all sections of the city share in that half hour of that day is taken out first. The bars on the estimates from pairs are ± one standard error, from leaving out one day at a time; they are mostly smaller than the dots.*
+It works the other way round too. Say we see a section with a congestion over 2.5. On the typical section, the same time on other days is jammed on 55% of them, and on a quarter of the sections on fewer than 34%.
 
-<sub>Data: [neighbours](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code b6f9e2bb5108</sub>
-
-With 13 buses in a half hour, averages say that days typically differ by 18%. With 3 buses they say 30%. Pairs of buses say 13% both times. So the differences are real, and we use pairs from here on.
-
-> **Days really do differ; it's not just that we have few buses.** ✓ holds
-
-### Why pairs, and not simply more buses?
-
-You asked whether this is just another kind of mean, a geometric one instead of an ordinary one, and why it would be better than looking at a larger population over many days, perhaps at the same level of congestion.
-
-It isn't a mean of travel times at all. It measures how much the road itself changes from day to day. Say the road is 20 seconds slow today, and of two buses one had 30 seconds of bad luck and the other 30 seconds of good luck. They are 50 seconds slower and 10 seconds quicker than usual, and the product is 50 × (−10) = −500. Another pair gives another number. But luck pushes the product up as often as down, so over many pairs it cancels, and what's left is 20 × 20 = 400, the road's part squared.
-
-We do use many days, all 54 of them. But more days don't put more buses into one half hour of one day. If three buses passed on Tuesday at 8:00, then three buses are all we'll ever know about that road at that time. The variance of such averages is the road's variance plus the buses' variance divided by the number of buses. The figure agrees: at all three numbers of buses, what averages see beyond the pairs comes to the same scatter of single buses, 48 to 50%. So one could also subtract that part from the averages and get the same answer. Pairs are only a convenient way to do it, also where each half hour has a different number of buses.
-
-When does it matter? Only when we ask about the road and not about the bus:
-
-- **How much could live data help?** It can tell us about the road, but not about the luck of the next bus. So we need the two apart.
-- **Are neighbouring sections slow together?** Luck hides it. From averages, the correlation between neighbours is 0.28 with 13 buses in a half hour and only 0.16 with 3, on the same roads. From pairs it's 0.37 and 0.36. With averages, a quiet road would seem less tied to its neighbours just because fewer buses drive there.
-
-For the question of how long one bus will take at a given level of congestion, your way is the right one, and pairs don't help. There we take all the buses of a section at that level, over all days, and look at their whole distribution, as in [2.4](02-one-section.md#24-what-distribution-do-travel-times-follow) and [2.9](02-one-section.md#29-when-is-a-bus-minutes-late). That is also what a forecast will need.
-
-## 3.2 Where and when do days differ most?
-
-![Figure 3.4. How much days typically differ, by hour of the day and by how congested the section usually is](figures/deviation-size.png)
-
-**Figure 3.4.** *How much days typically differ, by hour of the day and by how congested the section usually is. The typical day deviation is the standard deviation, over days, of how much slower or quicker than usual a section is in a half hour. It is measured with pairs of buses over all sections, and written as the percentage it means. Bars are ± one standard error, from leaving out one day at a time. (a) By hour of the day. For *without the city-wide part*, we first subtract, in each half hour of each day, the average day deviation of all sections, which is what the whole city shares; *with the city-wide part* keeps it. (b) By the usual congestion of the section in that half hour, separately in five parts of the day, without the city-wide part. Usual congestion is the section's usual travel time at that half hour divided by its free-road time, the time of its quickest half hours. It is measured on the other half of the days, so that one bad day cannot both raise the usual congestion and make the deviation large. Combinations with too little data are not shown.*
-
-<sub>Data: [neighbours](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code b6f9e2bb5108</sub>
-
-In the rush hours, and on roads that are usually congested. At 6:00 days differ by 6%, at 8:00 by 17%. On roads that are usually clear it's 7%, on jammed ones 33%.
-
-> **The more congested a road usually is, the more it differs from day to day.** ✓ holds
-
-Again it's mostly the traffic and not the hour: in (b), the colours lie close together. Only between 6:00 and 7:00 do days differ less than the traffic would suggest.
-
-> **It's the traffic and not the hour that makes days differ.** ✓ holds
+**What this means.** A plan made in advance can't say "there's a jam at 8:00". It can only say how likely one is, section by section. And when we learn from past days, we have to look for days that were as congested as today, not for the same hour ([2.2](02-one-section.md#which-half-hours-of-different-days-can-we-compare)).
 
 ## 3.3 Is it the day of the week?
 
-If it were, two Sundays would be more alike than a Sunday and a Tuesday. They are, but barely: the day of the week explains 5% ±2% of how days differ.
+If it were, two Sundays would be more alike than a Sunday and a Tuesday, at the same time of day. They are, but barely. On the typical section, two days with the same weekday differ by 10.3 seconds, and two days with different ones by 10.5.
 
-> **The day of the week tells us little.** ✓ holds
+> **The day of the week tells us almost nothing.** ✓ holds
 
 We only have 9 to 12 of each weekday, and no Fridays or Saturdays, so this could still change.
 
-## 3.4 If the road is slow now, for how long?
+## 3.4 If there's a jam now, how long does it last?
 
-![Figure 3.5. How well a section's day deviation now tells its day deviation later on the same day](figures/lasting.png)
+We took every half hour with a congestion over 2.5, and looked at the same section later that day.
 
-**Figure 3.5.** *How well a section's day deviation now tells its day deviation later on the same day. Each point is the correlation between the day deviation of a section in one half hour and that of the same section some hours later, over all sections and days, with the part that the whole city shares taken out. *Usually clear at both times*: the usual congestion of the section is under 1.25 at both times. *Usually congested at both times*: it is over 1.5 at both. *All* has every pair of times, also those in which the section goes from usually clear to usually congested in between; such changes are harder to follow, so this line is the lowest. Usual congestion is the usual travel time divided by the free-road time. Bars are ± one standard error, from leaving out one day at a time.*
+![Figure 3.2. How often a section is still jammed some hours after a jam](figures/how-long.png)
 
-<sub>Data: [neighbours](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code b6f9e2bb5108</sub>
+**Figure 3.2.** *How often a section is still jammed some hours after a jam. Each section is measured by itself; lines show the typical (median) section, and shaded bands hold the middle half of the sections. Still jammed means a congestion over 1.8 in that later half hour. (a) After a congestion over 2.5, on the 651 sections that can be measured at all four times, and after 1.8 to 2.5, on 1,449 sections. The dotted lines show how often the same sections are over 1.8 at any time of the day. (b) After a congestion over 2.5 that was seen in the morning or in the afternoon, on the sections seen in both: 93 after half an hour, and 87 after four hours. A level counts for a section when it has at least 20 half hours at it, on at least 10 days.*
 
-Not long. After half an hour the correlation is 0.55, after an hour 0.38, after two hours 0.26. You might think that a jam on a busy road lasts longer than a hiccup on a quiet one, but we see no sign of that.
+<sub>Data: [later](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code d09cad73c4ab</sub>
 
-> **A slow road is mostly back to normal within a few hours, also where there's traffic.** ✓ holds
+Half an hour later it's still jammed in 69% of the cases on the typical section, after an hour in 49%, and after two hours in 26%. After four hours it's 6%. That's less than at any random time (15%), probably because four hours after a rush hour is usually a quiet time.
 
-So looking at live data helps for the next hour or so. For later than that, you might as well go by what's usual.
+> **A heavy jam is often still there an hour later, and mostly gone after four.** ✓ holds
+
+Here the time of day does matter. On the 95 sections that have heavy jams both in the morning and in the afternoon, the morning one is still there an hour later in 49% of the cases and the afternoon one in 61%. After two hours it's 22% and 41%.
+
+> **A jam in the afternoon lasts longer than an equally heavy one in the morning.** ✓ holds
+
+**What this means.** How congested the road is now is worth knowing for a bus in the next hour or two. To say how the road changes from now on, we also need the time of day: the morning rush ends sooner than the afternoon one.
+
+**What this does not show.** We count a half hour as jammed by its mean congestion, and a road that hovers around 1.8 goes in and out of that.
+
+## 3.5 What happened to the pairs of buses?
+
+An earlier version of this chapter measured how days differ with pairs of buses: how much slower than usual each of two buses was, multiplied, and averaged over many pairs. You asked whether that's just another kind of mean, and why it would be better than looking at many more buses over many days, at the same level of congestion.
+
+It wasn't better. It did one thing right: the luck of single buses cancels out. But the same can be done by subtracting what that luck adds, as in 3.1. And it compared each day with the usual time at that hour, which mixes days when the road was clear with days when it was jammed. So chapters 3, 4 and 7 now put together all the buses of a section at the same congestion, over all days, and look at the whole distribution.

@@ -51,10 +51,15 @@ def half_hours(days):
     return pl.concat(out)
 
 
+def section_list(cells):
+    """The sections with measured half hours, one row each with its place `s`, as departures.Days has them."""
+    known = stretches.sections().unique("section_id", keep="first", maintain_order=True).join(cells.select(section_id=pl.col("key").cast(pl.Int64)).unique(), on="section_id")
+    return known.sort("section_id").select("section_id", "length_m", "from_code", "to_code").with_row_index("s")
+
+
 def pairs_of(days, cells):
     """Pairs of sections, by how many sections further along the second one is (0: far apart, without a common line)."""
-    known = stretches.sections().unique("section_id", keep="first", maintain_order=True).join(cells.select(section_id=pl.col("key").cast(pl.Int64)).unique(), on="section_id")
-    s = known.sort("section_id").select("section_id", "length_m", "from_code", "to_code").with_row_index("s")
+    s = section_list(cells)
     d, ids = Days(days, s, None, None, stretches.patterns(), stretches.sections()), s["section_id"].to_numpy().astype(np.uint64)
     out = {n: along_a_line(d, n) for n in STEPS}
     a, b = without_a_common_line(d, *FAR, FAR_PAIRS)
@@ -62,15 +67,19 @@ def pairs_of(days, cells):
     return {n: pl.DataFrame({"a": ids[a], "b": ids[b], "metres": m}).unique(PAIR, keep="first", maintain_order=True) for n, (a, b, m) in out.items()}
 
 
+def part_of_day(bin):
+    """The place in PARTS of a half hour of the day; null outside them."""
+    hour = bin.cast(pl.Int32) * BIN_MIN + FIRST_MIN
+    return pl.coalesce(*(pl.when((hour >= 60 * lo) & (hour < 60 * hi)).then(pl.lit(i, pl.Int8)) for i, (lo, hi) in enumerate(PARTS.values())))
+
+
 def together(cells, pairs):
     """The half hours in which both sections of a pair had enough buses, the first seen by one group of buses and the second by the other."""
-    hour = pl.col("bin").cast(pl.Int32) * BIN_MIN + FIRST_MIN
-    part = pl.coalesce(*(pl.when((hour >= 60 * lo) & (hour < 60 * hi)).then(pl.lit(i, pl.Int8)) for i, (lo, hi) in enumerate(PARTS.values())))
     first = cells.select("bin", "day", "half", "side", a="key", now_a="now")
     second = cells.select("bin", "day", "side", b="key", now_b="now", seconds="seconds")
     r = pairs.select(PAIR).join(first, on="a").join(second.with_columns(side=1 - pl.col("side")), on=["b", "bin", "day", "side"])
     r = r.join(second.select("b", "bin", "day", "side", own="now_b"), on=["b", "bin", "day", "side"], how="left")  # the second section, seen by the first one's group
-    return r.with_columns(first=state_of(pl.col("now_a")), own=state_of(pl.col("own")), part=part)
+    return r.with_columns(first=state_of(pl.col("now_a")), own=state_of(pl.col("own")), part=part_of_day(pl.col("bin")))
 
 
 def at_levels(r):

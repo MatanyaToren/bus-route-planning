@@ -2,7 +2,7 @@
 
 # 6. Roads that meet
 
-Two sections in a row are mostly driven by the same buses. So maybe they're slow together because of the buses, and not because of the road. To find out, we looked at sections that are close to each other but that no line connects.
+Two sections in a row are mostly driven by the same buses. So do jams go from one to the next along any road, or only where the buses go too? To find out, we looked at sections that are close to each other but that no line connects.
 
 ![Figure 6.1. The ways in which two sections can meet, with one real pair for each, drawn to scale (the bar is 100 m)](figures/kinds-drawing.png)
 
@@ -10,21 +10,25 @@ Two sections in a row are mostly driven by the same buses. So maybe they're slow
 
 <sub>Data: [roads_that_meet](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 40b516b30658</sub>
 
-![Figure 6.2. How strongly two sections near each other are slow on the same days, by how their roads meet](figures/meet.png)
+As in [chapter 4](04-neighbours.md#42-when-one-section-is-jammed-is-the-next-one-too), we put together the half hours in which one section had the same congestion, and look at the other section in those half hours, seen by other buses.
 
-**Figure 6.2.** *How strongly two sections near each other are slow on the same days, by how their roads meet. The measure is the correlation of their differences from a usual day: how much slower or quicker than usual each section is in a half hour, with the part that the whole city shares in that half hour taken out. *Usually clear*: both sections have a usual congestion under 1.25; *usually congested*: both have one over 1.5; *all*: every pair. Usual congestion is the section's usual travel time at that half hour divided by its free-road time, the time of its quickest half hours. Bars are ± one standard error, from leaving out one day at a time; a missing dot had too little data. (a) Pairs whose middles are 200 to 400 m apart, for each way of meeting drawn above. (b) Neighbouring sections on the same line, 200 to 400 m apart, by the share of buses that drive both: of the two sections, the share of the buses of the one with fewer buses that also drive the other. From left to right the classes hold 98, 206, 400, 324 and 4,073 pairs.*
+![Figure 6.2. How often a section is jammed when another one 200 to 400 m away has a given congestion in the same half hour](figures/meet.png)
 
-<sub>Data: [roads_that_meet](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 40b516b30658</sub>
+**Figure 6.2.** *How often a section is jammed when another one 200 to 400 m away has a given congestion in the same half hour. The distance is between the middles of the two sections. Jammed means a congestion over 1.8: the travel time of the section's buses divided by its free-road time. The two sections are always seen by different buses. (a) By how the roads of the two sections meet, as drawn above, when the first section is nearly clear (1.1 to 1.25) and when it is over 2.5. Dots show the typical (median) pair and bars the middle half of the pairs; a way of meeting with fewer than 20 pairs at a level is left out. (b) Two sections in a row on the same line, by the share of buses that drive both: of the two sections, the share of the buses of the one with fewer buses that also drive the other. Lines show the typical pair, and shaded bands hold the middle half. At over 2.5 the classes hold 40, 87, 80 and 320 pairs, from 25–50% on; under 25% there are too few.*
 
-Sections that follow each other without sharing a line still go together (0.21 ±0.01), but less than sections on the same line (0.38 ±0.00). Sections that are just close, without touching, go together even less (0.12 ±0.01).
+<sub>Data: [meeting_sections](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code efa12424c8ba</sub>
 
-> **Sections that follow each other go together even if no line connects them, but less.** ✓ holds
+The line makes a big difference. When a section is over 2.5, the next one on the same line is jammed in 38% of the half hours on the typical pair. If one starts where the other ends but no line drives both, it's 14%. That's no more than for two sections that are just close and don't touch at all (13%).
 
-That sounds as if the buses do matter. But look at neighbours on the same line. Some share almost all of their buses, others less than a quarter, and the correlation is about the same: 0.40 and 0.40. So it's the road.
+> **A heavy jam is shared far less often when no line connects the two sections, even if one follows the other.** ✓ holds
 
-> **It's the road that ties sections together, not the buses they share.** ✓ holds
+On the same line too, it matters how many of the buses go on. Where 25 to 50% of them do, a heavy jam is also on the next section in 14% of the half hours. Where nearly all do, it's 45%.
 
-Then why is it weaker when no line connects them? We don't know. If no bus drives from one to the other, maybe few cars do either. Or the cars that turn have their own traffic light.
+> **The more of the buses go on from one section to the next, the more often a heavy jam is on both.** ✓ holds
+
+**What this means.** It can't be the buses themselves, because we look at different buses on the two sections. More likely the buses show us where the traffic goes. Where most lines go straight on, most cars probably do too, and they bring the jam with them. Where many lines turn off, the traffic splits. So the share of common buses is a useful sign of which neighbours share their jams, and we know it for every pair.
+
+**What this does not show.** We don't see the cars, so this explanation is a guess. And the bars are long: within each kind, some pairs share nearly all their heavy jams and others almost none.
 
 ## Do jams back up from one road into another?
 

@@ -1079,74 +1079,72 @@ def same_bus(f):
     return fig
 
 
-@figure("link-by-congestion", "neighbours")
-def link_by_congestion(n):
-    fig, (a, b) = panels(2, w=10.5, h=3.6, sharey=True)
-    x = np.arange(5)
-    dots(a, x, n["close_link_by_state"], JAM, "neighbouring sections"), dots(a, x, n["far_by_state"], GREY, "sections over 8 km apart")
-    dots(a, x, n["check"][1]["by_state"], ORANGE, f"simulated, true value {n['check'][1]['truth']:g}", ls=":")
-    panel(a, "a", "By usual congestion", USUAL_RATIO, "correlation of their differences\nfrom a usual day"), a.set_xticks(x, USUAL), a.axhline(0, color=INK, lw=0.8), a.legend(loc="upper left", fontsize=8.5), a.set_ylim(top=0.66)
-    for p, (row, c) in enumerate(zip(n["link_by_period_state"], PERIOD_COLORS)):
-        dots(b, x + (p - 2) * 0.07, row, c, PARTS_OF_DAY[p], lw=1.2)
-    panel(b, "b", "Neighbours, in each part of the day", USUAL_RATIO, "correlation of their differences\nfrom a usual day"), b.set_xticks(x, USUAL), b.axhline(0, color=INK, lw=0.8)
-    b.legend(title="part of the day", title_fontsize=8.5, ncols=2, fontsize=8.5, loc="lower right", bbox_to_anchor=(1, 0.1))
+FIRST, SECOND = "congestion of one section", "congestion of the next section"
+
+
+def by_first(ax, levels, names, key, color, label, scale=1):
+    """A number of the second section over the pairs, by the congestion of the first: the median pair and the middle half of the pairs."""
+    q = scale * np.array([levels[n][key] for n in names])
+    ax.fill_between(range(len(names)), q[:, 1], q[:, 3], color=color, alpha=0.15, lw=0), ax.plot(range(len(names)), q[:, 2], "o-", color=color, ms=5, mec=PAPER, label=label)
+    ax.set_xticks(range(len(names)), names, rotation=30, ha="right")
+
+
+@figure("next-section", "next_section")
+def next_section(m):
+    fig, ((a, a2), (b, c)) = plt.subplots(2, 2, figsize=(10, 7.4))
+    names, ticks = m["levels"], [1, 1.5, 2, 3, 5, 8]
+    for ax, letter, kind, title in ((a, "a", "reaches", "A pair where jams reach the next section"), (a2, "b", "stays", "A pair where they don't")):
+        e = m["example_" + kind]
+        ax.plot(e["now_first"], e["now_second"], "o", ms=2.4, color=MIDDLE, alpha=0.4, mew=0)
+        ax.set_xscale("log"), ax.set_yscale("log"), ax.set_xlim(0.6, 12), ax.set_ylim(0.6, 12)
+        for axis, labels in ((ax.xaxis, ax.set_xticklabels), (ax.yaxis, ax.set_yticklabels)):
+            axis.set_major_locator(FixedLocator(ticks)), axis.set_minor_locator(NullLocator()), labels([f"{t:g}" for t in ticks])
+        panel(ax, letter, title, FIRST, SECOND)
+    for steps, color, label in (("1", JAM, "the next section"), ("0", GREY, "a section over 8 km away")):
+        by_first(b, m["steps"][steps]["levels"], names, "p50", color, label), by_first(c, m["steps"][steps]["levels"], names, "over18", color, label, 100)
+    b.set_ylim(1, None), b.legend(loc="upper left"), c.set_ylim(0, 100), c.legend(loc="upper left")
+    panel(b, "c", "All pairs: typical congestion", FIRST, "congestion of the other section")
+    panel(c, "d", "All pairs: how often jammed", FIRST, "% of half hours with the other over 1.8")
     return fig
 
 
-@figure("same-pairs", "neighbours")
-def same_pairs(n):
-    fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 3.4), gridspec_kw={"width_ratios": [1, 1.6]})
-    for y, k in enumerate(("same_pairs", "same_hours")):
-        u, v = n[k]["clear"], n[k]["congested"]
-        a.plot([u[0], v[0]], [y, y], color=GREY, lw=2, zorder=1)
-        for q, c, t in ((u, CLEAR, "usually clear"), (v, JAM, "usually congested")):
-            a.errorbar(q[0], y, xerr=q[1], color=c, marker="o", ms=9, mec=PAPER, ls="", label=t if y == 0 else None)
-    a.set_yticks([0, 1], ["same pairs\nof sections", "same rush\nhours"]), a.set_ylim(-0.6, 1.9), a.set_xlim(0, 0.65), a.grid(axis="y", visible=False), a.legend(loc="upper left", ncols=2, fontsize=8)
-    panel(a, "a", "Clear and congested", "correlation of their differences\nfrom a usual day", "what is held the same")
-    h = [int(k) for k in n["link_by_hour"]]
-    dots(b, h, n["link_by_hour"].values(), JAM, "measured"), b.plot(h, list(n["link_by_hour_predicted"].values()), "o--", color=ORANGE, mec=PAPER, label="expected from congestion alone")
-    b.set_ylim(0), b.legend(loc="lower right"), b.set_xticks(range(6, 24, 3), [f"{t}:00" for t in range(6, 24, 3)])
-    panel(b, "b", "By hour of the day", "hour of the day", "correlation of their differences\nfrom a usual day")
+@figure("how-far", "next_section")
+def how_far(m):
+    fig, ax = panels(1, w=7.5, h=3.6)
+    steps = [k for k in m["steps"] if k != "0"]
+    x = [m["steps"][k]["metres"] / 1000 for k in steps]
+    for level, color in (("over 2.5", JAM), ("1.5–1.8", MIDDLE), ("1.1–1.25", CLEAR)):
+        q = 100 * np.array([m["steps"][k]["levels"][level]["over18"] for k in steps])
+        far = 100 * np.array(m["steps"]["0"]["levels"][level]["over18"])
+        ax.fill_between(x, q[:, 1], q[:, 3], color=color, alpha=0.13, lw=0), ax.plot(x, q[:, 2], "o-", color=color, ms=5, mec=PAPER, label=level)
+        ax.plot(4, far[2], "o", color=color, ms=5, mec=PAPER)
+    ax.set_xticks([0, 1, 2, 3, 4], ["0", "1", "2", "3", "over 8,\nno common line"]), ax.set_xlim(0, 4.3), ax.set_ylim(0, None), ax.legend(title="congestion of the first section", title_fontsize=8.5)
+    ax.set_title("How far a jam reaches", loc="left", fontsize=10), ax.set_xlabel("distance along the road between the middles of the two sections (km)"), ax.set_ylabel("% of half hours with\nthe other over 1.8")
     return fig
 
 
-@figure("reach", "neighbours")
-def reach(n):
-    fig, (a, b) = panels(2, w=10.5, h=3.4, sharey=True)
-    x = [r["road_m"] / 1000 for r in n["along"]]
-    dots(a, x, [r["local"] for r in n["along"]], ORANGE, "all"), dots(a, x, [r["clear"] for r in n["along"]], CLEAR, "usually clear"), dots(a, x, [r["congested"] for r in n["along"]], JAM, "usually congested")
-    panel(a, "a", "Sections on the same line", "distance along the road between their middles (km)", "correlation of their differences\nfrom a usual day"), a.axhline(0, color=INK, lw=0.8), a.legend(loc="upper right")
-    y = [np.sqrt(max(r["low"], 100) * r["high"]) / 1000 for r in n["rings"]]
-    dots(b, y, [r["raw"] for r in n["rings"]], GREY, "with the city-wide part"), dots(b, y, [r["local"] for r in n["rings"]], JAM, "without the city-wide part")
-    panel(b, "b", "Sections no line connects", "straight-line distance between their middles (km)", "correlation of their differences\nfrom a usual day")
-    b.set_xscale("log"), b.set_xticks([0.2, 0.5, 1, 2, 5, 10], ["0.2", "0.5", "1", "2", "5", "10"]), b.minorticks_off(), b.axhline(0, color=INK, lw=0.8), b.legend(loc="upper right")
+@figure("hour-or-neighbour", "next_section")
+def hour_or_neighbour(m):
+    fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 4), gridspec_kw={"width_ratios": [1, 1.2]})
+    names = m["levels"]
+    for part, color, label in (("noon", GREEN, "10:00–14:00"), ("afternoon", ORANGE, "14:00–19:00")):
+        by_first(a, m["less_morning"][part], names, "ratio", color, label)
+    a.axhline(1, color=INK, lw=0.8), a.legend(loc="upper left", title="compared with 7:00–10:00", title_fontsize=8.5), a.set_ylim(0.8, 1.4)
+    panel(a, "a", "Same congestion, other part of the day", FIRST, "congestion of the next section,\nrelative to the morning")
+    for way, color, ls, label in (("nothing", GREY, "-", "nothing"), ("first section", MIDDLE, "-", "the neighbour's congestion"), ("time of day", ORANGE, "-", "the half hour of the day"), ("itself", JAM, "-", "its own congestion"), ("itself and first section", RED, ":", "its own and the neighbour's")):
+        b.plot(range(len(names)), [m["forecast"][n][way][2] for n in names], ls=ls, marker="o", ms=4.5, color=color, mec=PAPER, label=label)
+    b.set_xticks(range(len(names)), names, rotation=30, ha="right"), b.set_ylim(0, None), b.legend(loc="upper left", title="what is known", title_fontsize=8.5)
+    panel(b, "b", "Forecasts of the next section", FIRST, "how far off on average (s)")
     return fig
 
 
-@figure("direction", "neighbours")
-def direction(n):
-    fig, ax = panels(1, w=7, h=3.3)
-    rows = n["direction"]
-    x = np.arange(len(rows))
-    dots(ax, x - 0.08, [r["ahead_first"] for r in rows], MIDDLE, "the one ahead now, the one behind later", ls=""), dots(ax, x + 0.08, [r["behind_first"] for r in rows], ORANGE, "the one behind now, the one ahead later", ls="")
-    ax.set_xticks(x, [f"{r['steps']} apart,\n{r['minutes']} min later" for r in rows], fontsize=8.5), ax.axhline(0, color=INK, lw=0.8), ax.legend(loc="upper right")
-    ax.set_title("Which of two sections gets slow first?", loc="left", fontsize=10), ax.set_xlabel("sections apart along the line, and time between the two"), ax.set_ylabel("correlation of their differences\nfrom a usual day")
-    return fig
-
-
-@figure("on-the-day", "neighbours")
-def on_the_day(n):
-    fig, (a, b) = panels(2, w=10.5, h=3.6, sharey=True)
-    kinds = (("usually clear", CLEAR), ("in between", MIDDLE), ("usually congested", JAM))
-    for ax, place in ((a, "neighbours"), (b, "over 8 km apart")):
-        for name, c in kinds:
-            v = n["on_the_day"][f"{place}, {name}"]["bins"]
-            dots(ax, [q["own"][0] for q in v if q], [q["other"] for q in v if q], c, name)
-    for ax, letter, t in ((a, "a", "Neighbouring sections"), (b, "b", "Sections over 8 km apart")):
-        ax.axhline(0, color=INK, lw=0.8), ax.axvline(0, color=INK, lw=0.8), ax.set_ylim(-0.14, 0.27)
-        percent_ticks(ax, "x", [-20, -10, 0, 10, 20, 50, 70]), percent_ticks(ax, "y", [-10, 0, 10, 20, 30])
-        panel(ax, letter, t, "one section: today vs a usual day (%)", "other section: today vs a usual day (%)")
-    a.legend(loc="upper left")
+@figure("which-first", "next_section")
+def which_first(m):
+    fig, axes = panels(2, w=10, h=3.3)
+    edges = np.linspace(0, 100, 21)
+    for ax, letter, what, title, label in ((axes[0], "a", "starts", "Where jams start", "% of jams that start on the section ahead"), (axes[1], "b", "ends", "Where jams clear first", "% of jams that clear first on the section ahead")):
+        ax.bar(edges[:-1], m["which_first"][what]["share"], width=4.6, align="edge", color=MIDDLE), ax.axvline(50, color=INK, lw=0.8, ls=":"), ax.set_xlim(0, 100)
+        panel(ax, letter, title, label, "pairs of sections")
     return fig
 
 

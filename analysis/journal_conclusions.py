@@ -50,6 +50,11 @@ def same_way(r, level):
     return R(r, "same_hour_or_level")["by_level"][level]
 
 
+def nearby(r, steps):
+    """next_section.py: the section this many further along ("0": over 8 km away), by the level of the first one."""
+    return R(r, "next_section")["steps"][steps]["levels"]
+
+
 def width(r):
     """The range that holds 90% of the buses at each congestion now, in logs."""
     return {v["state"]: v["quantiles"][4] - v["quantiles"][0] for v in R(r, "one_section")["shapes"]["by_state"]}
@@ -269,13 +274,18 @@ CONCLUSIONS = {
     "weekday": ("The day of the week tells us little", "it explains less than 15% of how days differ", lambda r: (v := R(r, "neighbours")["weekday_share"])[0] + 2 * v[1] < 0.15),
     "lasting": ("A slow road is mostly back to normal within a few hours, also where there's traffic", "the correlation with later is over 0.45 after half an hour and under 0.3 after two hours, and never clearly higher on congested roads",
         lambda r: (v := {x["minutes"]: x for x in R(r, "neighbours")["lasting"]})[30]["all"][0] > 0.45 and v[120]["all"][0] < 0.3 and not any(clearly(x["congested"], x["clear"]) for x in v.values())),
-    "link_congestion": ("Neighbouring sections are slow together, and more so where there's traffic", "the correlation grows with every level of congestion from 1.1 up, and from 1.25 up it is clearly higher than under 1.1; sections far apart show none; and simulated data with a fixed correlation stays flat",
-        lambda r: rises((v := R(r, "neighbours")["close_link_by_state"])[1:]) and all(clearly(x, v[0]) for x in v[2:]) and max(abs(v[0]) for v in R(r, "neighbours")["far_by_state"] if v) < 0.1 and np.ptp([v[0] for v in R(r, "neighbours")["check"][1]["by_state"]]) < 0.06),
-    "link_same_pairs": ("It's not about the place: the same two sections go together more when they're congested", "for the same pairs, the correlation is higher in their congested hours by over three standard errors", lambda r: clearly(R(r, "neighbours")["same_pairs"]["congested"], R(r, "neighbours")["same_pairs"]["clear"], 3)),
-    "link_not_hour": ("It's not about the hour either, at least from 7:00 to 19:00", "predicted from congestion alone, the correlation is less than 0.07 off at every hour", lambda r: max(abs(R(r, "neighbours")["link_by_hour"][str(h)][0] - R(r, "neighbours")["link_by_hour_predicted"][str(h)]) for h in range(7, 19)) < 0.07),
-    "reach": ("Two sections further on, it's nearly gone", "the correlation two sections apart is less than a third of that between neighbours", lambda r: (v := R(r, "neighbours")["along"])[1]["local"][0] < v[0]["local"][0] / 3),
-    "direction": ("On average slowness moves forward, in the direction of driving", "half an hour and an hour apart, the section behind now and the one ahead later go together more than the reverse, by over two standard errors",
-        lambda r: all(clearly(v["behind_first"], v["ahead_first"]) for v in R(r, "neighbours")["direction"][:2])),
+    "next_jammed": ("When a section is heavily jammed, the next one is jammed much more often than usual, but on the typical pair still less than half of the time", "each pair by itself: on the typical pair, the next section is over 1.8 at least three times as often when the first is over 2.5 as when it is at 1.1 to 1.25, and in under 50% of those half hours; for sections over 8 km apart it rises by under 5 points",
+        lambda r: (v := nearby(r, "1")) and v["over 2.5"]["over18"][2] > 3 * v["1.1–1.25"]["over18"][2] and v["over 2.5"]["over18"][2] < 0.5 and abs(nearby(r, "0")["over 2.5"]["over18"][2] - nearby(r, "0")["1.1–1.25"]["over18"][2]) < 0.05),
+    "next_differs": ("How much of a jam reaches the next section differs a lot from place to place", "when the first section is over 2.5, the next one is over 1.8 in fewer than 15% of the half hours on a quarter of the pairs, and in over 60% on another quarter",
+        lambda r: (v := nearby(r, "1")["over 2.5"]["over18"])[1] < 0.15 and v[3] > 0.6),
+    "next_reach": ("Two sections further on, little of the jam is left on most roads", "when the first section is over 2.5, the typical section two further on is over 1.8 less than half as often as the typical next one", lambda r: nearby(r, "2")["over 2.5"]["over18"][2] < 0.5 * nearby(r, "1")["over 2.5"]["over18"][2]),
+    "next_same_hours": ("At the same congestion of one section, the next one is about as congested in the afternoon as in the morning, on the typical pair", "on the pairs seen in both, the median ratio of afternoon to morning is within 10% of 1 at every level of congestion, and so is that of noon to morning",
+        lambda r: all(abs(x["ratio"][2] - 1) < 0.1 for v in R(r, "next_section")["less_morning"].values() for x in v.values())),
+    "next_itself": ("Once we know how congested a section itself is, its neighbour and the hour add almost nothing", "on days the forecast never saw, adding either one to the section's own congestion takes off less than 3% of the error, on the typical pair at every level",
+        lambda r: all(v[way][2] > 0.97 * v["itself"][2] for v in R(r, "next_section")["forecast"].values() for way in ("itself and first section", "itself and time of day"))),
+    "jam_starts": ("Which of two neighbours jams first depends on the place", "a pair counts as clear when its split is too uneven for chance (2.5% of the pairs would pass by luck in each direction): over 10% of the pairs clearly start ahead, and over 10% clearly behind",
+        lambda r: min((v := R(r, "next_section")["which_first"]["starts"])["surely_ahead"], v["surely_behind"]) > 0.1),
+    "jam_ends": ("Jams more often clear first on the section behind", "over twice as many pairs clearly clear first behind as clearly clear first ahead", lambda r: (v := R(r, "next_section")["which_first"]["ends"])["surely_behind"] > 2 * v["surely_ahead"]),
     "queues": ("In dozens of pairs, the section behind is fine until the one ahead gets really slow, and then it gets slow too, as if a queue backed up into it", "at least 50 pairs, and over four times as many as by chance", lambda r: (v := R(r, "bends")["plain_behind"])["queues"] >= 50 and v["queues"] > 4 * v["queues_by_luck"]),
     "queues_behind": ("It happens mostly behind the slow section, less in front of it, and not between roads far apart", "more than twice as many behind as ahead, and far apart about as many as by chance",
         lambda r: (b := R(r, "bends"))["plain_behind"]["queues"] > 2 * b["plain_ahead"]["queues"] and b["plain_far"]["queues"] <= 1.5 * b["plain_far"]["queues_by_luck"] + 3),
@@ -347,7 +357,6 @@ NUMBERS = {
     "again_found": lambda r: str(sum(v["found"] for v in R(r, "bends")["plain_behind"]["again"])), "again_again": lambda r: str(sum(v["again"] for v in R(r, "bends")["plain_behind"]["again"])),
     "day_again_found": lambda r: str(sum(v["found"] for v in R(r, "bends")["departures_behind"]["again"])), "day_again_again": lambda r: str(sum(v["again"] for v in R(r, "bends")["departures_behind"]["again"])),
     "again_all": percent(lambda r: again(r, "plain_behind")[1]), "change_middle": plain(lambda r: np.median(R(r, "luck")["change"])),
-    "predicted_worst": plain(lambda r: max(abs(R(r, "neighbours")["link_by_hour"][str(h)][0] - R(r, "neighbours")["link_by_hour_predicted"][str(h)]) for h in range(7, 19))),
     "luck_1": plain(lambda r: R(r, "one_section")["runs"]["1"]["all"]["bus"][0] ** 0.5), "luck_8": plain(lambda r: R(r, "one_section")["runs"]["8"]["all"]["bus"][0] ** 0.5),
     "luck_8_alone": plain(lambda r: (R(r, "one_section")["runs"]["1"]["all"]["bus"][0] / 8) ** 0.5),
     "bunching": percent(lambda r: (v := R(r, "one_section")["lines"])["g_same"] / v["g_other"] - 1),
@@ -482,3 +491,10 @@ NUMBERS |= {
     "same_hour_jam_above": seconds(lambda r: same_way(r, "over 2.5")["time of day"]["above"][2]),
     "same_level_jam_closer": percent(lambda r: same_way(r, "over 2.5")["closer"]),
 }
+NUMBERS |= {
+    f"next_{name}{at}": percent(lambda r, steps=steps, level=level, i=i: nearby(r, steps)[level]["over18"][i])
+    for name, steps, level in (("clear", "1", "1.1–1.25"), ("jam", "1", "over 2.5"), ("two_jam", "2", "over 2.5"), ("eight_jam", "8", "over 2.5"), ("far_clear", "0", "1.1–1.25"), ("far_jam", "0", "over 2.5"))
+    for at, i in (("", 2), ("_low", 1), ("_high", 3))
+}
+NUMBERS |= {"next_hours_most": percent(lambda r: max(abs(x["ratio"][2] - 1) for v in R(r, "next_section")["less_morning"].values() for x in v.values()))}
+NUMBERS |= {"next_times": lambda r: f"{nearby(r, "1")["over 2.5"]["over18"][2] / nearby(r, "1")["1.1–1.25"]["over18"][2]:.0f}"}

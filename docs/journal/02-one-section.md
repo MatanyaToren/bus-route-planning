@@ -74,7 +74,7 @@ Over all sections, it depends on the traffic. Up to a congestion of 1.5 the two 
 
 **What this means.** The jams are what makes people late, and there the time of day puts jammed and clear days together. So from here on we compare half hours of different days by their congestion. We use the time of day only when the question is what it tells us in advance, or to check whether it still matters at the same congestion.
 
-**What this does not show.** Even at the same congestion, heavily jammed half hours still differ by 49 seconds. One reason is that the class over 2.5 has no upper end. Some older entries, in chapters 3 to 7, still compare with the usual time at that half hour of the day. They are being measured again.
+**What this does not show.** Even at the same congestion, heavily jammed half hours still differ by 49 seconds. One reason is that the class over 2.5 has no upper end. Some older entries, in chapters 3 and 5 to 7, still compare with the usual time at that half hour of the day. They are being measured again.
 
 ### When and where is there traffic?
 

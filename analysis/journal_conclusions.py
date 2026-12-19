@@ -465,3 +465,6 @@ NUMBERS |= {
     "meet_pairs": lambda r: in_words(len(R(r, "roads_that_meet")["examples"])),
     "meet_slopes": lambda r: _and(f"({'abcdef'[i]}) {v['slope_clear']:+.2f} to {v['slope_slow']:+.2f}" for i, v in enumerate(R(r, "roads_that_meet")["examples"])),
 }
+
+# Chapter 3: how much single buses scatter, worked out from the gap between the averages' answer and the pairs' at each number of buses.
+NUMBERS |= {"scatter_implied": lambda r: span([100 * np.expm1(np.sqrt((v["plain_size"] ** 2 - v["size"][0] ** 2) * v["buses"])) for v in R(r, "neighbours")["scarcity"]]) + "%"}

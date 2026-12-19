@@ -34,6 +34,21 @@ With 13 buses in a half hour, averages say that days typically differ by 18%. Wi
 
 > **Days really do differ; it's not just that we have few buses.** ✓ holds
 
+### Why pairs, and not simply more buses?
+
+You asked whether this is just another kind of mean, a geometric one instead of an ordinary one, and why it would be better than looking at a larger population over many days, perhaps at the same level of congestion.
+
+It isn't a mean of travel times at all. It measures how much the road itself changes from day to day. Say the road is 20 seconds slow today, and of two buses one had 30 seconds of bad luck and the other 30 seconds of good luck. They are 50 seconds slower and 10 seconds quicker than usual, and the product is 50 × (−10) = −500. Another pair gives another number. But luck pushes the product up as often as down, so over many pairs it cancels, and what's left is 20 × 20 = 400, the road's part squared.
+
+We do use many days, all 54 of them. But more days don't put more buses into one half hour of one day. If three buses passed on Tuesday at 8:00, then three buses are all we'll ever know about that road at that time. The variance of such averages is the road's variance plus the buses' variance divided by the number of buses. The figure agrees: at all three numbers of buses, what averages see beyond the pairs comes to the same scatter of single buses, 48 to 50%. So one could also subtract that part from the averages and get the same answer. Pairs are only a convenient way to do it, also where each half hour has a different number of buses.
+
+When does it matter? Only when we ask about the road and not about the bus:
+
+- **How much could live data help?** It can tell us about the road, but not about the luck of the next bus. So we need the two apart.
+- **Are neighbouring sections slow together?** Luck hides it. From averages, the correlation between neighbours is 0.28 with 13 buses in a half hour and only 0.16 with 3, on the same roads. From pairs it's 0.37 and 0.36. With averages, a quiet road would seem less tied to its neighbours just because fewer buses drive there.
+
+For the question of how long one bus will take at a given level of congestion, your way is the right one, and pairs don't help. There we take all the buses of a section at that level, over all days, and look at their whole distribution, as in [2.4](02-one-section.md#24-what-distribution-do-travel-times-follow) and [2.9](02-one-section.md#29-when-is-a-bus-minutes-late). That is also what a forecast will need.
+
 ## 3.2 Where and when do days differ most?
 
 ![Figure 3.4. How much days typically differ, by hour of the day and by how congested the section usually is](figures/deviation-size.png)

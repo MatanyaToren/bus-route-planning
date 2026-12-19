@@ -20,7 +20,7 @@ Both sides matter. If the bus is slow, you arrive late. If it's faster than you 
 
 ![[ahead-limit]] How a forecast with a fixed margin fares, by how much slower or quicker than usual the previous half hour's buses were (across, as in the figure above). The forecast is the best straight line from that number to the next bus's time. Its margin is fixed: the limits are set so that, over all cases together, 5% of the next buses are slower and 5% faster than it allows. Each line is one kind of section, with its own line and margin: *usually clear* (usual congestion under 1.25), *in between*, and *usually congested* (over 1.5). (a) The share of the next half hour's buses that are slower than the margin allows; if a fixed margin were right, it *should be 5%* everywhere. (b) The share that are faster than it allows. (c) The width the margin needed: the root mean square error of the forecast, divided by the usual spread of the buses on the same sections and half hours on the other days; 1 is the *usual width*.
 
-Most of the time it's fine. But after unusually slow buses, {{=over_clear}} of the next ones are too slow for it on clear roads, {{=over_between}} on average ones and {{=over_jam}} on congested ones. That's two to four times as many as promised, and just when you'd want to rely on it.
+Most of the time it's fine. But after unusually slow buses, {{=over_clear}} of the next ones are too slow for it on clear roads, {{=over_between}} on average ones and {{=over_jam}} on congested ones. That's two to three times as many as promised, and just when you'd want to rely on it.
 
 {{holds:fixed_width}}
 
@@ -42,7 +42,7 @@ That may sound odd after [2.4](02-one-section.md#what-changes-when-theres-traffi
 
 {{holds:luck_share}}
 
-This doesn't quite agree with [2.5](02-one-section.md#percent-or-seconds). There, on each section by itself, buses differ by less than a fixed percentage when the section is slow, so as a percentage they should differ less in a jam. Here, each section's jammed hours against its own clear ones (panel c of the figure above), the typical ratio is {{=change_middle}}, only a little under 1. The two don't measure the same thing: here congestion is how the road is on that day, there how it usually is at that time of day, and the pairs of buses are chosen differently. We haven't found out yet which of these makes the difference.
+This agrees well with [2.5](02-one-section.md#percent-or-seconds), where buses on one section also differ by close to a fixed percentage. The two are not exactly the same. Here, with each section's jammed hours against its own clear ones (panel c of the figure above), the typical ratio is {{=change_middle}}, so as a percentage buses differ slightly more in a jam. There it would be slightly less. But here congestion is how the road is on that day, and there it's how it usually is at that time of day, and the pairs of buses are chosen differently. We haven't checked which of these makes the small difference.
 
 There's one exception: jams in places where there usually aren't any. There, buses differ {{luck:usually clear/over +0.40/own|.2f}} times as much as they normally do on that section. Where jams are normal, it's {{luck:usually congested/over +0.40/own|.2f}} times, so no real change.
 

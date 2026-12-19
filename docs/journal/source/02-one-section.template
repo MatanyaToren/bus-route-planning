@@ -28,7 +28,7 @@ The median changes by {{=hour_range_all}} between the fastest and the slowest ho
 
 {{holds:hour_is_congestion}}
 
-Panel (b) shows how unsure we are about a single bus, relative to its travel time. That stays about the same until the road gets badly jammed, and then it grows.
+Panel (b) shows how unsure we are about a single bus, relative to its travel time: how many times longer the slow end of the range takes than the fast end. On a nearly free road that's {{=range_clear}} times, and at a congestion of 1.25 to 1.5 only a little more, {{=range_middle}}. Beyond that it keeps growing, up to {{=range_jam}} times over 2.5.
 
 {{holds:width_congestion}}
 
@@ -120,7 +120,7 @@ If a distribution says that only 1% of the buses are faster than some time, is t
 
 At the slow end, one lognormal isn't bad on average: {{=late_one}}% of the buses are slower than its limit for the slowest 5%. But in a heavy jam that limit itself is typically {{=late_s_one}} seconds off, against {{=late_s_two}} for two lognormals.
 
-The fast end is worse. In the hours that are usually heavily jammed, {{=early_one}}% of the buses are faster than its limit for the fastest 1%. In the half hours that are heavily jammed on their day it's {{=early_one_level}}%. So you'd miss the bus one and a half to more than two times as often as it says. With two lognormals it's {{=early_two}}% and {{=early_two_level}}%.
+The fast end is worse. In the hours that are usually heavily jammed, {{=early_one}}% of the buses are faster than its limit for the fastest 1%, and in the half hours that are heavily jammed on their day {{=early_one_level}}%. So you'd miss the bus about twice as often as it says. With two lognormals it's {{=early_two}}% and {{=early_two_level}}%, about right.
 
 {{holds:family_early}}
 
@@ -208,7 +208,7 @@ An average from fewer than {{=pred_least_buses}} buses is replaced by the next c
 
 ![[predict]] Forecasts of the travel time of one bus on one section, learnt on half of the days and judged on the other half. (a) Each row is one forecast: the section's average for that half hour of the day, for that line, or for both; then adding how slow the previous buses on the section were, how slow this bus was on its own last sections, both, and the time since the previous bus of its line. The dot is the share of the section's variance that the forecast removes on the typical section; the thick bar holds the middle half of the sections and the thin line 80% of them. *Error left*: the root mean square error on the typical section. (b) The same within one level of congestion of the half hour, starting from the section's average at that level and adding the line, the half hour, or everything in (a). Below 0, the addition makes the forecast worse on unseen days. Solid lines show the typical (median) section; shaded bands hold the middle half of the sections. Congestion of a half hour is the typical travel time of the other buses on the section in that half hour, divided by the section's free-road time.
 
-On the typical section, the half hour of the day removes {{predict:share/the hour/2|.0%}} of the variance, and the line alone only {{predict:share/the line/2|.1%}}. Line and half hour together remove {{predict:share/line and hour/2|.0%}}. What we see on the way adds a little: the last buses before it add another {{=pred_gain_road}} of the variance, and the bus's own last sections {{=pred_gain_ride}}. With both it's {{predict:share/+ road and ride/2|.0%}}, and the gap to the last bus adds nothing more. In seconds, the typical error goes from {{predict:seconds/the section/2|.1f}} to {{predict:seconds/+ road, ride and gap/2|.1f}} seconds. Sections differ a lot: on a tenth of them the best forecast removes more than {{predict:share/+ road, ride and gap/4|.0%}}, and on a quarter less than {{predict:share/+ road, ride and gap/1|.0%}}.
+On the typical section, the half hour of the day removes {{predict:share/the hour/2|.0%}} of the variance, and the line alone only {{predict:share/the line/2|.1%}}. Line and half hour together remove {{predict:share/line and hour/2|.0%}}. The last buses before it add a little, another {{=pred_gain_road}} of the variance. How slow the bus itself was on its last sections, compared with the buses around it, adds almost nothing ({{=pred_gain_ride}}). With both it's {{predict:share/+ road and ride/2|.0%}}, and the gap to the last bus adds hardly anything more. In seconds, the typical error goes from {{predict:seconds/the section/2|.1f}} to {{predict:seconds/+ road, ride and gap/2|.1f}} seconds. Sections differ a lot: on a tenth of them the best forecast removes more than {{predict:share/+ road, ride and gap/4|.0%}}, and on a quarter less than {{predict:share/+ road, ride and gap/1|.0%}}.
 
 {{holds:predict_hour}}
 
@@ -232,13 +232,15 @@ We checked that on each section by itself. For every half hour of the day we too
 
 ![[fair-percent]] Whether buses differ by a fixed percentage of the travel time or by a fixed number of seconds. (a) Three sections, each dot one half hour of the day: the mean travel time in that half hour, and the spread between buses close in time, that is the standard deviation of the travel time between buses at most {{in_seconds:settings/near_minutes|d}} minutes apart, both in seconds on log scales. The *fitted line* is a straight line on these log scales, weighted by the number of pairs of buses close in time, and the legend gives its slope. The dotted line, *fixed percentage*, has slope 1. The three sections stand at about the 10th, 50th and 90th percentile of all slopes. They run from the stop {{in_seconds:1/seconds/examples/0/stops/0|s}} to the stop {{in_seconds:1/seconds/examples/0/stops/1|s}} (green), from the stop {{in_seconds:1/seconds/examples/1/stops/0|s}} to the stop {{in_seconds:1/seconds/examples/1/stops/1|s}} (blue), and from the stop {{in_seconds:1/seconds/examples/2/stops/0|s}} to the stop {{in_seconds:1/seconds/examples/2/stops/1|s}} (purple). (b) The slope of every section whose slope is known to within 0.2 (one standard error): {{in_seconds:1/seconds/slopes/known|,}} single sections, {{in_seconds:3/seconds/slopes/known|,}} stretches of 3 sections in a row and {{in_seconds:8/seconds/slopes/known|,}} of 8. A slope of 1 means that buses differ by a fixed percentage of the travel time (*fixed percentage*), and a slope of 0 that they differ by a fixed number of seconds (*fixed seconds*). Slopes beyond the ends of the axis are counted in the end bins. A half hour counts when it has at least {{=least_pairs}} pairs of buses close in time, and a section when its slowest half hour takes at least {{=slowest_over_quickest}} times as long as its quickest.
 
-Neither unit is right. On the typical section the slope is {{in_seconds:1/seconds/slopes/quantiles/2|.2f}}: when the section takes twice as long, buses differ by {{=double_1}} more seconds, not by twice as many. Over 3 and 8 sections the typical slope is {{in_seconds:3/seconds/slopes/quantiles/2|.2f}} and {{in_seconds:8/seconds/slopes/quantiles/2|.2f}}. The sections differ here as well: half of them are between {{in_seconds:1/seconds/slopes/quantiles/1|.2f}} and {{in_seconds:1/seconds/slopes/quantiles/3|.2f}}.
+On one section, a fixed percentage is nearly right. The slope on the typical section is {{in_seconds:1/seconds/slopes/quantiles/2|.2f}}: when the section takes twice as long, buses differ by {{=double_1}} more seconds, where a fixed percentage would make it 100%. The sections differ here as well. Half of them are between {{in_seconds:1/seconds/slopes/quantiles/1|.2f}} and {{in_seconds:1/seconds/slopes/quantiles/3|.2f}}, so there are many on both sides of 1.
 
-{{holds:not_percent}}
+Over several sections in a row it isn't right. The typical slope is {{in_seconds:3/seconds/slopes/quantiles/2|.2f}} over 3 sections and {{in_seconds:8/seconds/slopes/quantiles/2|.2f}} over 8. When 3 sections together take twice as long, buses differ by only {{=double_3}} more seconds.
+
+{{holds:percent}}
 
 A slope under 1 would follow if part of the difference between buses is a fixed number of seconds. A red light costs about the same seconds on a fast road and on a slow one, and so do our errors in the stop times. We haven't checked that this is the reason.
 
-So we give results in seconds from now on, and in percent only where we say why. And the percent results in the rest of this journal should be read with this in mind: in a jam, a fixed percentage overstates how much buses differ.
+So we give results in seconds from now on, and in percent only where we say why. And the percent results in the rest of this journal should be read with this in mind: on a single section a fixed percentage is close, but over several sections it overstates how much buses differ in a jam.
 
 ### Why one average over all sections misled us
 
@@ -300,7 +302,7 @@ On some sections yes, for example on the busiest one. But in general no. If we t
 
 Here we take together the half hours of a section that have the same level of congestion on their day (as in [2.5](#buses-at-the-same-level-of-congestion)), because one hour of a single line has too few buses. But that level is an average over half an hour. If the road jams and clears within it, we'd still get a mix.
 
-If that were the reason, two buses shortly after each other would nearly always be in the same group. They aren't. After a slow bus, the next one of the same line within 10 minutes is slow in {{two_groups:same_luck/after_slow|.0%}} of the cases. But after a quick one it's slow nearly as often, in {{two_groups:same_luck/after_quick|.0%}}. And clear roads, where there's nothing to jam, show two groups more often than any others.
+If that were the reason, two buses shortly after each other would nearly always be in the same group. They aren't. After a slow bus, the next one of the same line within 10 minutes is slow in {{two_groups:same_luck/after_slow|.0%}} of the cases. After a quick one that still happens in {{two_groups:same_luck/after_quick|.0%}}. And clear roads, where there's nothing to jam, show two groups at least as often as jammed ones: in {{two_groups:by_state/under 1.1/intervals|.0%}} of the cases under 1.1, and in {{two_groups:by_state/over 2.5/intervals|.0%}} over 2.5.
 
 {{holds:groups_not_jams}}
 
@@ -401,13 +403,13 @@ So why does bunching explain so little? Because a few seconds is small next to t
 
 We can't say that. All we know is that the line, the gaps and the ride, as we measure them, don't explain it. "The rest" is three things together:
 
-- **Traffic lights.** Two buses a whole cycle apart have a correlation of {{=pair_cycle}}, so at least about a sixth of it is the light. A light is only luck to someone who doesn't know its timing.
+- **Traffic lights.** Two buses a whole cycle apart have a correlation of {{=pair_cycle}}, so at least about that share of it is the light. A light is only luck to someone who doesn't know its timing.
 - **Things we haven't looked at**, like the driver, or how many people get on apart from what the gap tells us.
 - **Our own errors.** Two buses less than 10 seconds apart meet nearly the same road and the same light, and still the correlation is only {{=pair_now}}. Part of that gap must be errors in our stop times. They also make the line, the gaps and the ride look less useful than they are.
 
 How large is it in practice? On the typical section, buses of the same half hour differ by about {{bus_differences:runs/1/by_level/within_s/under 1.25/2|.0f}} seconds on a clear road, where the section takes {{bus_differences:runs/1/by_level/median_s/under 1.25/2|.0f}}. Over {{bus_differences:settings/runs/1|d}} sections it's about {{bus_differences:runs/8/by_level/within_s/under 1.25/2|.0f}} seconds on a ride of {{=ride_8_min}} minutes. And one bus in ten is off by more: at least {{bus_differences:runs/8/by_level/q90_after_s/under 1.25/2|.0f}} seconds there, even after using all we can guess.
 
-To find out how much is really luck, we first have to fix the stop times, and then do this again.
+To find out how much is really luck, we first have to take out the errors in the stop times, which are different at every stop ([1.2](01-data.md#what-distribution-does-the-true-stop-time-follow)).
 
 This is about how a bus differs from the others around it. It doesn't mean live data is useless. Live data tells us how the road is, and on congested roads that's most of it ([2.5](#25-how-much-would-it-help-to-know-the-road)).
 
@@ -449,7 +451,7 @@ On a clear road the lines' 95% limits differ by {{=differs_1_line_limit_95_clear
 
 {{holds:differs_jam}}
 
-So, in seconds, lines and half hours of the day differ more in a jam. One caution: the class over 2.5 has no upper end, so its half hours can still differ a lot in how jammed they are, and part of what looks like the hour or the line there may be that. In heavy congestion there are few sections with enough buses of several lines, so the middle half of the sections reaches below zero there.
+So, in seconds, lines and half hours of the day differ more in a jam. Two cautions. The class over 2.5 has no upper end, so its half hours can still differ a lot in how jammed they are, and part of what looks like the hour or the line there may be that. And each level is measured on the sections that have enough buses at that level, so the jammed sections are not all the same ones as the clear ones. In heavy congestion there are few sections with enough buses of several lines, so the middle half of the sections reaches below zero there.
 
 ### Real, but can we use it?
 

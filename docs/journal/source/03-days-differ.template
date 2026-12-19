@@ -38,7 +38,7 @@ If it were, two Sundays would be more alike than a Sunday and a Tuesday. They ar
 
 {{holds:weekday}}
 
-We only have seven or eight of each weekday, and no Fridays or Saturdays, so this could still change.
+We only have {{=weekdays}} of each weekday, and no Fridays or Saturdays, so this could still change.
 
 ## 3.4 If the road is slow now, for how long?
 

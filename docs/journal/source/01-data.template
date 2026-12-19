@@ -48,7 +48,7 @@ Some of that could be real: waiting that was hidden before now counts in the rig
 
 **What this means.** We keep the new times, because the old ones were wrong on average, and that would go into every section's usual time. But a single stop time after a long gap can be far off. This is one more reason to give the model the uncertainty of each stop time, and to let it grow with the gap.
 
-All the results in this journal were made again with the new times on 18 December. Where that changed a conclusion, it's in the [corrections](08-corrections.md).
+All the results in this journal were made again with the new times. Where that changed a conclusion, it's in the [corrections](08-corrections.md).
 
 ### Buses that waited between two reports
 
@@ -122,4 +122,4 @@ We collected {{=days_left_out}} more days and dropped them. One is in Hanukkah, 
 
 ![[timed-by-hour]] The same data by hour of the day, on the {{=days_used}} days we used. Each ride counts in the hour it starts. (a) The number of bus rides that start in each hour. (b) The share of the planned stops of those rides that got a stop time. The line is the median day, and the band holds 80% of the days, from the 10th to the 90th percentile. In (a) the days are so alike that the band is hidden behind the line.
 
-Keep in mind that this is all autumn and early winter, with no Fridays, Saturdays or school holidays. All the days are listed in the [appendix](10-days.md).
+Keep in mind that this is all autumn and early winter, with no Fridays, Saturdays or holidays. We didn't collect the days around the autumn holidays, so there is a gap there. All the days are listed in the [appendix](10-days.md).

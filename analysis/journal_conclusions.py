@@ -4,6 +4,8 @@ CONCLUSIONS: name -> (what it says, the condition in words, the condition itself
 When days are added and everything runs again, a conclusion whose condition fails is shown as not holding.
 """
 
+from datetime import date
+
 import numpy as np
 
 WHERE = ["usually clear (under 1.25)", "in between", "usually congested (over 1.5)"]
@@ -41,6 +43,11 @@ def hidden_error(r, part, key="middle"):
 def middle_by_both(r, state, periods=DAYTIME):
     """The middle bus at one congestion now, in different parts of the day (log, against a free road)."""
     return [r["one_section"]["result"]["shapes"]["by_both"][state][p]["quantiles"][2] for p in periods]
+
+
+def width(r):
+    """The range that holds 90% of the buses at each congestion now, in logs."""
+    return {v["state"]: v["quantiles"][4] - v["quantiles"][0] for v in R(r, "one_section")["shapes"]["by_state"]}
 
 
 def hour_range(r, periods=DAYTIME):
@@ -195,8 +202,8 @@ CONCLUSIONS = {
         "from 7:00 to 19:00, on equally congested roads (1.1 to 1.8), the medians of the three parts of the day are less than 8% apart",
         lambda r: hour_range(r) < 0.08,
     ),
-    "width_congestion": ("Relative to their travel time, buses are about equally predictable until the road is badly jammed", "the range that holds 90% of the buses (in logs) varies by less than 17% for a congestion of 1 to 1.8, and is over 1.3 times as wide above 2.5",
-        lambda r: (w := {v["state"]: v["quantiles"][4] - v["quantiles"][0] for v in R(r, "one_section")["shapes"]["by_state"]}) and max(w[s] for s in ("1–1.1", "1.1–1.25", "1.25–1.5", "1.5–1.8")) / min(w[s] for s in ("1–1.1", "1.1–1.25", "1.25–1.5", "1.5–1.8")) < 1.17 and w["over 2.5"] > 1.3 * w["1.25–1.5"]),
+    "width_congestion": ("Relative to their travel time, buses are about equally predictable up to a congestion of about 1.5, and less and less beyond that", "the range that holds 90% of the buses (in logs) varies by less than 10% for a congestion of 1 to 1.5, grows with every class above that, and is over 1.3 times as wide above 2.5 as at 1.25 to 1.5",
+        lambda r: (w := width(r)) and max(w[s] for s in ("1–1.1", "1.1–1.25", "1.25–1.5")) / min(w[s] for s in ("1–1.1", "1.1–1.25", "1.25–1.5")) < 1.1 and w["1.25–1.5"] < w["1.5–1.8"] < w["1.8–2.5"] < w["over 2.5"] and w["over 2.5"] > 1.3 * w["1.25–1.5"]),
     "family": (
         "Two lognormals mixed together describe the travel times about as well as anything could, except in the hours that are usually heavily jammed",
         "taking each hour by itself, on one section and on three, at every usual congestion up to 2.5, their largest error is at most 0.5 points above that of a smoothed histogram of the other days; and also above 2.5 when half hours of the same congestion on their day are taken together",
@@ -230,8 +237,8 @@ CONCLUSIONS = {
     "level_bus": ("At the same level of congestion, buses on the same road differ several times more than half hours, hours of the day or lines do", "on the same sections at the four levels under 1.8, each half hour's level set by other buses than those measured: on the typical section, two buses at most 5 minutes apart differ at least 2.5 times as much, in seconds, as half hours, hours or lines at that level",
         lambda r: all((v := at_level(r))[s]["close"][2] > 2.5 * max(v[s][k][2] for k in ("between", "hour", "line")) for s in STATES[:4])),
     "predict_hour": ("Of what we know in advance, the half hour of the day tells most about a bus's travel time, and its line alone hardly anything", "on days not learnt from, on the typical section, the average at that half hour removes over 5 times as much of the variance as the line's average", lambda r: pred(r, "the hour") > 5 * pred(r, "the line")),
-    "predict_live": ("The last buses before it and the bus's own last sections each add a little to the forecast", "on the typical section, each adds at least 1 point to the forecast from line and half hour, and the two together at least 3",
-        lambda r: min(pred(r, "+ the road now"), pred(r, "+ the ride so far")) - pred(r, "line and hour") >= 0.01 and pred(r, "+ road and ride") - pred(r, "line and hour") >= 0.03),
+    "predict_live": ("The last buses before it improve the forecast a little, and how slow the bus itself was on its last sections hardly at all", "on the typical section, added to the forecast from line and half hour, the last buses remove at least 2 more points of the variance, and the bus's own last sections less than 1",
+        lambda r: pred(r, "+ the road now") - pred(r, "line and hour") >= 0.02 and pred(r, "+ the ride so far") - pred(r, "line and hour") < 0.01),
     "predict_little": ("Only a small part of one bus's travel time can be predicted, and once the congestion is known, almost nothing", "on days not learnt from, everything we tried together removes less than 25% of the variance on the typical section, and less than 5% within each of the four levels under 1.8",
         lambda r: pred(r, "+ road, ride and gap") < 0.25 and all(pred_level(r, n, "+ ride, road and gap") < 0.05 for n in STATES[:4])),
     "tails_minutes": ("In heavy congestion the slow end is minutes from the median, on a clear road well under two", "on the typical section, the slowest 1% are over 150 s above the median in half hours over 2.5 and under 90 s in half hours under 1.1; over 3 sections in a row, the slowest 5% are over 300 s above it over 2.5",
@@ -239,14 +246,14 @@ CONCLUSIONS = {
     "limits_jam": ("A limit learnt from the hour of the day fails in heavy congestion, and one from the last buses before it fails less", "on one and on three sections, in half hours over 2.5, the typical section has over 10% of its buses later than the 95% limit of its half hour, and fewer than that past the limit from the last buses; under 1.25 both are between 2% and 7%",
         lambda r: all(limit(r, k, "over 2.5", "the half hour") > 0.10 and limit(r, k, "over 2.5", "the last buses") < limit(r, k, "over 2.5", "the half hour") for k in (1, 3))
         and all(0.02 < limit(r, 1, s, st) < 0.07 for s in ("under 1.1", "1.1–1.25") for st in ("the half hour", "the last buses"))),
-    "differs_jam": ("At the same level of congestion, lines and hours of the day differ much more in a heavy jam than on a clear road, at the median and at the slow end", "on one section, the typical difference between lines and between half hours, in the median and in the 95% limit, is over 2 times as large over 2.5 as under 1.1; and on a tenth of the sections the lines' 95% limits differ by over 40 s over 2.5",
-        lambda r: all(differs(r, 1, w, "over 2.5", key) > 2 * differs(r, 1, w, "under 1.1", key) for w in ("line", "half hour") for key in ("median", "limit_95")) and differs(r, 1, "line", "over 2.5", "limit_95", 4) > 40),
+    "differs_jam": ("At the same level of congestion, lines and hours of the day differ by two to three and a half times as many seconds in a heavy jam as on a clear road, at the median and at the slow end", "on one section, the typical difference between lines and between half hours, in the median and in the 95% limit, is between 1.75 and 3.75 times as large over 2.5 as under 1.1; and on a tenth of the sections the lines' 95% limits differ by over 40 s over 2.5",
+        lambda r: all(1.75 < differs(r, 1, w, "over 2.5", key) / differs(r, 1, w, "under 1.1", key) < 3.75 for w in ("line", "half hour") for key in ("median", "limit_95")) and differs(r, 1, "line", "over 2.5", "limit_95", 4) > 40),
     "real_not_usable": ("In a jam, lines differ by more seconds than on a clear road, but too little to estimate from the buses we have", "on one section, on the typical section: over 1.8, the lines' true spread is smaller than the chance error of a line's average, and using the line removes under 1% of the variance on new days; under 1.1, the true spread is the larger and using the line helps on over 75% of the sections",
         lambda r: all(usable(r, "lines", s, "true_s") < usable(r, "lines", s, "noise_s") and usable(r, "lines", s, "share") < 0.01 for s in ("1.8–2.5", "over 2.5")) and usable(r, "lines", "under 1.1", "true_s") > usable(r, "lines", "under 1.1", "noise_s") and usable(r, "lines", "under 1.1", "helps") > 0.75),
     "hour_not_groups": ("Taking one hour of the day at a time doesn't remove the second group of buses", "with 250 buses for learning and 250 for judging in every case, at each of the four levels under 1.8, two lognormals are clearly better in at least 15% of the hours, and at least 0.8 times as often as in half hours of the same congestion taken together",
         lambda r: all(h["two_better"] >= 0.15 and h["two_better"] >= 0.8 * c["two_better"] for h, c in zip(list(R(r, "families_hour_250")["1"]["by_state"].values())[:4], list(R(r, "families_state_250")["1"]["by_state"].values())[:4]))),
-    "not_percent": ("Buses differ neither by a fixed percentage nor by a fixed number of seconds", "on one section, when a section takes longer, the differences between buses in seconds grow with a typical slope (on a log scale) between 0.5 and 0.9, and three quarters of the sections are under 1; on 3 and 8 sections the typical slope is lower still",
-        lambda r: 0.5 < slope(r, 1) < 0.9 and slope(r, 1, 3) < 1 and slope(r, 1) > slope(r, 3) > slope(r, 8)),
+    "percent": ("On one section, buses differ by close to a fixed percentage of the travel time; over several sections in a row, by clearly less than that", "when a section takes longer, the differences between buses in seconds grow with a typical slope (on a log scale) between 0.8 and 1.05; on 3 sections it is under 0.7, and on 8 lower still",
+        lambda r: 0.8 < slope(r, 1) < 1.05 and 0.7 > slope(r, 3) > slope(r, 8)),
     "size_congestion": ("The more congested a road usually is, the more it differs from day to day", "the size of the differences grows through all five levels of congestion", lambda r: rises(R(r, "neighbours")["size_by_state"])),
     "size_hour": ("It's the traffic and not the hour that makes days differ", "at a usual congestion of 1.25 to 1.8, the three parts of the day from 7:00 to 19:00 are less than 40% apart",
         lambda r: all(max(v) < 1.4 * min(v) for c in (2, 3) if (v := [R(r, "neighbours")["size_by_period_state"][p][c][0] for p in (1, 2, 3)]))),
@@ -255,15 +262,15 @@ CONCLUSIONS = {
     "weekday": ("The day of the week tells us little", "it explains less than 15% of how days differ", lambda r: (v := R(r, "neighbours")["weekday_share"])[0] + 2 * v[1] < 0.15),
     "lasting": ("A slow road is mostly back to normal within a few hours, also where there's traffic", "the correlation with later is over 0.45 after half an hour and under 0.3 after two hours, and never clearly higher on congested roads",
         lambda r: (v := {x["minutes"]: x for x in R(r, "neighbours")["lasting"]})[30]["all"][0] > 0.45 and v[120]["all"][0] < 0.3 and not any(clearly(x["congested"], x["clear"]) for x in v.values())),
-    "link_congestion": ("Neighbouring sections are slow together, and more so where there's traffic", "the correlation grows through all five levels of congestion; sections far apart show none; and simulated data with a fixed correlation stays flat",
-        lambda r: rises(R(r, "neighbours")["close_link_by_state"]) and max(abs(v[0]) for v in R(r, "neighbours")["far_by_state"] if v) < 0.1 and np.ptp([v[0] for v in R(r, "neighbours")["check"][1]["by_state"]]) < 0.06),
+    "link_congestion": ("Neighbouring sections are slow together, and more so where there's traffic", "the correlation grows with every level of congestion from 1.1 up, and from 1.25 up it is clearly higher than under 1.1; sections far apart show none; and simulated data with a fixed correlation stays flat",
+        lambda r: rises((v := R(r, "neighbours")["close_link_by_state"])[1:]) and all(clearly(x, v[0]) for x in v[2:]) and max(abs(v[0]) for v in R(r, "neighbours")["far_by_state"] if v) < 0.1 and np.ptp([v[0] for v in R(r, "neighbours")["check"][1]["by_state"]]) < 0.06),
     "link_same_pairs": ("It's not about the place: the same two sections go together more when they're congested", "for the same pairs, the correlation is higher in their congested hours by over three standard errors", lambda r: clearly(R(r, "neighbours")["same_pairs"]["congested"], R(r, "neighbours")["same_pairs"]["clear"], 3)),
     "link_not_hour": ("It's not about the hour either, at least from 7:00 to 19:00", "predicted from congestion alone, the correlation is less than 0.07 off at every hour", lambda r: max(abs(R(r, "neighbours")["link_by_hour"][str(h)][0] - R(r, "neighbours")["link_by_hour_predicted"][str(h)]) for h in range(7, 19)) < 0.07),
     "reach": ("Two sections further on, it's nearly gone", "the correlation two sections apart is less than a third of that between neighbours", lambda r: (v := R(r, "neighbours")["along"])[1]["local"][0] < v[0]["local"][0] / 3),
     "direction": ("On average slowness moves forward, in the direction of driving", "half an hour and an hour apart, the section behind now and the one ahead later go together more than the reverse, by over two standard errors",
         lambda r: all(clearly(v["behind_first"], v["ahead_first"]) for v in R(r, "neighbours")["direction"][:2])),
-    "queues": ("In over a hundred pairs, the section behind is fine until the one ahead gets really slow, and then it gets slow too, as if a queue backed up into it", "at least 100 pairs, and over four times as many as by chance", lambda r: (v := R(r, "bends")["plain_behind"])["queues"] >= 100 and v["queues"] > 4 * v["queues_by_luck"]),
-    "queues_behind": ("It happens behind the slow section, rarely in front of it, and not between roads far apart", "more than twice as many behind as ahead, and far apart about as many as by chance",
+    "queues": ("In dozens of pairs, the section behind is fine until the one ahead gets really slow, and then it gets slow too, as if a queue backed up into it", "at least 50 pairs, and over four times as many as by chance", lambda r: (v := R(r, "bends")["plain_behind"])["queues"] >= 50 and v["queues"] > 4 * v["queues_by_luck"]),
+    "queues_behind": ("It happens mostly behind the slow section, less in front of it, and not between roads far apart", "more than twice as many behind as ahead, and far apart about as many as by chance",
         lambda r: (b := R(r, "bends"))["plain_behind"]["queues"] > 2 * b["plain_ahead"]["queues"] and b["plain_far"]["queues"] <= 1.5 * b["plain_far"]["queues_by_luck"] + 3),
     "queues_again": ("It keeps happening at the same places", "a pair found on half of the days is over four times as likely as any other pair to show it on the other half", lambda r: (v := again(r, "plain_behind"))[0] > 4 * v[1]),
     "queues_day": ("At these places, a bad day ahead mostly reaches the section behind; elsewhere only a small part does", "the part that reaches the section behind is over twice as large as for pairs without a bend", lambda r: R(r, "bends")["day_slope_queues"] > 2 * R(r, "bends")["day_slope_straight"]),
@@ -304,6 +311,8 @@ def times(f):
 
 NUMBERS = {
     "days_used": lambda r: str(len(r["neighbours"]["made"]["days"])),
+    "weekdays": lambda r: span(np.unique([date.fromisoformat(d).weekday() for d in r["neighbours"]["made"]["days"]], return_counts=True)[1]),
+    **{f"range_{k}": seconds(lambda r, s=s: np.exp(width(r)[s]), 1) for k, s in (("clear", "1–1.1"), ("middle", "1.25–1.5"), ("jam", "over 2.5"))},
     "days_left_out": lambda r: str(len(r["neighbours"]["made"]["left_out"])),
     "passages_million": lambda r: f"{R(r, 'neighbours')['passages'] / 1e6:.0f}",
     "timed": percent(lambda r: over_days(r, lambda v: sum(v["by_hour"]["timed"]) / sum(v["by_hour"]["planned"]))),
@@ -323,7 +332,7 @@ NUMBERS = {
     "level_sections": lambda r: f"{at_level(r)['sections']:,}",
     "pred_gain_road": percent(lambda r: pred(r, "+ the road now") - pred(r, "line and hour"), 1), "pred_gain_ride": percent(lambda r: pred(r, "+ the ride so far") - pred(r, "line and hour"), 1),
     "pred_within_rest": lambda r: f"{max(pred_level(r, n, '+ ride, road and gap') for n in STATES[1:4]):.1%}",
-    "double_1": percent(lambda r: 2 ** slope(r, 1) - 1), "known_error": lambda r: f"{100 * setting(r, 'largest_error_of_a_share'):.0f}", "least_pairs": lambda r: str(setting(r, "least_pairs_for_slope")),
+    "double_1": percent(lambda r: 2 ** slope(r, 1) - 1), "double_3": percent(lambda r: 2 ** slope(r, 3) - 1), "known_error": lambda r: f"{100 * setting(r, 'largest_error_of_a_share'):.0f}", "least_pairs": lambda r: str(setting(r, "least_pairs_for_slope")),
     "slowest_over_quickest": lambda r: f"{setting(r, 'slowest_over_quickest'):g}",
     "gap_5": times(lambda r: over_days(r, lambda v: v["spread"]["by_gap"][0])), "gap_120": times(lambda r: over_days(r, lambda v: v["spread"]["by_gap"][7])),
     **{f"pilot_{n}_{w}": percent(lambda r, k=k, i=i: over_days(r, lambda v: v["road_link"][k][0][i])) for n, k in (("touching", "touching, downstream"), ("far", "over 8 km apart")) for w, i in (("clear", 0), ("jam", 3))},
@@ -369,7 +378,7 @@ NUMBERS = {
     "late_one": lambda r: " to ".join(f"{f(v['families']['lognormal']['over'][3] for v in states(r)) * 100:.1f}" for f in (min, max)),
     "groups_apart": lambda r: " to ".join(f"{R(r, 'two_groups')['seconds_apart'][i]:.0f}" for i in (0, 2)),
     "same_more": lambda r: f"{100 * (R(r, 'two_groups')['same_luck']['after_slow'] - R(r, 'two_groups')['same_luck']['after_quick']):.0f}",
-    **{f"pair_{k}": (lambda r, i=i: f"{np.mean(R(r, 'lights')['all']['correlation'][i]):.2f}") for k, i in (("now", slice(0, 1)), ("half", slice(5, 6)), ("cycle", slice(10, 12)), ("off", slice(16, 17)))},
+    **{f"pair_{k}": (lambda r, i=i: f"{round(np.mean(R(r, 'lights')['all']['correlation'][i]), 2) + 0:.2f}") for k, i in (("now", slice(0, 1)), ("half", slice(5, 6)), ("cycle", slice(10, 12)), ("off", slice(16, 17)))},
     "cycle_usual": lambda r: " to ".join(str(10 * int(np.searchsorted(np.cumsum(c := np.array(R(r, "lights")["cycles"])), q * c.sum()))) for q in (0.1, 0.9)),
     "gap_3": seconds(lambda r: R(r, "one_section")["timing"]["gaps"]["1"]["gap"][3]),
     **{f"scatter_{n}": (lambda r, g=g: f"{R(r, 'arrivals')['scatter'][g]['ratio'][2] - 1:.0%}") for n, g in (("all", "all"), ("short", "up to 75 s"), ("long", "over 120 s"))},

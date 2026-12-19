@@ -5,3 +5,4 @@ __pycache__/
 *.zip
 *:Zone.Identifier
 .superpowers/
+.worktrees/

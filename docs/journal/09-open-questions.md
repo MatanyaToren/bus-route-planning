@@ -4,7 +4,7 @@
 
 ## 9.1 So, was our guess right?
 
-**Part A, that roads are tied together by traffic and not by the hour**, holds during the day. The same two sections go together more when they're congested, and clear and congested roads differ within the same hours ([4.3](04-neighbours.md#43-or-is-it-the-place-or-the-hour)). It doesn't hold at 6:00 and in the evening, and we don't know why.
+**Part A, that roads are tied together by traffic and not by the hour**, holds during the day. The same two sections go together more when they're congested (from a congestion of about 1.25 up), and clear and congested roads differ within the same hours ([4.3](04-neighbours.md#43-or-is-it-the-place-or-the-hour)). It doesn't hold at 6:00 and in the evening, and we don't know why.
 
 **Part B, that traffic depends on the hour**, is true but not the whole story. The hour is the biggest single thing we know about a road ([2.5](02-one-section.md#25-how-much-would-it-help-to-know-the-road)). But the same hour can be quite different from day to day, and most of all where there's traffic ([3.2](03-days-differ.md#32-where-and-when-do-days-differ-most)).
 
@@ -35,12 +35,12 @@ We'd test it on days it hasn't seen. When it says there's a 10% chance of being 
 ## 9.3 What we still don't know
 
 - Several results are still one average over all sections, or put sections together by their congestion: the distributions in [2.4](02-one-section.md#24-what-distribution-do-travel-times-follow), how the scatter adds up over eight sections in [2.5](02-one-section.md#why-one-average-over-all-sections-misled-us), and the size and correlation of slow days by congestion in chapters [3](03-days-differ.md) and [4](04-neighbours.md). Each should be done again section by section, with a longer stretch of road or more past days where one section has too few buses.
-- Why do buses differ by less than a fixed percentage on slow sections? Is it the traffic lights, our timing errors, or something else?
+- Why do buses differ by less than a fixed percentage over several sections in a row, while on one section they nearly do? Is it the traffic lights, our timing errors, or something else?
 - Which lines are slow in a jam, on which sections? The differences are real, but our days give too few buses per line in heavy congestion to say ([2.9](02-one-section.md#real-but-can-we-use-it)). More past days would.
 - How do the differences between buses add up over a whole ride?
 - What do the slowest buses have in common?
 - Are the two groups the buses that caught the green light and those that didn't? We know the lights matter ([2.7](02-one-section.md#27-why-are-there-two-groups-of-buses)), but not if they explain the groups.
-- How much of the difference between buses is just our own error in the stop times? We now correct buses first seen standing at a stop ([1.2](01-data.md#buses-seen-standing-at-a-stop)), but most of the journal hasn't been run again with the new times.
+- How much of the difference between buses is just our own error in the stop times? We now correct buses first seen standing at a stop ([1.2](01-data.md#buses-seen-standing-at-a-stop)), and we know how large the remaining error is at single stops ([1.2](01-data.md#what-distribution-does-the-true-stop-time-follow)), but we haven't taken it out of the results yet.
 - What makes two buses on the same road, at the same level of congestion, differ by half a minute? Nothing we know in advance or on the way explains much of it ([2.5](02-one-section.md#what-can-tell-us-how-long-one-bus-will-take)).
 - Do queues back up on particular days at particular places? We have too few days to say for one place, but we could put places together.
 - What's different at 6:00 and in the evening?

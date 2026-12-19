@@ -229,7 +229,7 @@ CONCLUSIONS = {
         lambda r: _bus(r, 1)["same_stretches"]["rest"]["over 1.8"]["share_lower"] < 1 / 3),
     "road_differs": ("How much of the differences the road explains is very different from section to section", "a tenth of the sections have over three times the share of another tenth, and the real standard deviation between sections is over three times that of chance",
         lambda r: (v := _bus(r, 1)["all"]["road"])["q"][4] > 3 * v["q"][0] and v["real_sd"] > 3 * v["chance_sd"]),
-    "family_changes": ("In a jam travel times spread out more, and the odd ones out are more often fast than slow", "on one section, from clear to jammed, the standard deviation of the log grows by over 15%, and its skewness goes from about zero to below -0.15",
+    "family_changes": ("In a jam travel times spread out more, and the odd ones out are more often fast than slow", "on one section, from clear to jammed, the standard deviation of the log grows by over 15%, and its skewness goes from above -0.1 to below -0.15",
         lambda r: (v := list(R(r, "families")["1"]["by_state"].values())) and v[-1]["log_spread"][1] > 1.15 * v[0]["log_spread"][1] and v[0]["log_skew"][1] > -0.1 and v[-1]["log_skew"][1] < -0.15),
     "sections_differ": ("How much of the uncertainty is about the bus differs a lot from section to section", "in seconds, on one section, a quarter of the sections have a bus part under 45% and a quarter over 70%", lambda r: typical(r, 1, "bus", 1) < 0.45 and typical(r, 1, "bus", 3) > 0.7),
     "explained": ("On the typical section most of the uncertainty is about the bus; the longer the ride, the more it's about the road", "in seconds, on the typical section the differences between buses make up 50–70% of its variance, less on three sections, and less again on eight",
@@ -453,4 +453,15 @@ NUMBERS |= {
     "luck_sections": lambda r: f"{len(R(r, 'luck')['change']):,}",
 }
 
-NUMBERS |= {"both_gaps": lambda r: {0: "no", 1: "one", 2: "two", 3: "three", 4: "four", 5: "five"}.get(n := len(R(r, "stop_error")["both_gaps"]), str(n))}
+
+
+def in_words(n):
+    return ["no", "one", "two", "three", "four", "five", "six"][n] if n <= 6 else str(n)
+
+
+# Counts in words, and the slopes of the examples of chapter 6, of which there can be fewer than six.
+NUMBERS |= {
+    "both_gaps": lambda r: in_words(len(R(r, "stop_error")["both_gaps"])),
+    "meet_pairs": lambda r: in_words(len(R(r, "roads_that_meet")["examples"])),
+    "meet_slopes": lambda r: _and(f"({'abcdef'[i]}) {v['slope_clear']:+.2f} to {v['slope_slow']:+.2f}" for i, v in enumerate(R(r, "roads_that_meet")["examples"])),
+}

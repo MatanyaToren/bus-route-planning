@@ -26,11 +26,11 @@ Does it work? We took busy sections and threw away most of the buses. The roads 
 
 ![Figure 3.3. How the two ways of measuring answer when buses are thrown away at random](figures/scarcity.png)
 
-**Figure 3.3.** *How the two ways of measuring answer when buses are thrown away at random. The roads are the busiest section half hours, where 13 buses pass on average. We then kept 50% and 25% of the buses, chosen at random, which leaves 6 and 3.1 buses per half hour. The roads are the same each time, so a good measurement should not change. *From averages* uses the mean of each day's buses; *from pairs of buses* uses products of two different buses of the same day. (a) The typical day deviation: the standard deviation, over days, of how much slower or quicker than usual a section is in a half hour, written as the percentage it means. (b) The correlation of the day deviations of two neighbouring sections, one following the other on a line. In both, what all sections of the city share in that half hour of that day is taken out first. The bars on the estimates from pairs are ± one standard error, from leaving out one day at a time; they are mostly smaller than the dots.*
+**Figure 3.3.** *How the two ways of measuring answer when buses are thrown away at random. The roads are the busiest section half hours, where 13 buses pass on average. We then kept 50% and 25% of the buses, chosen at random, which leaves 6 and 3.2 buses per half hour. The roads are the same each time, so a good measurement should not change. *From averages* uses the mean of each day's buses; *from pairs of buses* uses products of two different buses of the same day. (a) The typical day deviation: the standard deviation, over days, of how much slower or quicker than usual a section is in a half hour, written as the percentage it means. (b) The correlation of the day deviations of two neighbouring sections, one following the other on a line. In both, what all sections of the city share in that half hour of that day is taken out first. The bars on the estimates from pairs are ± one standard error, from leaving out one day at a time; they are mostly smaller than the dots.*
 
-<sub>Data: [neighbours](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 151e9b1adc43</sub>
+<sub>Data: [neighbours](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code b6f9e2bb5108</sub>
 
-With 13 buses in a half hour, averages say that days typically differ by 17%. With 3 buses they say 28%. Pairs of buses say 13% both times. So the differences are real, and we use pairs from here on.
+With 13 buses in a half hour, averages say that days typically differ by 18%. With 3 buses they say 30%. Pairs of buses say 13% both times. So the differences are real, and we use pairs from here on.
 
 > **Days really do differ; it's not just that we have few buses.** ✓ holds
 
@@ -40,9 +40,9 @@ With 13 buses in a half hour, averages say that days typically differ by 17%. Wi
 
 **Figure 3.4.** *How much days typically differ, by hour of the day and by how congested the section usually is. The typical day deviation is the standard deviation, over days, of how much slower or quicker than usual a section is in a half hour. It is measured with pairs of buses over all sections, and written as the percentage it means. Bars are ± one standard error, from leaving out one day at a time. (a) By hour of the day. For *without the city-wide part*, we first subtract, in each half hour of each day, the average day deviation of all sections, which is what the whole city shares; *with the city-wide part* keeps it. (b) By the usual congestion of the section in that half hour, separately in five parts of the day, without the city-wide part. Usual congestion is the section's usual travel time at that half hour divided by its free-road time, the time of its quickest half hours. It is measured on the other half of the days, so that one bad day cannot both raise the usual congestion and make the deviation large. Combinations with too little data are not shown.*
 
-<sub>Data: [neighbours](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 151e9b1adc43</sub>
+<sub>Data: [neighbours](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code b6f9e2bb5108</sub>
 
-In the rush hours, and on roads that are usually congested. At 6:00 days differ by 6%, at 8:00 by 17%. On roads that are usually clear it's 7%, on jammed ones 31%.
+In the rush hours, and on roads that are usually congested. At 6:00 days differ by 6%, at 8:00 by 17%. On roads that are usually clear it's 7%, on jammed ones 33%.
 
 > **The more congested a road usually is, the more it differs from day to day.** ✓ holds
 
@@ -56,7 +56,7 @@ If it were, two Sundays would be more alike than a Sunday and a Tuesday. They ar
 
 > **The day of the week tells us little.** ✓ holds
 
-We only have seven or eight of each weekday, and no Fridays or Saturdays, so this could still change.
+We only have 9 to 12 of each weekday, and no Fridays or Saturdays, so this could still change.
 
 ## 3.4 If the road is slow now, for how long?
 
@@ -64,9 +64,9 @@ We only have seven or eight of each weekday, and no Fridays or Saturdays, so thi
 
 **Figure 3.5.** *How well a section's day deviation now tells its day deviation later on the same day. Each point is the correlation between the day deviation of a section in one half hour and that of the same section some hours later, over all sections and days, with the part that the whole city shares taken out. *Usually clear at both times*: the usual congestion of the section is under 1.25 at both times. *Usually congested at both times*: it is over 1.5 at both. *All* has every pair of times, also those in which the section goes from usually clear to usually congested in between; such changes are harder to follow, so this line is the lowest. Usual congestion is the usual travel time divided by the free-road time. Bars are ± one standard error, from leaving out one day at a time.*
 
-<sub>Data: [neighbours](README.md#where-the-numbers-come-from): 38 days, 11 October to 16 December 2026, code 151e9b1adc43</sub>
+<sub>Data: [neighbours](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code b6f9e2bb5108</sub>
 
-Not long. After half an hour the correlation is 0.54, after an hour 0.37, after two hours 0.24. You might think that a jam on a busy road lasts longer than a hiccup on a quiet one, but we see no sign of that.
+Not long. After half an hour the correlation is 0.55, after an hour 0.38, after two hours 0.26. You might think that a jam on a busy road lasts longer than a hiccup on a quiet one, but we see no sign of that.
 
 > **A slow road is mostly back to normal within a few hours, also where there's traffic.** ✓ holds
 

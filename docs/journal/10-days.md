@@ -8,6 +8,21 @@ You only need this list to check that you have the same data as we do. Which day
 
 | Day | Used | Bus rides | Stops timed | Raw files | Fingerprint |
 |---|---|--:|--:|---|---|
+| Wed 2 Sep 2026 | yes | 41,048 | 89% | 361 from the history service | `cddb74c46b237094` |
+| Thu 3 Sep 2026 | yes | 41,032 | 90% | 361 from the history service | `fc0f61e11e3f1c1a` |
+| Sun 6 Sep 2026 | yes | 41,238 | 88% | 361 from the history service | `389e11744f570348` |
+| Mon 7 Sep 2026 | yes | 41,259 | 89% | 361 from the history service | `429a758ae1334a05` |
+| Tue 8 Sep 2026 | yes | 41,126 | 89% | 361 from the history service | `5c66f71d780e60b1` |
+| Wed 9 Sep 2026 | yes | 41,029 | 89% | 361 from the history service | `1870f9a0f5addcc8` |
+| Thu 10 Sep 2026 | yes | 40,517 | 88% | 361 from the history service | `26c558bf9af0018a` |
+| Mon 14 Sep 2026 | yes | 41,086 | 87% | 361 from the history service | `0a6899bc7efdc070` |
+| Tue 15 Sep 2026 | yes | 41,390 | 90% | 361 from the history service | `0f9951582c23c87c` |
+| Wed 16 Sep 2026 | yes | 41,267 | 88% | 361 from the history service | `2ae022c4eb852c29` |
+| Thu 17 Sep 2026 | yes | 40,311 | 88% | 361 from the history service | `4f2f80cab1f252e0` |
+| Mon 5 Oct 2026 | yes | 41,965 | 90% | 361 from the history service | `c81231fca89e1e17` |
+| Tue 6 Oct 2026 | yes | 42,022 | 90% | 361 from the history service | `f2d2440989a62c7d` |
+| Wed 7 Oct 2026 | yes | 41,945 | 90% | 361 from the history service | `eaccdba2a5af6b8a` |
+| Thu 8 Oct 2026 | yes | 41,182 | 88% | 361 from the history service | `0d636bdfe1c8fe9f` |
 | Sun 11 Oct 2026 | yes | 41,409 | 87% | 361 from the history service | `e2759bb4f75b9890` |
 | Mon 12 Oct 2026 | yes | 41,501 | 88% | 361 from the history service | `6fc8b0553c1a4fc5` |
 | Tue 13 Oct 2026 | yes | 41,345 | 88% | 361 from the history service | `b0b11ab5543a9c3f` |
@@ -53,3 +68,4 @@ You only need this list to check that you have the same data as we do. Which day
 | Mon 14 Dec 2026 | yes | 41,419 | 87% | 1,428 from the snapshot files | `80ad5efe797decf3` |
 | Tue 15 Dec 2026 | yes | 41,438 | 89% | 1,431 from the snapshot files | `d2898e461a046902` |
 | Wed 16 Dec 2026 | yes | 41,238 | 88% | 1,430 from the snapshot files | `aa056df08d7e9b5b` |
+| Thu 17 Dec 2026 | yes | 40,651 | 89% | 1,430 from the snapshot files | `b185f80a61c07d45` |

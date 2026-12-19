@@ -1,38 +1,30 @@
 """Does a bus that is slow on one stretch stay slow on a nearby one, once the congestion of both stretches is known?
 
 Congestion of each stretch is judged from other buses within 15 minutes, against its daily median. The two stretches are one
-section apart, so they share no estimated stop time, whose error would link them.
+section apart, so they share no estimated stop time, whose error would link them. Both are runs of three sections of the stretch cache
+(common.stretches), at all hours, with times to the second.
 
 uv run python analysis/same_bus_link.py --days 2026-12-15
 """
 
 import numpy as np
 import polars as pl
-from common import GROUP, SECTIONS, by_place, centred, later, timed_stops, with_interval
+from common import SECTIONS, by_place, centred, stretches, with_interval
 
 from transit.days import days_from_command_line
 
 STATES, EDGES = ["clear", "usual", "slow"], np.log([0.85, 1.15])
-NEAR_S, K, SECOND, LAST = 900, SECTIONS, SECTIONS + 1, 2 * SECTIONS + 1
+NEAR_S, SECOND = 900, SECTIONS + 1  # the second stretch starts one section after the first ends
 
 
 def both_stretches(day):
-    time = lambda a, b: (later("stop_time", b) - later("stop_time", a)).dt.total_seconds()
-    road = lambda a, b: later("along_road_m", b) - later("along_road_m", a)
+    """Rides over two stretches of the cache one section apart: both 800 to 5000 m long and over 30 s, report gaps under 150 s at all four
+    ends. `key` is the pair of stretches."""
+    one = stretches(day, most_gap_s=150)
+    two = one.select("ride", "pattern_id", seq=pl.col("seq") - SECOND, key2="key", x2="x", t2="start_s")
     return (
-        timed_stops(day)
-        .with_columns(
-            stops=pl.concat_list([later("stop_code", k) for k in range(LAST + 1)]).hash(),
-            s1=time(0, K), s2=time(SECOND, LAST), m1=road(0, K), m2=road(SECOND, LAST), road_m=road(0, LAST), t2=later("t", SECOND),
-            unbroken=later("stop_sequence", LAST) - pl.col("stop_sequence") == LAST,
-            gap=pl.max_horizontal(*[later("report_gap_s", k) for k in (0, K, SECOND, LAST)]),
-        )
-        .filter(
-            ~pl.col("starts_here"), "unbroken", pl.col("m1").is_between(800, 5000), pl.col("m2").is_between(800, 5000),
-            pl.col("gap") < 150, pl.col("s1") > 30, pl.col("s2") > 30,
-        )
-        .with_columns(key=GROUP, x1=pl.col("s1").cast(pl.Float64).log(), x2=pl.col("s2").cast(pl.Float64).log())
-        .filter(pl.len().over("key") >= 80)
+        one.join(two, on=["ride", "pattern_id", "seq"]).rename({"x": "x1", "start_s": "t"})
+        .with_columns(key=pl.struct("key", "key2").hash()).filter(pl.len().over("key") >= 80)
     )  # fmt: skip
 
 

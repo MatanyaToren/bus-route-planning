@@ -117,7 +117,7 @@ def _place(reports: pl.DataFrame, roads: pl.DataFrame) -> pl.DataFrame:
     for (pattern,), same_road in reports.group_by("pattern_id", maintain_order=True):
         ids.append(same_road["id"])
         where = to_metres(same_road["lat"].to_numpy(), same_road["lon"].to_numpy())
-        jobs.append((corners[pattern], [where[part] for _, part in _slices(same_road["part"].to_numpy())]))
+        jobs.append((corners[pattern], [where[part] for _, part in slices(same_road["part"].to_numpy())]))
     if reports["ride_id"].n_unique() <= FEW_RIDES:
         found = [_place_rides(job) for job in jobs]
     else:
@@ -200,7 +200,7 @@ def _kept_speed(arrival: Floats, raw: Floats, distance: Floats, t: Ints, standin
     return np.where(moving, np.minimum(arrival, kept), arrival)
 
 
-def _at_stops(distance: Floats, stops: Floats) -> Floats:
+def at_stops(distance: Floats, stops: Floats) -> Floats:
     """Reports close to a stop are put exactly at it, so that GPS noise there does not look like driving."""
     order = np.sort(stops)
     right = np.clip(np.searchsorted(order, distance), 1, max(len(order) - 1, 1))
@@ -210,7 +210,7 @@ def _at_stops(distance: Floats, stops: Floats) -> Floats:
     return np.where(np.abs(nearest - distance) <= AT_STOP_M, nearest, distance)
 
 
-def _slices(keys: Ints) -> Iterator[tuple[int, slice]]:
+def slices(keys: Ints) -> Iterator[tuple[int, slice]]:
     """The contiguous blocks of equal keys in a sorted array."""
     if len(keys) == 0:
         return
@@ -243,21 +243,23 @@ def passage_times(
     report_d = reports["along_road_m"].to_numpy()
     report_detour = reports["after_detour"].to_numpy()
     report_still = (reports["velocity"] == 0).fill_null(False).to_numpy()
-    reports_of = dict(_slices(reports["ride_id"].to_numpy()))
+    reports_of = dict(slices(reports["ride_id"].to_numpy()))
 
     n = stop_rows.height
     at = stop_rows["along_road_m"].to_numpy()
     is_first = stop_rows["is_first"].to_numpy()
     time, gap, away = (np.full(n, np.nan) for _ in range(3))
-    for ride, here in _slices(stop_rows["ride_id"].to_numpy()):
+    for ride, here in slices(stop_rows["ride_id"].to_numpy()):
         rows = reports_of.get(ride)
         if rows is None:
             continue
-        distance = _at_stops(report_d[rows], at[here])
+        distance = at_stops(report_d[rows], at[here])
         arrival = _crossing(distance, report_t[rows], report_detour[rows], at[here], "left")
         if keep_speed:
             arrival = (_kept_speed(arrival[0], report_d[rows], distance, report_t[rows], report_still[rows], at[here], braking), *arrival[1:])
         departure = _crossing(distance, report_t[rows], report_detour[rows], at[here], "right")
+        passed = ~np.isin(at[here], distance)  # no report at the stop: the bus is taken to have driven through, so it left when it came
+        departure = (np.where(passed, arrival[0], departure[0]), *departure[1:])
         time[here], gap[here], away[here] = (np.where(is_first[here], d, a) for a, d in zip(arrival, departure))
 
     time[away == 1] = np.nan

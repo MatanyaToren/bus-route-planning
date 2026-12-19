@@ -2,6 +2,7 @@
 
 Everything is measured between different buses (see departures.py). Usual congestion comes from one half of the days and departures
 from the other half, then the halves swap, so that one bad day cannot raise both. City-wide departures are taken off unless said.
+Usual congestion is departures.usual, against the free road all analyses share, in the usual classes of stretches.py (USUAL).
 
 uv run python analysis/neighbours.py            prints the tables, and saves them
 """
@@ -15,9 +16,8 @@ from departures import (
 )  # fmt: skip
 
 from provenance import save
+from stretches import USUAL, USUAL_NAMES
 
-EDGES = [1.1, 1.25, 1.5, 1.8]
-STATES = ["under 1.1", "1.1–1.25", "1.25–1.5", "1.5–1.8", "over 1.8"]
 PERIODS, PERIOD_STARTS = ["06–07", "07–10", "10–14", "14–19", "19–23"], [7, 10, 14, 19]
 RINGS = [(0, 300), (300, 600), (600, 1000), (1000, 2000), (2000, 4000), (4000, 8000), (8000, 16000)]
 CLOSE_M = (250, 450)  # between the middles of two neighbouring sections
@@ -55,7 +55,7 @@ class Half:
         self.raw = centre(data.only(test), level)
         self.local, self.city = without_city(self.raw)
         self.above_free = usual(data.only(other))[1]
-        self.state = np.where(np.isfinite(self.above_free), np.digitize(self.above_free, np.log(EDGES)), -1)
+        self.state = np.where(np.isfinite(self.above_free), np.digitize(self.above_free, np.log(USUAL)), -1)
         self.all = np.arange(len(data.sections))
         self.var = {k: covariance(d, self.all, self.all) for k, d in (("raw", self.raw), ("local", self.local))}
         self.w = weight(self.local, self.all, self.all)
@@ -152,7 +152,7 @@ def main():
     for t in each_hour:
         print(f"  {t:02d}  {text(result['size_by_hour'][t], 3)}   {text(result['local_size_by_hour'][t], 3)}")
     note("size_by_state", [size(lambda h, c=c: h.state == c) for c in range(5)])
-    print("  by usual congestion:", *(f"{STATES[c]}: {text(v, 3)}" for c, v in enumerate(result["size_by_state"])), sep="  ")
+    print("  by usual congestion:", *(f"{USUAL_NAMES[c]}: {text(v, 3)}" for c, v in enumerate(result["size_by_state"])), sep="  ")
     note("size_by_period_state", [[size(lambda h, p=p, c=c: (period == p) & (h.state == c)) for c in range(5)] for p in range(5)])
     print("  period by usual congestion")
     for p in range(5):
@@ -241,11 +241,11 @@ def main():
     note("close_link_by_state", [both_halves([corr(q, both(q, c) & close) for q in near]) for c in range(5)])
     note("far_by_state", [both_halves([corr(q, both(q, c)) for q in far]) for c in range(5)])
     for c in range(5):
-        print(f"  {STATES[c]:10s} {text(result['link_by_state'][c])}   {text(result['close_link_by_state'][c])}   {text(result['far_by_state'][c])}")
+        print(f"  {USUAL_NAMES[c]:10s} {text(result['link_by_state'][c])}   {text(result['close_link_by_state'][c])}   {text(result['far_by_state'][c])}")
     note("link_by_two_states", [[both_halves([corr(q, (q["sa"] == c) & (q["sb"] == e) & close) for q in near]) for e in range(5)] for c in range(5)])
     print("  250–450 m, congestion of the first (rows) and of the next (columns)")
     for c in range(5):
-        print(f"   {STATES[c]:10s} " + "  ".join(f"{text(v):>11}" for v in result["link_by_two_states"][c]))
+        print(f"   {USUAL_NAMES[c]:10s} " + "  ".join(f"{text(v):>11}" for v in result["link_by_two_states"][c]))
     note("link_by_period_state", [[both_halves([corr(q, both(q, c) & close & (period == p)) for q in near]) for c in range(5)] for p in range(5)])
     print("  250–450 m, period (rows) and congestion of both (columns)")
     for p in range(5):
@@ -301,7 +301,7 @@ def main():
                 w = weight(fake, pa, pb) * (state[pa] == c) * (state[pb] == c)
                 each.append(correlation_from(covariance(fake, pa, pb), var[pa], var[pb], w))
             links.append(both_halves(each))
-        print(f"  true link {truth}: " + "  ".join(f"{STATES[c]} {text(v)}" for c, v in enumerate(links)), flush=True)
+        print(f"  true link {truth}: " + "  ".join(f"{USUAL_NAMES[c]} {text(v)}" for c, v in enumerate(links)), flush=True)
         lines = {}
         for name, states in (("usually clear", (0, 1)), ("in between", (2,)), ("usually congested", (3, 4))):
             lines[name] = on_the_day(made, pa, pb, states)

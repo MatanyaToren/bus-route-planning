@@ -1,49 +1,39 @@
-"""Shared by the exploratory measurements. A stretch here is a run of three sections (four stops), cut the same way for every line."""
+"""Shared by the exploratory measurements. A stretch here is a run of three sections in a row (four stops), as in the stretch cache
+(stretches.py, runs of k = 3): the sections of transit/sections.py, so the first stop of a line and stops under 50 m apart break a run."""
 
 import numpy as np
 import polars as pl
+from stretches import ensure, read
 
-from transit.schemas import Passage, Ride
-from transit.store import read_days, read_patterns
+from transit.config import CELL_KM, KM_PER_DEGREE_LAT, KM_PER_DEGREE_LON
+from transit.store import read_patterns
 
 SECTIONS = 3
-GROUP = pl.struct("stops", (pl.col("road_m") / 50).round()).hash()  # same stops over the same road
 
 
-def timed_stops(day):
-    rides = read_days(Ride, [day]).filter(pl.col("mode") == "bus").select("ride_id", "line_key")
-    road = read_patterns().select("pattern_id", "stop_sequence", "along_road_m")
-    return (
-        read_days(Passage, [day]).join(rides, on="ride_id").filter(pl.col("status") == "timed")
-        .join(road, on=["pattern_id", "stop_sequence"]).sort("ride_id", "stop_sequence")
-        .with_columns(
-            starts_here=pl.col("stop_sequence") == pl.col("stop_sequence").min().over("pattern_id"),
-            t=pl.col("stop_time").dt.epoch("s"),
-            h=pl.col("stop_time").dt.convert_time_zone("Asia/Jerusalem").dt.hour(),
-        )
+def _ends() -> pl.DataFrame:
+    """For the stretch that starts at each stop of each pattern: the stop where it ends, and the map cell of the stop where it starts
+    (the cells of the Passage table)."""
+    p = read_patterns().select(
+        "pattern_id", "stop_code", seq=pl.col("stop_sequence").cast(pl.Int32),
+        cell_y=(pl.col("stop_lat") * KM_PER_DEGREE_LAT / CELL_KM).floor().cast(pl.Int32), cell_x=(pl.col("stop_lon") * KM_PER_DEGREE_LON / CELL_KM).floor().cast(pl.Int32),
     )  # fmt: skip
+    return p.select("pattern_id", "seq", "cell_y", "cell_x").join(p.select("pattern_id", seq=pl.col("seq") - SECTIONS, last_stop="stop_code"), on=["pattern_id", "seq"])
 
 
-def later(column, k):
-    """The value `k` timed stops further along the same ride."""
-    return pl.col(column).shift(-k).over("ride_id")
-
-
-def stretches(day, least_m=800, most_m=5000):
-    """One row per ride and stretch, with x = log travel time. The first stop of a line is left out: waiting there is not driving."""
-    k = SECTIONS
+def stretches(day, least_m=800, most_m=5000, most_gap_s=200):
+    """One row per ride and stretch on one day (all hours), with x = log travel time: only stretches of
+    `least_m` to `most_m` metres of road, whose larger report gap at the two ends is under `most_gap_s`, and that took over 30 s.
+    `key` is the stretch (its three section numbers), `ride` and `line` are hashes, `minute` is the local minute of the day when the bus
+    reached the first stop, `start_s` the moment in seconds and `h` the local hour (all hours of the day, as before the stretch cache)."""
+    ensure([day], say=lambda *_: None)
+    r = read(SECTIONS, [day], columns=["pattern_id", "seq", "from_code", "ride", "line", "minute", "start_s", "t", "metres", "gap0", "gap1"], all_hours=True)
+    r = r.filter(pl.col("metres").is_between(least_m, most_m), pl.max_horizontal("gap0", "gap1") < most_gap_s, pl.col("t") > 30)
     return (
-        timed_stops(day)
-        .with_columns(
-            stops=pl.concat_list([later("stop_code", i) for i in range(k + 1)]).hash(),
-            first_stop="stop_code", last_stop=later("stop_code", k),
-            seconds=(later("stop_time", k) - pl.col("stop_time")).dt.total_seconds(),
-            road_m=later("along_road_m", k) - pl.col("along_road_m"),
-            unbroken=later("stop_sequence", k) - pl.col("stop_sequence") == k,
-            gap=pl.max_horizontal("report_gap_s", later("report_gap_s", k)),
-        )
-        .filter(~pl.col("starts_here"), "unbroken", pl.col("road_m").is_between(least_m, most_m), pl.col("gap") < 200, pl.col("seconds") > 30)
-        .with_columns(key=GROUP, x=pl.col("seconds").cast(pl.Float64).log())
+        r.join(_ends().lazy(), on=["pattern_id", "seq"])
+        .select("key", "ride", "line", "pattern_id", "seq", "minute", "cell_y", "cell_x", "last_stop", "start_s", first_stop="from_code", h=pl.col("minute") // 60,
+                seconds=pl.col("t").cast(pl.Float64), road_m=pl.col("metres").cast(pl.Float64), x=pl.col("t").cast(pl.Float64).log())
+        .collect()
     )  # fmt: skip
 
 

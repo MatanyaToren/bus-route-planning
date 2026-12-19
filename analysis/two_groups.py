@@ -6,8 +6,8 @@ each moment as likely as another, since the reports come by a clock. From these 
 on every other day, and judge them on the days between.
 
 Buses of one section in half hours with the same level of congestion are taken together, on a random sample of the busy sections.
-Every half hour of every day gets its level from how slow the other buses in it were against the section's free road (in the classes of
-families.py), so a clear half hour and a jammed one are never mixed, whatever their hour. (Taking one hour of the day at a time instead
+Every half hour of every day gets its level from how slow the other buses in it were against the section's free road (the shared
+preparation of stretches.py, in its classes), so a clear half hour and a jammed one are never mixed, whatever their hour. (Taking one hour of the day at a time instead
 leaves too few buses of a single line; families.py shows that both ways find the two groups about as often.)
 The same is done with single lines, against as many buses of all lines, to see if the groups are the lines.
 If the groups were a road that is clear at one moment and jammed at another within the hour, buses shortly after each other would be in the same group.
@@ -24,19 +24,19 @@ from multiprocessing import get_context
 
 import numpy as np
 import polars as pl
+import stretches
 from departures import CAP, FIRST_MIN, LAST_MIN, LEFT_OUT, ordinary_days
 from provenance import save
 from scipy import optimize, special
+from stretches import LEAST_IN, STATE_NAMES, prepare
 
 from transit.config import DATA_DIR
 from transit.days import local_wall_clock
 from transit.schemas import Passage, Position, Ride
-from transit.sections import find_sections
-from transit.store import read_day, read_patterns
+from transit.store import read_day
 
 ENDS = DATA_DIR / "analysis" / "ends"
-BUSY, SAMPLE, OTHERS, LEAST, MOST, LONGEST, BACKGROUND = 200, 200, 5, 250, 1500, 150, 0.003
-STATES, NAMES = [1.1, 1.25, 1.5, 1.8, 2.5], ["under 1.1", "1.1–1.25", "1.25–1.5", "1.5–1.8", "1.8–2.5", "over 2.5"]
+BUSY, SAMPLE, LEAST, MOST, LONGEST, BACKGROUND = 200, 200, 250, 1500, 150, 0.003
 SURE = 2  # standard errors
 SOON, APART = 600, 1.4  # seconds between two buses of a line; the groups must be this many times apart to tell which one a bus is in
 STARTS = {1: [[0, -1.2]], 2: [[-0.1, -1.6, -0.9, -1, 1], [0, -1.6, -3, -0.5, 1.5], [-0.18, -1.5, -1.4, -2.3, 0], [-0.05, -1.5, -2.2, -2.3, 0.4]]}  # as in families.py
@@ -46,7 +46,7 @@ TIMES = np.arange(STEP / 2, 600, STEP)
 
 def sections_to_use(examples):
     """A random sample of the sections with enough buses a day, and the two of the pictures."""
-    known = find_sections(read_patterns()).select("pattern_id", "from_sequence", "section_id", "length_m")
+    known = stretches.sections().select("pattern_id", "from_sequence", "section_id", "length_m")
     d = ordinary_days(lambda _: None)[0]
     buses = read_day(Passage, d).filter(pl.col("status") == "timed").join(known, left_on=["pattern_id", "stop_sequence"], right_on=["pattern_id", "from_sequence"]).group_by("section_id").agg(n=pl.len(), metres=pl.col("length_m").median())
     busy = buses.filter(pl.col("n") >= BUSY).sort("section_id")
@@ -77,13 +77,12 @@ def write_ends(days, known, sections):
         r.filter(pl.col("bin").is_between(0, (LAST_MIN - FIRST_MIN) // 30 - 1)).select("section_id", "length_m", "line", "day", "bin", "a", "a1", "b0", "b", "b1", moment=pl.col("came_s")).write_parquet(ENDS / f"{i:03d}.parquet")
 
 
-def cells():
-    """The buses, each with the level of congestion that the other buses of its half hour show, that day."""
-    r = pl.read_parquet(ENDS / "*.parquet").drop_nulls().with_columns(t=(pl.col("b") - pl.col("a")).cast(pl.Float64)).filter(pl.col("t") > 0).with_columns(x=pl.col("t").log())
-    r = r.with_columns(n=pl.len().over("section_id", "bin", "day"), total=pl.col("x").sum().over("section_id", "bin", "day")).filter(pl.col("n") > OTHERS)
-    free = r.group_by("section_id", "bin").agg(m=pl.col("x").mean(), c=pl.len()).filter(pl.col("c") >= 100).group_by("section_id").agg(free=pl.col("m").quantile(0.1))
-    r = r.join(free, on="section_id").with_columns(now=((pl.col("total") - pl.col("x")) / (pl.col("n") - 1) - pl.col("free")).exp())
-    r = r.with_columns(state=pl.lit(np.digitize(r["now"].to_numpy(), STATES)).cast(pl.Int32), half=pl.col("day") % 2, hour=(pl.col("bin") * 30 + FIRST_MIN) // 60)
+def cells(n_days):
+    """The buses, each with the level of congestion that the other buses of its half hour show, that day (the shared preparation,
+    stretches.prepare, on these buses: against the section's free road, half hours of at least LEAST_IN buses)."""
+    r = pl.read_parquet(ENDS / "*.parquet").drop_nulls().with_columns(t=(pl.col("b") - pl.col("a")).cast(pl.Float64)).filter(pl.col("t") > 0)
+    r = prepare(r.rename({"section_id": "key"}).lazy(), n_days).collect().rename({"key": "section_id"}).filter(pl.col("state").is_not_null())
+    r = r.with_columns(x=pl.col("t").log(), half=pl.col("day") % 2, hour=(pl.col("bin") * 30 + FIRST_MIN) // 60)
     return r.filter(pl.col("a1") > 0, pl.col("b1") > pl.col("b0"), pl.col("a1") <= LONGEST, pl.col("b1") - pl.col("b0") <= LONGEST)
 
 
@@ -223,7 +222,7 @@ def summary(found):
     for kind, rows in (("times", found), ("intervals", found), ("made_up", found), ("line", with_line), ("as_many", with_line)):
         e, g = (np.array([c[k] for c in of(kind, rows)]) for k in ("errors", "gain"))
         out[kind] = {"cells": len(e), "better": float((e > SURE).mean()), "worse": float((e < -SURE).mean()), "gain": float(g.mean())}
-    for s, name in enumerate(NAMES):
+    for s, name in enumerate(STATE_NAMES):
         here = [c for c in found if c["state"] == s]
         if len(here) >= 20:
             out.setdefault("by_state", {})[name] = {"cells": len(here), **{kind: float(np.mean([c[kind]["errors"] > SURE for c in here])) for kind in ("times", "intervals", "made_up")}}
@@ -260,7 +259,7 @@ def main():
     days = ordinary_days()
     known, chosen, busy, (typical, busiest) = sections_to_use([467.043, 735.998])
     write_ends(days, known, [*chosen, typical, busiest])
-    r = cells()
+    r = cells(len(days))
     work = list(tasks(r, chosen))
     print(f"{len(chosen)} of {busy} busy sections, {len(work)} cells", flush=True)
     with ProcessPoolExecutor(8, mp_context=get_context("spawn")) as pool:
@@ -276,7 +275,7 @@ def main():
     for k in ("times", "intervals", "made_up", "line", "as_many", "by_state", "spread", "seconds_apart", "smaller_share", "at_stop"):
         print(k, out[k])
     print("same_luck", {k: v for k, v in out["same_luck"].items() if k != "rows"})
-    save("two_groups", out, __file__, days, LEFT_OUT, cap=CAP, sections_sampled=SAMPLE, least_buses_a_day=BUSY, least_others=OTHERS, least_buses_per_half=LEAST, most_buses_per_half=MOST, longest_gap_s=LONGEST, sure_from_errors=SURE, soon_s=SOON, groups_apart=APART, background=BACKGROUND)
+    save("two_groups", out, __file__, days, LEFT_OUT, cap=CAP, sections_sampled=SAMPLE, least_buses_a_day=BUSY, least_others=LEAST_IN - 1, least_buses_per_half=LEAST, most_buses_per_half=MOST, longest_gap_s=LONGEST, sure_from_errors=SURE, soon_s=SOON, groups_apart=APART, background=BACKGROUND)
 
 
 if __name__ == "__main__":

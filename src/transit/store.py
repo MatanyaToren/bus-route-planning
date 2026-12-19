@@ -24,6 +24,7 @@ _FOLDERS: dict[type[pa.DataFrameModel], str] = {
     s.CleaningAction: "cleaning",
     s.Passage: "passages/by_line",
     s.HiddenReport: "hidden_reports",
+    s.StopHiddenReport: "hidden_at_stops",
     s.RideQuality: "ride_quality",
     s.PlannedCoverage: "planned_coverage",
     s.StopPairTime: "pair_times",

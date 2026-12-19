@@ -1,8 +1,8 @@
 """When one stretch is slow, how slow is a touching one, seen through different buses of any line?
 
 The slope of one stretch's log travel time on the other's congestion, by that congestion. Congestion is measured from the
-evening level of the same stretch. Buses are split into four groups that never mix: one is timed on the first stretch; on the
-second, one sets the bin and two give the slope, so the noise of single buses does not weaken it. Stretches over 8 km apart are
+evening level of the same stretch (21:00 to 23:59), and buses count as near each other to the second. Buses are split into four groups that never mix: one is timed on the first stretch; on the second, one
+sets the bin and two give the slope, so the noise of single buses does not weaken it. Stretches over 8 km apart are
 the control: they can only share the city's daily rhythm.
 
 uv run python analysis/road_link.py --days 2026-12-15
@@ -22,7 +22,7 @@ def compare(rng, stretch, pairs):
     rows = []
     for n, (j, i) in enumerate(pairs):
         a, b = stretch[j], stretch[i]
-        near = np.abs(b["t"][:, None] - a["t"][None]) <= NEAR_S
+        near = np.abs(b["start_s"][:, None] - a["start_s"][None]) <= NEAR_S
         for r in range(4):
             mine = (b["group"] == r) & (b["h"] >= 6)
             level, count = [], []
@@ -40,10 +40,10 @@ def measure(day):
     rng = np.random.default_rng(1)
     rides = stretches(day).with_columns(evening=pl.col("h").is_in([21, 22, 23]))
     rides = rides.filter(pl.len().over("key") >= 150, pl.col("evening").sum().over("key") >= 12)
-    rides = rides.with_columns(c=pl.col("x") - pl.col("x").filter(pl.col("evening")).median().over("key"), group=pl.col("ride_id").hash(7) % 4)
+    rides = rides.with_columns(c=pl.col("x") - pl.col("x").filter(pl.col("evening")).median().over("key"), group=pl.col("ride").hash(7) % 4)
     stretch, starting = {}, {}
     for (key,), g in rides.group_by("key", maintain_order=True):
-        stretch[key] = {c: g[c].to_numpy() for c in ("t", "c", "h", "group")} | {"cell": (g["cell_y"][0], g["cell_x"][0]), "ends": g["last_stop"][0]}
+        stretch[key] = {c: g[c].to_numpy() for c in ("start_s", "c", "h", "group")} | {"cell": (g["cell_y"][0], g["cell_x"][0]), "ends": g["last_stop"][0]}
         starting.setdefault(g["first_stop"][0], []).append(key)
     keys = list(stretch)
     touching = [(j, i) for j in keys for i in starting.get(stretch[j]["ends"], [])]

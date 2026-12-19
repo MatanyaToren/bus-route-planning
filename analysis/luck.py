@@ -5,13 +5,19 @@ the road is now comes from the other buses of that half hour, never from the two
 erratic ones could be the congested ones, so each section is also compared with its own average over all its states ("own": 1 means the
 same spread as that section usually has).
 
+Travel times come from departures.load (the stretch cache), each relative to the section's median and cut at CAP times it. "Times slower
+than a free road" uses the free road of departures.usual, the one all analyses share: the 10th percentile of the section's usual levels
+over the half hours of the day. The congestion now is this script's own: the mean of the others of the half hour, leaving out both buses
+of the pair (at least OTHERS of them), in its own classes NOW.
+
 uv run python analysis/luck.py
 """
 
 import numpy as np
 import polars as pl
-from departures import CAP, CLIP, LEFT_OUT, load, ordinary_days, rides_of, usual
+from departures import CAP, CLIP, LEFT_OUT, VARIANT, load, ordinary_days, rides_of, usual
 from provenance import save
+from stretches import jackknife
 
 
 GAPS = (2, 10)  # minutes between the two buses
@@ -35,7 +41,7 @@ def main():
     index = data.sections.select(pl.col("section_id").cast(pl.Int32), "s", c="median")
     found = []
     for k, d in enumerate(days):
-        r = rides_of(d, data.on_patterns).with_columns(pl.col("section_id").cast(pl.Int32)).join(index, on="section_id").select("s", "bin", "minute", x=(pl.col("x") - pl.col("c")).clip(-CLIP, CLIP))
+        r = rides_of(d).with_columns(pl.col("section_id").cast(pl.Int32)).join(index, on="section_id").select("s", "bin", "minute", x=(pl.col("x") - pl.col("c")).clip(-CLIP, CLIP))
         r = r.sort("s", "minute").with_columns(sum=pl.col("x").sum().over("s", "bin"), n=pl.len().over("s", "bin"), x2=pl.col("x").shift(-1).over("s", "bin"), gap=(pl.col("minute").shift(-1) - pl.col("minute")).over("s", "bin"))
         r = r.filter(pl.col("gap").is_between(*GAPS), pl.col("n") >= OTHERS + 2).with_columns(others=(pl.col("sum") - pl.col("x") - pl.col("x2")) / (pl.col("n") - 2), day=pl.lit(k))
         found.append(r.select("s", "bin", "day", "x", "x2", "others", "n"))
@@ -54,7 +60,7 @@ def main():
         by_day = [np.bincount(day[ok], v[ok], n_d) for v in (np.ones(len(s)), log_var, plain_var, expected)]
         drop = [np.concatenate([[v.sum()], v.sum() - v]) for v in by_day]
         ratio = np.sqrt(drop[1] / drop[3])
-        error = np.sqrt((n_d - 1) / n_d * ((ratio[1:] - ratio[1:].mean()) ** 2).sum())
+        error = jackknife(ratio[1:])
         off = np.concatenate([x[ok] - others[ok], x2[ok] - others[ok]])  # includes the uncertainty of the others' mean
         q = np.quantile(off, (0.05, 0.5, 0.95))
         return {"pairs": int(ok.sum()), "log": float(np.sqrt(drop[1][0] / drop[0][0])), "times_free": float(np.sqrt(drop[2][0] / drop[0][0])), "own": float(ratio[0]), "own_error": float(error), "low": float(q[0] - q[1]), "high": float(q[2] - q[1])}
@@ -84,7 +90,7 @@ def main():
     change = np.sqrt((np.bincount(s[jam], log_var[jam], n_s)[both] / nj[both]) / (np.bincount(s[clear], log_var[clear], n_s)[both] / nc[both]))
     print(f"\n{both.sum()} sections seen both clear (under 1.25) and jammed (over 1.8). Luck when jammed over luck when clear, 10/25/50/75/90% of the sections: " + " ".join(f"{v:.2f}" for v in np.quantile(change, (0.1, 0.25, 0.5, 0.75, 0.9))))
     result["change"] = change.tolist()
-    save("luck", result, __file__, days, LEFT_OUT, cap=CAP, minutes_apart=GAPS, least_others=OTHERS)
+    save(f"luck{VARIANT}", result, __file__, days, LEFT_OUT, cap=CAP, minutes_apart=GAPS, least_others=OTHERS)
 
 
 if __name__ == "__main__":

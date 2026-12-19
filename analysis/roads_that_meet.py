@@ -10,6 +10,7 @@ Every two sections near each other are sorted by how their roads meet:
   partly one road    they share over a tenth of the shorter one: linked by definition, so kept apart
   near               the roads do not touch
 Only the first may share a line. "Same place" is within 50 m.
+Travel times, usual congestion and the free road come from departures.load and departures.usual, as in neighbours.py and bends.py.
 
 uv run python analysis/roads_that_meet.py
 """
@@ -19,12 +20,11 @@ import sys
 import numpy as np
 import polars as pl
 from bends import Cells, examples, measure, prepare, say, summary, with_stops
-from departures import CAP, LEFT_OUT, along_a_line, load, ordinary_days
+from departures import CAP, LEFT_OUT, VARIANT, along_a_line, load, ordinary_days
 from neighbours import Half, both_halves, corr, text
 from provenance import save
 from scipy.spatial import cKDTree
 
-from transit.config import DATA_DIR
 from transit.route import to_metres
 from transit.schemas import Ride, RoutePoint, Section
 from transit.sections import section_roads
@@ -153,9 +153,7 @@ def main():
         result["in_common"].append({"low": low, "high": high, "pairs": int(here.sum()), "link": row})
         print(f"  {low:.0%}-{min(high, 1):.0%}  {here.sum():5,d} pairs  " + "  ".join(text(v) for v in row), flush=True)
     del halves, p
-    section_of = data.sections.select("section_id", "s")
-    data, rides = prepare(days)
-    assert data.sections.select("section_id", "s").equals(section_of), "new routes arrived during the run: run it again"
+    rides = prepare(data, "roads_that_meet")
     result["bends"] = {}
     shape = (len(data.sections), data.total.shape[2], len(days))
     for k in (0, 1, 2, 3, 4, 7):
@@ -165,12 +163,11 @@ def main():
         for order, one, two in (("the section ahead", a, b), ("the section behind", b, a)) if k <= 1 else (("", a, b),):
             found = measure(Cells(rides, shape, one, two), np.random.default_rng(0))
             found = with_stops(found, data)
-            found.write_parquet(DATA_DIR / "analysis" / f"meet_{k}_{'later' if one is a else 'earlier'}.parquet")
             r = result["bends"][f"{KINDS[k]}{', ' + order if order else ''}"] = summary(found)
             say(f"{KINDS[k]} {order}", r)
             if k == 1 and one is b:
-                result["examples"] = examples(found, "queue", data, rides)
-    save("roads_that_meet", result, __file__, days, LEFT_OUT, cap=CAP, same_place_m=SAME_PLACE_M, on_road_m=ON_ROAD_M, most_pairs=MOST)
+                result["examples"] = examples(found, "queue", rides)
+    save(f"roads_that_meet{VARIANT}", result, __file__, days, LEFT_OUT, cap=CAP, same_place_m=SAME_PLACE_M, on_road_m=ON_ROAD_M, most_pairs=MOST)
 
 
 if __name__ == "__main__":

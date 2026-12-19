@@ -10,34 +10,34 @@ chance in the other. It is worked out for each section by itself, from that sect
   at the half hour   the line's offset in that half hour
   over the day       the line's offset averaged over all its half hours
   the hour's part    what the half hour adds to the line's average
-In seconds and in logs. Reads the travel times that one_section.py keeps in data/analysis/runs.
+In seconds and in logs, both cut at CAP times the section's median, and compared with the other buses as in stretches.with_others (the
+offset in logs also cut at +-1.5). Reads the travel times of the shared cache of stretches.py.
 
 uv run python analysis/lines.py
 """
 
 import numpy as np
 import polars as pl
+import stretches
 from departures import CAP, LEFT_OUT, ordinary_days
-from one_section import CACHE, LEAST_CELL, PIECES
+from one_section import PIECES
 from provenance import save
+from stretches import LEAST_CELL, signed_root
 
 from transit.schemas import Ride
-from transit.sections import find_sections
-from transit.store import read_day, read_patterns
+from transit.store import read_day
 
 LEAST_BUSES = 5  # of a line in a half hour of the day, in each half of the days
 LEAST_PLACES = 10  # lines and half hours of a section, for the section to count
 Q = (0.1, 0.25, 0.5, 0.75, 0.9)
 
 
-def offsets(p):
+def offsets(buckets, days):
     """Each bus less the mean of the other buses of its section, half hour and day: in logs and in seconds."""
-    r = pl.scan_parquet(CACHE / "1_*.parquet").filter(pl.col("key").hash(3) % PIECES == p).select("key", "line", "bin", "day", "t").collect()
-    middle = pl.col("t").median().over("key")
-    r = r.with_columns(log=pl.col("t").cast(pl.Float64).log(), s=pl.col("t").cast(pl.Float64).clip(middle / CAP, middle * CAP), n=pl.len().over("key", "bin", "day")).filter(pl.col("n") >= LEAST_CELL)
-    others = lambda c: (pl.col(c).sum().over("key", "bin", "day") - pl.col(c)) / (pl.col("n") - 1)
-    spread = r.group_by("key", "bin", "day").agg(pl.len(), v_log=pl.col("log").var(), v_s=pl.col("s").var()).group_by("key").agg(**{c: (pl.col(c) * pl.col("len")).sum() / pl.col("len").sum() for c in ("v_log", "v_s")})
-    return r.select("key", "line", "bin", half=pl.col("day") % 2, log=pl.col("log") - others("log"), s=pl.col("s") - others("s")), spread
+    r = stretches.with_others(stretches.read(1, days, buckets, ["line", "bin", "t"])).filter(pl.col("n_cell") >= LEAST_CELL).collect()
+    others = (pl.col("x").sum().over("key", "bin", "day") - pl.col("x")) / (pl.col("n_cell") - 1)
+    spread = r.group_by("key", "bin", "day").agg(pl.len(), v_log=pl.col("lx").var(), v_s=pl.col("x").var()).group_by("key").agg(**{c: (pl.col(c) * pl.col("len")).sum() / pl.col("len").sum() for c in ("v_log", "v_s")})
+    return r.select("key", "line", "bin", "half", log=pl.col("off"), s=pl.col("x") - others), spread
 
 
 def by_section(r, spread):
@@ -60,29 +60,22 @@ def by_section(r, spread):
     return at.join(over, on="key").join(spread, on="key").filter(pl.col("places") >= LEAST_PLACES), two
 
 
-def size(v):
-    """A variance as a typical size: its square root, keeping the sign of a negative estimate."""
-    return np.sign(v) * np.sqrt(np.abs(v))
-
-
 def example(two, days):
     """The line and section where the half hour matters most clearly, for a picture: its offsets by half hour, in both halves."""
     per = two.group_by("key", "line").agg(n=pl.len(), c=(pl.col("ds_0") * pl.col("ds_1")).mean(), e=(pl.col("ds_0") * pl.col("ds_1")).std() / pl.len().sqrt()).filter(pl.col("n") >= 16)
     key, line = per.sort(pl.col("c") / pl.col("e"), descending=True).row(0)[:2]
     mine = two.filter(pl.col("key") == key, pl.col("line") == line).sort("bin")
     names = pl.concat([read_day(Ride, d).select("line_key", "short_name").unique() for d in days[-3:]]).unique("line_key").with_columns(line=pl.col("line_key").hash())
-    patterns = read_patterns()
-    where = find_sections(patterns).filter(pl.col("section_id").cast(pl.UInt64) == key).row(0, named=True)
-    stops = dict(patterns.unique("stop_code").select("stop_code", "stop_name").rows())
-    return {"line": names.filter(pl.col("line") == line)["short_name"].to_list()[:1], "stops": [stops[where[c]] for c in ("from_code", "to_code")],
+    return {"line": names.filter(pl.col("line") == line)["short_name"].to_list()[:1], "stops": list(stretches.stretch_names(1, [key])[key]),
             "bin": mine["bin"].to_numpy(), "a": mine["s_0"].to_numpy().round(1), "b": mine["s_1"].to_numpy().round(1), "n_a": mine["len_0"].to_numpy(), "n_b": mine["len_1"].to_numpy()}  # fmt: skip
 
 
 def main():
     days = ordinary_days()
+    stretches.ensure(days)
     found, pairs = [], []
-    for p in range(PIECES):
-        r, spread = offsets(p)
+    for buckets in stretches.pieces(PIECES):
+        r, spread = offsets(buckets, days)
         sections, two = by_section(r, spread)
         if sections is not None:
             found.append(sections)
@@ -90,7 +83,7 @@ def main():
     v, two = pl.concat(found), pl.concat(pairs)
     out: dict = {"sections": len(v), "places": int(v["places"].sum()), "lines": int(v["lines"].sum())}
     for c, unit in (("s", "seconds"), ("log", "log")):
-        row = out[unit] = {name: size(v[f"{name}_{c}"].to_numpy()) for name in ("hour", "day", "part")}
+        row = out[unit] = {name: signed_root(v[f"{name}_{c}"].to_numpy()) for name in ("hour", "day", "part")}
         row["error"] = np.sqrt(v[f"error_{c}"].to_numpy())
         row["bus"] = np.sqrt(v[f"v_{c}"].to_numpy())
         row["share"] = v[f"hour_{c}"].to_numpy() / v[f"v_{c}"].to_numpy()

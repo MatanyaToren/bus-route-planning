@@ -41,6 +41,8 @@ def test_interpolates_along_the_road_and_sees_standing_at_a_stop():
     assert passages(CORNER, reports, stops)[2] == (pytest.approx(180), "timed")   # still moving when seen there: it just came
     _, bend, passed, standing, _ = passages(CORNER, reports, stops[:2] + [(700, 1000, 1700)] + stops[2:], still=[3, 4])
     assert passed[0] == pytest.approx(142.5) and standing[0] == pytest.approx(157.5 + 40 / 3 / 2.4)   # a stop passed on the way keeps the order
+    first, standing, _ = passages(CORNER, reports, [(700, 1000, 1700)] + stops[2:], still=[3, 4])
+    assert first[0] == pytest.approx(142.5) and standing[0] == pytest.approx(157.5 + 40 / 3 / 2.4)    # also where the ride's first stop is the one passed
 
 def test_stops_skipped_on_a_detour_are_not_timed():
     reports = [(0, 0, 0), (60, 0, 500), (120, 300, 600), (180, 500, 800), (240, 700, 1000), (300, 1000, 1000)]

@@ -21,8 +21,8 @@ from multiprocessing import get_context
 
 import numpy as np
 import polars as pl
+import stretches
 from departures import CAP, FIRST_MIN, LAST_MIN, LEFT_OUT, ordinary_days
-from one_section import CACHE
 from provenance import save
 from scipy.special import logsumexp
 
@@ -141,18 +141,19 @@ def viterbi(b, log_a, log_pi):
 
 
 def tasks(days):
-    r = pl.scan_parquet(CACHE / "1_*.parquet").select("key", "line", "minute", "day", "t")
+    """The busy sections, a random sample of them: y is the log travel time as the shared preparation cuts it (stretches.with_others)."""
+    r = stretches.read(1, days, None, ["line", "minute", "bin", "t"])
     busy = r.group_by("key").agg(n=pl.len()).filter(pl.col("n") >= BUSY * len(days)).collect().sort("key")["key"]
     busy = busy.sample(min(len(busy), SAMPLE), seed=3)
-    r = r.filter(pl.col("key").is_in(busy.implode())).collect()
-    middle = pl.col("t").median().over("key")
-    r = r.with_columns(y=pl.col("t").cast(pl.Float64).clip(middle / CAP, middle * CAP).log(), step=(pl.col("minute") - FIRST_MIN) // STEP)
+    r = stretches.with_others(r.filter(pl.col("key").is_in(busy.implode()))).collect()
+    r = r.with_columns(y=pl.col("lx"), step=(pl.col("minute") - FIRST_MIN) // STEP)
     for (key,), g in r.sort("key", "day", "minute").group_by("key", maintain_order=True):
         yield key, {c: g[c].to_numpy() for c in ("y", "day", "step", "minute", "line", "t")}
 
 
 def main():
     days = ordinary_days()
+    stretches.ensure(days)
     with ProcessPoolExecutor(8, mp_context=get_context("spawn")) as pool:
         found = list(pool.map(section, tasks(days), chunksize=4))
     out: dict = {"sections": len(found), "step_minutes": STEP}

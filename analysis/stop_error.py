@@ -4,7 +4,8 @@ The bus reaches the stop after the report before it (time tA) and before the rep
 fraction u of that gap that had passed: 0 at tA, 1 at tB. Constant speed puts it at u0, where the stop lies between the two
 reports by distance. A bus that drove through should arrive near u0; one that waited at the stop arrived earlier.
 
-To see u, we hide a report that caught the bus at a stop (within AT_STOP_M) and take the reports on either side as A and B.
+To see u, we hide a report that caught the bus at a stop (within AT_STOP_M) and take the reports on either side as A and B
+(the pipeline keeps these reports in the StopHiddenReport table, transit/stop_reports.py).
   rolling past (speed > 0)   the true arrival is known: the moment of that report, corrected by the few metres to the stop.
   standing (speed 0)         we only know the arrival came before that report: u lies between 0 and that report's fraction.
 Families, each confined to 0 < u < 1 and placed relative to u0: truncated normal, truncated Laplace, beta, a mixture of two
@@ -18,7 +19,9 @@ the usual one; hiding one of a bus that reports every ~60 s leaves ~2 minutes. E
 
 Each stop by itself, never stops together: a few stops chosen by a rule (the one with the most cases, and those where buses are
 caught standing rarely, typically and often) are fitted and drawn in full; then every stop with at least LEAST cases is fitted by
-itself, to show how much stops differ.
+itself, to show how much stops differ: as seen, how much of that is real (the two halves of the days are fitted apart; chance does
+not repeat between them, so their covariance over stops is what the stops really differ by), and whether the share of buses caught
+standing goes with it. Stops with enough cases at both gap lengths show, each by itself, whether the error grows with the gap.
 
 Histograms, in seconds from the time constant speed gives: the arrivals of buses rolling past (exact), the latest possible arrival
 of buses found standing, and the Turnbull estimate, the histogram that makes all cases, exact values and ranges, most probable
@@ -35,52 +38,32 @@ import numpy as np
 import polars as pl
 from departures import LEFT_OUT, ordinary_days
 from provenance import save
+from scipy import stats
 from scipy.optimize import minimize
-from scipy.special import betainc, expit
+from scipy.special import betainc, expit, log_ndtr, ndtr
 from scipy.stats import beta as beta_dist
-from scipy.stats import norm
+from stretches import stop_names
 
 from transit.config import AT_STOP_M
-from transit.passage import _at_stops, _slices
-from transit.schemas import Position, Ride
-from transit.store import read_day, read_patterns
+from transit.schemas import StopHiddenReport
+from transit.stop_reports import KNOWN, STANDING, TRUTH_S
+from transit.store import read_day
 
 LEAST = 600  # cases of one stop at one gap length, for the stop to count (300 per half of the days)
 SELECTED = 3000  # cases, for a stop to be one of the examples drawn in full
-KMH = 3.6
 GAPS = {"1 min": (45, 75), "2 min": (105, 135)}  # seconds between the two reports left after hiding one
 EPS = 1e-4
 BINS = np.linspace(0, 1, 41)
+QS = (0.1, 0.25, 0.5, 0.75, 0.9)
 
 
 def one_day(day: date, d: int) -> pl.DataFrame:
-    rides = read_day(Ride, day).filter(pl.col("mode") == "bus", pl.col("pattern_id").is_not_null())
-    positions = read_day(Position, day).join(rides.select("ride_id"), on="ride_id", how="semi").sort("ride_id", "t")
-    stops = read_patterns().join(rides.select("ride_id", "pattern_id"), on="pattern_id").sort("ride_id", "stop_sequence")
-    stops = stops.filter(pl.col("stop_sequence") > pl.col("stop_sequence").min().over("ride_id"))
-    t = positions["t"].dt.epoch("us").to_numpy() / 1e6
-    raw = positions["along_road_m"].to_numpy()
-    v = positions["velocity"].fill_null(np.nan).to_numpy() / KMH
-    of = dict(_slices(positions["ride_id"].to_numpy()))
-    at, code = stops["along_road_m"].to_numpy(), stops["stop_code"].to_numpy()
-    out = []
-    for ride, here in _slices(stops["ride_id"].to_numpy()):
-        rows = of.get(ride)
-        if rows is None or rows.stop - rows.start < 3:
-            continue
-        s = at[here]
-        dd, tr, vr, rr = _at_stops(raw[rows], s), t[rows], v[rows], raw[rows]
-        k = np.arange(1, len(dd) - 1)
-        k = k[np.isin(dd[k], s) & (dd[k - 1] < dd[k]) & (dd[k + 1] > dd[k])]
-        if not len(k):
-            continue
-        gap = tr[k + 1] - tr[k - 1]
-        u0 = (dd[k] - dd[k - 1]) / (dd[k + 1] - dd[k - 1])
-        with np.errstate(divide="ignore", invalid="ignore"):
-            truth = np.where(vr[k] > 0, tr[k] + (dd[k] - rr[k]) / vr[k], tr[k])
-        stop = code[here][np.searchsorted(s, dd[k])]  # the stop the hidden report was put at
-        out.append(pl.DataFrame({"stop": stop, "day": np.full(len(k), d), "gap": gap, "u0": u0, "u": (truth - tr[k - 1]) / gap, "standing": vr[k] == 0}))
-    banded = pl.concat(out).filter(pl.any_horizontal(pl.col("gap").is_between(lo, hi) for lo, hi in GAPS.values()))
+    """The hidden reports of one day at gaps of about 1 and 2 minutes: stop, gap, where the stop lies in it (u0), and when the bus really
+    got there (u: for a bus found standing, the latest it can have arrived)."""
+    h = read_day(StopHiddenReport, day).filter(KNOWN)
+    gap = pl.col("b_s") - pl.col("a_s")
+    out = h.select(stop="stop_code", day=pl.lit(d), gap=gap, u0=pl.col("a_m") / (pl.col("a_m") + pl.col("b_m")), u=(TRUTH_S - pl.col("a_s")) / gap, standing=STANDING)
+    banded = out.filter(pl.any_horizontal(pl.col("gap").is_between(lo, hi) for lo, hi in GAPS.values()))
     return banded.with_columns(band=pl.when(pl.col("gap") < 90).then(pl.lit("1 min")).otherwise(pl.lit("2 min")))
 
 
@@ -92,6 +75,11 @@ NARROWEST = 0.01
 
 def _width(q):
     return np.maximum(np.exp(q), NARROWEST)
+
+
+def _normal_logpdf(x, m, s):
+    return -0.5 * ((x - m) / s) ** 2 - np.log(s) - 0.5 * np.log(2 * np.pi)
+
 
 def _log1mexp(x):
     """log(1 - e^x) for x <= 0, accurate at both ends."""
@@ -120,12 +108,27 @@ def _truncated_cdf(logcdf, u, m, s):
 
 
 def tn_cdf(u, u0, p):
-    return _truncated_cdf(norm.logcdf, u, u0 + p[0], _width(p[1]))
+    return _truncated_cdf(log_ndtr, u, u0 + p[0], _width(p[1]))
 
 
 def tn_logpdf(u, u0, p):
     m, s = u0 + p[0], _width(p[1])
-    return norm.logpdf(u, m, s) - _log_mass(norm.logcdf, -m / s, (1 - m) / s)
+    return _normal_logpdf(u, m, s) - _log_mass(log_ndtr, -m / s, (1 - m) / s)
+
+
+GRID = np.linspace(0, 1, 2001)
+
+
+def tn_moments(u0: float, p) -> tuple[float, float]:
+    """Mean and standard deviation of the truncated normal itself, inside the gap. At some stops the best normal has its centre far
+    outside the gap and only its tail is used; its own centre and width then say nothing, but these two still do."""
+    m, s = u0 + p[0], _width(p[1])
+    log = GRID * (m / s) / s - GRID**2 / 2 / s / s  # the normal density up to a constant, safe for any centre and width
+    w = np.exp(log - log.max())
+    w[[0, -1]] /= 2
+    w /= w.sum()
+    mean = float(w @ GRID)
+    return mean, float(np.sqrt(w @ (GRID - mean) ** 2))
 
 
 def lap_cdf(u, u0, p):
@@ -163,12 +166,12 @@ def mix_logpdf(u, u0, p):
 def logn_cdf(u, u0, p):
     m, sd = p[0], _width(p[1])
     with np.errstate(divide="ignore"):
-        return norm.cdf((np.log(np.maximum(u, 1e-12) / u0) - m) / sd) / norm.cdf((np.log(1 / u0) - m) / sd)
+        return ndtr((np.log(np.maximum(u, 1e-12) / u0) - m) / sd) / ndtr((np.log(1 / u0) - m) / sd)
 
 
 def logn_logpdf(u, u0, p):
     m, sd = p[0], _width(p[1])
-    return norm.logpdf(np.log(u / u0), m, sd) - np.log(u) - np.log(norm.cdf((np.log(1 / u0) - m) / sd))
+    return _normal_logpdf(np.log(u / u0), m, sd) - np.log(u) - np.log(ndtr((np.log(1 / u0) - m) / sd))
 
 
 def exp_cdf(u, u0, p):
@@ -223,10 +226,11 @@ def predicted(x: pl.DataFrame, cdf, params) -> np.ndarray:
 def loglik(x: pl.DataFrame, cdf, logpdf, p) -> np.ndarray:
     """Per case: the log density at u for a bus rolling past, the log probability of 0 < u < uR for one found standing."""
     u0, u, standing = x["u0"].to_numpy(), np.clip(x["u"].to_numpy(), EPS, 1 - EPS), x["standing"].to_numpy()
+    out, moving = np.empty(len(u)), ~standing
     with np.errstate(all="ignore"):
-        exact = logpdf(u, u0, p)
-        ranged = np.log(np.clip(cdf(u, u0, p), 1e-300, 1))
-    return np.where(standing, ranged, exact)
+        out[moving] = logpdf(u[moving], u0[moving], p)
+        out[standing] = np.log(np.clip(cdf(u[standing], u0[standing], p), 1e-300, 1))
+    return out
 
 
 def uniform(x: pl.DataFrame) -> np.ndarray:
@@ -280,6 +284,7 @@ def one_stop(columns: dict) -> dict:
             params[f].append(q.tolist())
             scores[f].append(float(loglik(judge, cdf, logpdf, q).mean()))
     return {"cases": len(x), "standing_share": float(np.mean(x["standing"].to_numpy())), "gap_s": float(np.median(x["gap"].to_numpy())),
+            "u0": (u0 := float(np.median(x["u0"].to_numpy()))), "normal": [tn_moments(u0, p) for p in params["truncated normal"]],
             "score": {f: float(np.mean(v)) for f, v in scores.items()}, "params": params}  # fmt: skip
 
 
@@ -304,10 +309,23 @@ def chosen(sizes: pl.DataFrame) -> list[int]:
     return picks
 
 
+def early(r: dict) -> np.ndarray:
+    """For each half of the days: how many seconds before the time constant speed gives the fitted normal puts the arrival on average, and its spread in seconds."""
+    return np.array([[(r["u0"] - mean) * r["gap_s"], sd * r["gap_s"]] for mean, sd in r["normal"]])
+
+
+def differ(halves: np.ndarray, standing: np.ndarray) -> dict:
+    """How a number differs over stops, from its value in each half of the days (stops x 2): the standard deviation really between
+    stops and the one from chance, and the rank correlation with the share of buses caught standing."""
+    real = np.cov(halves[:, 0], halves[:, 1])[0, 1]
+    return {"real_sd": float(np.sqrt(max(real, 0))), "chance_sd": float(np.sqrt(np.mean((halves[:, 0] - halves[:, 1]) ** 2) / 4)),
+            "with_standing": float(stats.spearmanr(halves.mean(1), standing)[0])}  # fmt: skip
+
+
 def main():
     days = ordinary_days()
     cases = pl.concat([one_day(day, d) for d, day in enumerate(days)]).filter(pl.col("u0").is_between(*U0), pl.col("u").is_finite())
-    names = dict(read_patterns().group_by("stop_code").agg(pl.col("stop_name").first()).iter_rows())
+    names = stop_names()
     out = {"bins": BINS, "selected": [], "stops": {}}
     sizes = cases.filter(pl.col("band") == "2 min").group_by("stop").agg(cases=pl.len(), standing=pl.col("standing").mean())
     for stop in chosen(sizes):
@@ -320,6 +338,7 @@ def main():
                 print(f"stop {stop} {row['name']}, gaps of {band}: {len(x):,} cases, {row['bands'][band]['standing_share']:.0%} standing; "
                       + ", ".join(f"{f} {v - sc['uniform']:+.3f}" for f, v in sc.items() if f != "uniform"), flush=True)  # fmt: skip
         out["selected"].append(row)
+    every = {}
     for band in GAPS:
         x = cases.filter(pl.col("band") == band)
         big = x.group_by("stop").len().filter(pl.col("len") >= LEAST)["stop"].to_list()
@@ -328,21 +347,29 @@ def main():
             fits = dict(zip(groups, pool.map(one_stop, groups.values(), chunksize=4)))
         if not fits:
             continue
+        every[band] = fits
         fams = list(FAMILIES)
         gain = {f: np.array([r["score"][f] - r["score"]["uniform"] for r in fits.values()]) for f in fams}
         best = [max(fams, key=lambda f: r["score"][f]) for r in fits.values()]
-        normal = np.array([np.mean(r["params"]["truncated normal"], axis=0) for r in fits.values()])
+        by_half = np.array([early(r) for r in fits.values()])  # stops x halves x (seconds before constant speed, spread in seconds)
+        shift_s, sd_s = by_half.mean(1).T
         gap_s = np.array([r["gap_s"] for r in fits.values()])
+        caught = np.array([r["standing_share"] for r in fits.values()])
         out["stops"][band] = {
             "stops": len(fits), "best_share": {f: best.count(f) / len(best) for f in fams},
-            "gain": {f: np.quantile(gain[f], (0.1, 0.25, 0.5, 0.75, 0.9)) for f in fams},
-            "vs_normal": {f: np.quantile(gain[f] - gain["truncated normal"], (0.1, 0.25, 0.5, 0.75, 0.9)) for f in fams},
-            "shift": np.quantile(-normal[:, 0], (0.1, 0.25, 0.5, 0.75, 0.9)), "sd": np.quantile(_width(normal[:, 1]), (0.1, 0.25, 0.5, 0.75, 0.9)),
-            "shift_s": np.quantile(-normal[:, 0] * gap_s, (0.1, 0.25, 0.5, 0.75, 0.9)), "sd_s": np.quantile(_width(normal[:, 1]) * gap_s, (0.1, 0.25, 0.5, 0.75, 0.9)),
-            "sd_s_histogram": np.histogram(np.clip(_width(normal[:, 1]) * gap_s, 0, 59.9), np.arange(0, 61, 2.5))[0],
-            "shift_s_histogram": np.histogram(np.clip(-normal[:, 0] * gap_s, -20, 59.9), np.arange(-20, 61, 2.5))[0],
+            "gain": {f: np.quantile(gain[f], QS) for f in fams},
+            "vs_normal": {f: np.quantile(gain[f] - gain["truncated normal"], QS) for f in fams},
+            "shift": np.quantile(shift_s / gap_s, QS), "sd": np.quantile(sd_s / gap_s, QS), "shift_s": np.quantile(shift_s, QS), "sd_s": np.quantile(sd_s, QS),
+            "shift_s_histogram": np.histogram(np.clip(shift_s, -20, 59.9), np.arange(-20, 61, 2.5))[0],
+            "sd_s_histogram": np.histogram(np.clip(sd_s, 0, 59.9), np.arange(0, 61, 2.5))[0],
+            "differ": {"shift_s": differ(by_half[..., 0], caught), "sd_s": differ(by_half[..., 1], caught)} if len(fits) >= 30 else None,
+            "standing": np.quantile(caught, QS),
         }  # fmt: skip
         print(f"every stop, gaps of {band}: {len(fits):,} stops; best: " + ", ".join(f"{f} {v:.0%}" for f, v in out["stops"][band]["best_share"].items()), flush=True)
+    short, long = (every.get(b, {}) for b in GAPS)
+    number = lambda r: {"cases": r["cases"], "gap_s": r["gap_s"], "shift_s": float(early(r).mean(0)[0]), "sd_s": float(early(r).mean(0)[1])}
+    out["both_gaps"] = [{"stop": k, "name": names.get(k, ""), **{b: number(every[b][k]) for b in GAPS}} for k in short if k in long]
+    print("stops with both gaps:", [(b["name"], [(round(b[g]["shift_s"]), round(b[g]["sd_s"])) for g in GAPS]) for b in out["both_gaps"]])
     save("stop_error", out, __file__, days, LEFT_OUT, gaps=GAPS, least_cases=LEAST, selected_cases=SELECTED, at_stop_m=AT_STOP_M, u0_kept=U0)
 
 

@@ -1,6 +1,7 @@
 """Works out the stop times again from the stored positions, and what depends on them, without reading the raw files.
 
-Used when the way stop times are found changes (18 December 2026: buses first seen standing at a stop).
+Used when the way stop times are found changes (18 December 2026: buses first seen standing at a stop, and then the first stop
+where the bus drove through it in the same gap). A day whose times all stay the same is not written again, so its caches stay valid.
 
     uv run python -m transit.retime            all processed days
     uv run python -m transit.retime --check    first checks that the old way gives the stored times back
@@ -41,9 +42,13 @@ def main() -> None:
         rides = read_day(s.Ride, d)
         mine = used(patterns, rides)
         passages = passage_times(read_day(s.Position, d), rides, mine)
-        write_day(s.Passage, d, passages)
-        write_day(s.StopPairTime, d, stop_pair_times(passages, mine))
-        print(f"{d}: {passages.height:,} passages, {time.monotonic() - began:.0f} s", flush=True)
+        key = ["ride_id", "stop_sequence"]
+        before, after = (t.select(*key, "stop_time", "status").sort(key) for t in (read_day(s.Passage, d), passages))
+        changed = not before.equals(after)
+        if changed:
+            write_day(s.Passage, d, passages)
+            write_day(s.StopPairTime, d, stop_pair_times(passages, mine))
+        print(f"{d}: {passages.height:,} passages, {'written' if changed else 'unchanged'}, {time.monotonic() - began:.0f} s", flush=True)
     print(f"by-place copy rebuilt: {build_by_place(available_days(s.Passage)):,} passages")
 
 

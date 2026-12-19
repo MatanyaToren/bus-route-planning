@@ -16,6 +16,7 @@ from transit.passage import classify_locations, cleaning_actions, passage_times,
 from transit.quality import hidden_reports, planned_coverage, ride_quality, stop_pair_times
 from transit.rides import locations_of, observed_rides, with_lines
 from transit.snapshots import read_day_of_snapshots
+from transit.stop_reports import hidden_at_stops
 from transit.store import add_patterns, add_roads, available_days, write_day
 
 
@@ -40,6 +41,7 @@ def process_day(day: date) -> None:
     write_day(s.CleaningAction, day, cleaning_actions(classified))
     write_day(s.Passage, day, passages)
     write_day(s.HiddenReport, day, hidden_reports(positions))
+    write_day(s.StopHiddenReport, day, hidden_at_stops(positions, rides, patterns))
     write_day(s.RideQuality, day, ride_quality(classified, rides, passages, patterns))
     write_day(s.PlannedCoverage, day, planned_coverage(planned, rides))
     write_day(s.StopPairTime, day, stop_pair_times(passages, patterns))

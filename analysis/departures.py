@@ -23,8 +23,7 @@ import polars as pl
 from transit.days import local_wall_clock
 from transit.route import to_metres
 from transit.schemas import Passage, Ride, RideQuality, StopPairTime
-from transit.sections import find_sections
-from transit.store import available_days, read_day, read_patterns
+from transit.store import available_days, read_day
 
 BIN_MIN, FIRST_MIN, LAST_MIN = 30, 6 * 60, 23 * 60
 GROUPS = 4  # rides are split at random. Products are only taken between groups, so never within one ride.
@@ -32,6 +31,7 @@ CAP = float(os.environ.get("CAP", 15))  # a time over this many times the sectio
 CLIP = np.log(CAP)
 VARIANT = "" if CAP == 15 else f"_cap{CAP:g}"  # added to the names of results made with another cap
 LEAST_PER_DAY = 2.0  # buses per half hour, on average, for a section and half hour to be used
+LEAST_BINS = 10  # half hours of the day with that many buses, for a free road (stretches.py uses the same)
 
 
 warnings.filterwarnings("ignore", message="Mean of empty slice|All-NaN slice")
@@ -61,10 +61,17 @@ LEFT_OUT = {}  # filled by ordinary_days: day and reason
 NOT_ORDINARY = [(date(2026, 12, 4), date(2026, 12, 12), "Hanukkah")]
 
 
+def processed_days():
+    """The days with tables; with SPAN=2026-10-11:2026-12-16 in the environment only those from the first to the last of it, to repeat a
+    run on the days it had before new ones were added."""
+    first, last = (date.fromisoformat(d) for d in os.environ.get("SPAN", "2000-01-01:2100-01-01").split(":"))
+    return [d for d in available_days(RideQuality) if first <= d <= last]
+
+
 def ordinary_days(say=print):
     """Processed weekdays, less holidays and days on which many fewer stops than usual could be timed for some part of the day."""
     days, parts = [], []
-    for d in available_days(RideQuality):
+    for d in processed_days():
         why = next((name for a, b, name in NOT_ORDINARY if a <= d <= b), None)
         if why:
             LEFT_OUT[d] = why
@@ -85,17 +92,14 @@ def ordinary_days(say=print):
     return good
 
 
-def rides_of(day, sections):
-    at = local_wall_clock(pl.col("stop_time"))
-    minute = at.dt.hour().cast(pl.Int64) * 60 + at.dt.minute()
-    return (
-        read_day(StopPairTime, day).filter(pl.col("travel_s") > 0)
-        .join(read_day(Ride, day).filter(pl.col("mode") == "bus").select("ride_id"), on="ride_id", how="semi")
-        .join(sections.select("pattern_id", "from_sequence", "section_id"), on=["pattern_id", "from_sequence"])
-        .join(read_day(Passage, day).select("ride_id", "stop_time", from_sequence="stop_sequence"), on=["ride_id", "from_sequence"])
-        .with_columns(minute=minute).filter(pl.col("minute").is_between(FIRST_MIN, LAST_MIN, closed="left"))
-        .select("section_id", "ride_id", "minute", bin=(pl.col("minute") - FIRST_MIN) // BIN_MIN, x=pl.col("travel_s").cast(pl.Float64).log())
-    )  # fmt: skip
+def rides_of(day, sections=None):
+    """Every bus over every section on one day, from the stretch cache (built if missing): section, ride, minute, half hour, log time.
+    `sections` is not used any more (kept so that callers need not change): the cache attaches the current section numbers itself."""
+    import stretches  # here, not above: stretches imports this module's constants
+
+    stretches.ensure([day], say=lambda *_: None)
+    r = stretches.read(1, [day], columns=["ride", "minute", "bin", "t"]).collect()
+    return r.select(section_id=pl.col("key").cast(pl.Int64), ride_id="ride", minute=pl.col("minute").cast(pl.Int64), bin=pl.col("bin").cast(pl.Int64), x=pl.col("t").cast(pl.Float64).log())
 
 
 def section_medians(days, on_patterns, keep_share=1.0, seed=0):
@@ -109,8 +113,9 @@ def load(days, keep_share=1.0, seed=0):
     """`keep_share` below 1 throws rides away at random, to test that scarcity changes nothing but the certainty.
 
     Goes through the days one at a time, because all rides at once need more memory than there is."""
-    patterns = read_patterns()
-    found = find_sections(patterns)
+    import stretches
+
+    patterns, found = stretches.patterns(), stretches.sections()  # the same numbering as the cache's keys
     medians = section_medians(days, found) if keep_share == 1 else section_medians(days, found, keep_share, seed)
     place = patterns.select("pattern_id", from_sequence="stop_sequence", lat="stop_lat", lon="stop_lon")
     sections = (
@@ -135,6 +140,7 @@ def usual(data):
     level = np.nanmean(np.where(count > 0, total / np.maximum(count, 1), np.nan), axis=2)
     enough = count.mean(2) >= LEAST_PER_DAY
     free = np.nanquantile(np.where(enough, level, np.nan), 0.1, axis=1, keepdims=True)
+    free = np.where(enough.sum(1, keepdims=True) >= LEAST_BINS, free, np.nan)  # too few half hours of the day: no free road
     return np.where(enough, level, np.nan), np.where(enough, level - free, np.nan)
 
 
@@ -272,6 +278,7 @@ def pooled(values, w):
 
 
 def jackknife(per_drop):
-    """Estimate and standard error from leaving out one day at a time."""
-    each = per_drop[1:]
-    return per_drop[0], np.sqrt((len(each) - 1) / len(each) * ((each - each.mean()) ** 2).sum())
+    """Estimate and standard error from leaving out one day at a time: `per_drop` holds the estimate from all days, then one per day left out."""
+    import stretches  # here, not above: stretches imports this module's constants
+
+    return per_drop[0], float(stretches.jackknife(per_drop[1:]))

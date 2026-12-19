@@ -50,6 +50,8 @@ def fetch_window(
     if len(rows) < ROW_LIMIT:
         keep(start, end, rows)
         return
+    if end - start < timedelta(seconds=1):  # reports carry whole seconds: no shorter window would hold fewer of them
+        raise HistoryError(f"over {ROW_LIMIT:,} rows at one instant, {end}: the service repeats a report there, and the day cannot be saved whole")
     middle = start + (end - start) / 2
     fetch_window(start, middle, ask, keep)
     fetch_window(middle, end, ask, keep)

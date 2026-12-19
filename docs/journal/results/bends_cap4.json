@@ -1,10 +1,25 @@
 {
  "made": {
   "script": "analysis/bends.py",
-  "at": "2026-12-17 22:24",
-  "commit": "a9f94d8",
-  "code": "da0af6b5b80f",
+  "at": "2026-12-19 11:22",
+  "commit": "99e8274",
+  "code": "6cf288e4cdac",
   "days": [
+   "2026-09-02",
+   "2026-09-03",
+   "2026-09-06",
+   "2026-09-07",
+   "2026-09-08",
+   "2026-09-09",
+   "2026-09-10",
+   "2026-09-14",
+   "2026-09-15",
+   "2026-09-16",
+   "2026-09-17",
+   "2026-10-05",
+   "2026-10-06",
+   "2026-10-07",
+   "2026-10-08",
    "2026-10-11",
    "2026-10-12",
    "2026-10-13",
@@ -42,15 +57,16 @@
    "2026-12-13",
    "2026-12-14",
    "2026-12-15",
-   "2026-12-16"
+   "2026-12-16",
+   "2026-12-17"
   ],
   "left_out": {
    "2026-12-10": "Hanukkah",
    "2026-10-27": "rides down to 66% and timed stops down to 100% of the usual in some three hours",
-   "2026-10-28": "rides down to 97% and timed stops down to 76% of the usual in some three hours",
+   "2026-10-28": "rides down to 98% and timed stops down to 76% of the usual in some three hours",
    "2026-11-18": "rides down to 78% and timed stops down to 45% of the usual in some three hours",
    "2026-11-19": "rides down to 0% and timed stops down to 2% of the usual in some three hours",
-   "2026-11-23": "rides down to 98% and timed stops down to 84% of the usual in some three hours",
+   "2026-11-23": "rides down to 98% and timed stops down to 83% of the usual in some three hours",
    "2026-11-29": "rides down to 76% and timed stops down to 67% of the usual in some three hours"
   },
   "settings": {
@@ -63,290 +79,369 @@
   }
  },
  "result": {
-  "neighbours": 9864,
+  "neighbours": 9959,
   "plain_ahead": {
-   "pairs": 6045,
-   "slope": 0.601229,
-   "slope_clear": 0.804166,
-   "slope_slow": 0.573504,
+   "pairs": 5485,
+   "slope": 0.604085,
+   "slope_clear": 0.801436,
+   "slope_slow": 0.574595,
    "bent": {
     "2": {
-     "steeper": 122,
-     "flatter": 1845,
-     "steeper_by_luck": 113,
-     "flatter_by_luck": 456
+     "steeper": 108,
+     "flatter": 1834,
+     "steeper_by_luck": 136,
+     "flatter_by_luck": 739
     },
     "3": {
-     "steeper": 42,
-     "flatter": 1262,
-     "steeper_by_luck": 17,
-     "flatter_by_luck": 148
+     "steeper": 52,
+     "flatter": 1294,
+     "steeper_by_luck": 24,
+     "flatter_by_luck": 296
     },
     "4": {
-     "steeper": 23,
-     "flatter": 862,
-     "steeper_by_luck": 2,
-     "flatter_by_luck": 39
+     "steeper": 26,
+     "flatter": 922,
+     "steeper_by_luck": 4,
+     "flatter_by_luck": 107
     }
    },
-   "queues": 38,
-   "queues_by_luck": 15,
+   "queues": 49,
+   "queues_by_luck": 18,
    "by_slowest": [
     {
      "from": 0,
      "to": 1.3,
-     "pairs": 492,
+     "pairs": 453,
      "queues": 0,
      "queues_by_luck": 0
     },
     {
      "from": 1.3,
      "to": 1.6,
-     "pairs": 2857,
-     "queues": 14,
-     "queues_by_luck": 10
+     "pairs": 2521,
+     "queues": 19,
+     "queues_by_luck": 7
     },
     {
      "from": 1.6,
      "to": 2,
-     "pairs": 1680,
-     "queues": 12,
-     "queues_by_luck": 2
+     "pairs": 1556,
+     "queues": 15,
+     "queues_by_luck": 5
     },
     {
      "from": 2,
      "to": 3,
-     "pairs": 835,
-     "queues": 9,
-     "queues_by_luck": 2
-    },
-    {
-     "from": 3,
-     "to": 99,
-     "pairs": 181,
-     "queues": 3,
-     "queues_by_luck": 1
-    }
-   ],
-   "again": [
-    {
-     "found": 28,
-     "again": 9,
-     "all": 5858,
-     "all_over_2": 116
-    },
-    {
-     "found": 49,
-     "again": 13,
-     "all": 5858,
-     "all_over_2": 88
-    }
-   ]
-  },
-  "plain_behind": {
-   "pairs": 6006,
-   "slope": 0.56126,
-   "slope_clear": 0.716663,
-   "slope_slow": 0.551754,
-   "bent": {
-    "2": {
-     "steeper": 327,
-     "flatter": 1346,
-     "steeper_by_luck": 119,
-     "flatter_by_luck": 412
-    },
-    "3": {
-     "steeper": 177,
-     "flatter": 822,
-     "steeper_by_luck": 18,
-     "flatter_by_luck": 129
-    },
-    "4": {
-     "steeper": 98,
-     "flatter": 489,
-     "steeper_by_luck": 5,
-     "flatter_by_luck": 31
-    }
-   },
-   "queues": 165,
-   "queues_by_luck": 15,
-   "by_slowest": [
-    {
-     "from": 0,
-     "to": 1.3,
-     "pairs": 511,
-     "queues": 0,
-     "queues_by_luck": 0
-    },
-    {
-     "from": 1.3,
-     "to": 1.6,
-     "pairs": 2877,
-     "queues": 13,
-     "queues_by_luck": 6
-    },
-    {
-     "from": 1.6,
-     "to": 2,
-     "pairs": 1620,
-     "queues": 46,
-     "queues_by_luck": 3
-    },
-    {
-     "from": 2,
-     "to": 3,
-     "pairs": 817,
-     "queues": 61,
+     "pairs": 798,
+     "queues": 11,
      "queues_by_luck": 5
     },
     {
      "from": 3,
      "to": 99,
-     "pairs": 181,
-     "queues": 45,
+     "pairs": 157,
+     "queues": 4,
      "queues_by_luck": 1
     }
    ],
    "again": [
     {
-     "found": 114,
-     "again": 62,
-     "all": 5824,
-     "all_over_2": 260
+     "found": 36,
+     "again": 15,
+     "all": 5320,
+     "all_over_2": 86
     },
     {
-     "found": 131,
-     "again": 67,
-     "all": 5824,
-     "all_over_2": 248
+     "found": 36,
+     "again": 18,
+     "all": 5320,
+     "all_over_2": 93
+    }
+   ]
+  },
+  "plain_behind": {
+   "pairs": 5492,
+   "slope": 0.576421,
+   "slope_clear": 0.710813,
+   "slope_slow": 0.567231,
+   "bent": {
+    "2": {
+     "steeper": 278,
+     "flatter": 1304,
+     "steeper_by_luck": 109,
+     "flatter_by_luck": 635
+    },
+    "3": {
+     "steeper": 153,
+     "flatter": 799,
+     "steeper_by_luck": 23,
+     "flatter_by_luck": 249
+    },
+    "4": {
+     "steeper": 89,
+     "flatter": 477,
+     "steeper_by_luck": 4,
+     "flatter_by_luck": 78
+    }
+   },
+   "queues": 132,
+   "queues_by_luck": 18,
+   "by_slowest": [
+    {
+     "from": 0,
+     "to": 1.3,
+     "pairs": 468,
+     "queues": 0,
+     "queues_by_luck": 0
+    },
+    {
+     "from": 1.3,
+     "to": 1.6,
+     "pairs": 2549,
+     "queues": 9,
+     "queues_by_luck": 10
+    },
+    {
+     "from": 1.6,
+     "to": 2,
+     "pairs": 1542,
+     "queues": 28,
+     "queues_by_luck": 3
+    },
+    {
+     "from": 2,
+     "to": 3,
+     "pairs": 784,
+     "queues": 62,
+     "queues_by_luck": 5
+    },
+    {
+     "from": 3,
+     "to": 99,
+     "pairs": 149,
+     "queues": 33,
+     "queues_by_luck": 0
+    }
+   ],
+   "again": [
+    {
+     "found": 112,
+     "again": 66,
+     "all": 5322,
+     "all_over_2": 219
+    },
+    {
+     "found": 115,
+     "again": 68,
+     "all": 5322,
+     "all_over_2": 237
     }
    ]
   },
   "plain_far": {
-   "pairs": 4616,
-   "slope": 0.200606,
-   "slope_clear": 0.401218,
-   "slope_slow": 0.170225,
+   "pairs": 3872,
+   "slope": 0.204762,
+   "slope_clear": 0.406999,
+   "slope_slow": 0.173531,
    "bent": {
     "2": {
-     "steeper": 53,
-     "flatter": 1134,
-     "steeper_by_luck": 52,
-     "flatter_by_luck": 158
+     "steeper": 34,
+     "flatter": 1086,
+     "steeper_by_luck": 48,
+     "flatter_by_luck": 208
     },
     "3": {
-     "steeper": 16,
-     "flatter": 648,
-     "steeper_by_luck": 12,
-     "flatter_by_luck": 36
+     "steeper": 12,
+     "flatter": 652,
+     "steeper_by_luck": 6,
+     "flatter_by_luck": 44
     },
     "4": {
-     "steeper": 10,
-     "flatter": 334,
-     "steeper_by_luck": 3,
-     "flatter_by_luck": 5
+     "steeper": 8,
+     "flatter": 360,
+     "steeper_by_luck": 1,
+     "flatter_by_luck": 9
     }
    },
-   "queues": 4,
+   "queues": 2,
+   "queues_by_luck": 3,
+   "by_slowest": [
+    {
+     "from": 0,
+     "to": 1.3,
+     "pairs": 373,
+     "queues": 0,
+     "queues_by_luck": 0
+    },
+    {
+     "from": 1.3,
+     "to": 1.6,
+     "pairs": 1787,
+     "queues": 0,
+     "queues_by_luck": 1
+    },
+    {
+     "from": 1.6,
+     "to": 2,
+     "pairs": 1087,
+     "queues": 1,
+     "queues_by_luck": 1
+    },
+    {
+     "from": 2,
+     "to": 3,
+     "pairs": 518,
+     "queues": 1,
+     "queues_by_luck": 1
+    },
+    {
+     "from": 3,
+     "to": 99,
+     "pairs": 107,
+     "queues": 0,
+     "queues_by_luck": 0
+    }
+   ],
+   "again": [
+    {
+     "found": 4,
+     "again": 2,
+     "all": 3712,
+     "all_over_2": 25
+    },
+    {
+     "found": 4,
+     "again": 1,
+     "all": 3712,
+     "all_over_2": 25
+    }
+   ]
+  },
+  "departures_ahead": {
+   "pairs": 4455,
+   "slope": 0.333734,
+   "slope_clear": 0.340415,
+   "slope_slow": 0.346812,
+   "bent": {
+    "2": {
+     "steeper": 114,
+     "flatter": 471,
+     "steeper_by_luck": 30,
+     "flatter_by_luck": 592
+    },
+    "3": {
+     "steeper": 40,
+     "flatter": 208,
+     "steeper_by_luck": 12,
+     "flatter_by_luck": 220
+    },
+    "4": {
+     "steeper": 18,
+     "flatter": 107,
+     "steeper_by_luck": 6,
+     "flatter_by_luck": 63
+    }
+   },
+   "queues": 26,
    "queues_by_luck": 5,
    "by_slowest": [
     {
      "from": 0,
      "to": 1.3,
-     "pairs": 427,
-     "queues": 0,
-     "queues_by_luck": 0
-    },
-    {
-     "from": 1.3,
-     "to": 1.6,
-     "pairs": 2185,
-     "queues": 2,
-     "queues_by_luck": 3
-    },
-    {
-     "from": 1.6,
-     "to": 2,
-     "pairs": 1211,
-     "queues": 1,
-     "queues_by_luck": 2
-    },
-    {
-     "from": 2,
-     "to": 3,
-     "pairs": 666,
-     "queues": 1,
-     "queues_by_luck": 0
-    },
-    {
-     "from": 3,
-     "to": 99,
-     "pairs": 127,
-     "queues": 0,
-     "queues_by_luck": 0
-    }
-   ],
-   "again": [
-    {
-     "found": 5,
-     "again": 1,
-     "all": 4413,
-     "all_over_2": 40
-    },
-    {
-     "found": 3,
-     "again": 1,
-     "all": 4413,
-     "all_over_2": 38
-    }
-   ]
-  },
-  "departures_ahead": {
-   "pairs": 4853,
-   "slope": 0.316744,
-   "slope_clear": 0.321422,
-   "slope_slow": 0.335305,
-   "bent": {
-    "2": {
-     "steeper": 113,
-     "flatter": 370,
-     "steeper_by_luck": 44,
-     "flatter_by_luck": 385
-    },
-    "3": {
-     "steeper": 36,
-     "flatter": 144,
-     "steeper_by_luck": 3,
-     "flatter_by_luck": 111
-    },
-    "4": {
-     "steeper": 13,
-     "flatter": 60,
-     "steeper_by_luck": 0,
-     "flatter_by_luck": 27
-    }
-   },
-   "queues": 26,
-   "queues_by_luck": 1,
-   "by_slowest": [
-    {
-     "from": 0,
-     "to": 1.3,
-     "pairs": 4848,
+     "pairs": 4447,
      "queues": 25,
-     "queues_by_luck": 1
+     "queues_by_luck": 5
     },
     {
      "from": 1.3,
      "to": 1.6,
      "pairs": 3,
+     "queues": 1,
+     "queues_by_luck": 0
+    },
+    {
+     "from": 1.6,
+     "to": 2,
+     "pairs": 3,
+     "queues": 0,
+     "queues_by_luck": 0
+    },
+    {
+     "from": 2,
+     "to": 3,
+     "pairs": 0,
+     "queues": 0,
+     "queues_by_luck": 0
+    },
+    {
+     "from": 3,
+     "to": 99,
+     "pairs": 0,
+     "queues": 0,
+     "queues_by_luck": 0
+    }
+   ],
+   "again": [
+    {
+     "found": 17,
+     "again": 2,
+     "all": 3993,
+     "all_over_2": 58
+    },
+    {
+     "found": 10,
+     "again": 2,
+     "all": 3993,
+     "all_over_2": 74
+    }
+   ]
+  },
+  "departures_behind": {
+   "pairs": 4432,
+   "slope": 0.312524,
+   "slope_clear": 0.302332,
+   "slope_slow": 0.323732,
+   "bent": {
+    "2": {
+     "steeper": 207,
+     "flatter": 226,
+     "steeper_by_luck": 42,
+     "flatter_by_luck": 493
+    },
+    "3": {
+     "steeper": 68,
+     "flatter": 89,
+     "steeper_by_luck": 5,
+     "flatter_by_luck": 162
+    },
+    "4": {
+     "steeper": 28,
+     "flatter": 40,
+     "steeper_by_luck": 1,
+     "flatter_by_luck": 45
+    }
+   },
+   "queues": 40,
+   "queues_by_luck": 4,
+   "by_slowest": [
+    {
+     "from": 0,
+     "to": 1.3,
+     "pairs": 4424,
+     "queues": 39,
+     "queues_by_luck": 4
+    },
+    {
+     "from": 1.3,
+     "to": 1.6,
+     "pairs": 4,
      "queues": 0,
      "queues_by_luck": 0
     },
     {
      "from": 1.6,
      "to": 2,
-     "pairs": 2,
+     "pairs": 3,
      "queues": 1,
      "queues_by_luck": 0
     },
@@ -367,115 +462,36 @@
    ],
    "again": [
     {
-     "found": 16,
-     "again": 2,
-     "all": 4343,
-     "all_over_2": 70
+     "found": 32,
+     "again": 7,
+     "all": 3935,
+     "all_over_2": 119
     },
     {
-     "found": 18,
-     "again": 3,
-     "all": 4343,
-     "all_over_2": 80
-    }
-   ]
-  },
-  "departures_behind": {
-   "pairs": 4821,
-   "slope": 0.288617,
-   "slope_clear": 0.266633,
-   "slope_slow": 0.29009,
-   "bent": {
-    "2": {
-     "steeper": 217,
-     "flatter": 224,
-     "steeper_by_luck": 41,
-     "flatter_by_luck": 278
-    },
-    "3": {
-     "steeper": 73,
-     "flatter": 66,
-     "steeper_by_luck": 6,
-     "flatter_by_luck": 61
-    },
-    "4": {
-     "steeper": 36,
-     "flatter": 22,
-     "steeper_by_luck": 0,
-     "flatter_by_luck": 13
-    }
-   },
-   "queues": 55,
-   "queues_by_luck": 2,
-   "by_slowest": [
-    {
-     "from": 0,
-     "to": 1.3,
-     "pairs": 4813,
-     "queues": 55,
-     "queues_by_luck": 2
-    },
-    {
-     "from": 1.3,
-     "to": 1.6,
-     "pairs": 4,
-     "queues": 0,
-     "queues_by_luck": 0
-    },
-    {
-     "from": 1.6,
-     "to": 2,
-     "pairs": 4,
-     "queues": 0,
-     "queues_by_luck": 0
-    },
-    {
-     "from": 2,
-     "to": 3,
-     "pairs": 0,
-     "queues": 0,
-     "queues_by_luck": 0
-    },
-    {
-     "from": 3,
-     "to": 99,
-     "pairs": 0,
-     "queues": 0,
-     "queues_by_luck": 0
-    }
-   ],
-   "again": [
-    {
-     "found": 31,
+     "found": 26,
      "again": 6,
-     "all": 4234,
-     "all_over_2": 129
-    },
-    {
-     "found": 35,
-     "again": 9,
-     "all": 4234,
-     "all_over_2": 148
+     "all": 3935,
+     "all_over_2": 133
     }
    ]
   },
   "departures_far": {
-   "pairs": 3653,
-   "slope": 0.00935963,
-   "slope_clear": 0.015436,
-   "slope_slow": 0.00992644,
+   "pairs": 3061,
+   "slope": 0.0172285,
+   "slope_clear": 0.0243191,
+   "slope_slow": 0.0171214,
    "bent": {
     "2": {
-     "steeper": 23,
-     "flatter": 47,
+     "steeper": 19,
+     "flatter": 63,
      "steeper_by_luck": 27,
-     "flatter_by_luck": 37
+     "flatter_by_luck": 46
     },
     "3": {
      "steeper": 3,
-     "flatter": 6,
-     "steeper_by_luck": 3,
-     "flatter_by_luck": 2
+     "flatter": 7,
+     "steeper_by_luck": 4,
+     "flatter_by_luck": 6
     },
     "4": {
      "steeper": 0,
@@ -490,21 +506,21 @@
     {
      "from": 0,
      "to": 1.3,
-     "pairs": 3649,
+     "pairs": 3058,
      "queues": 0,
      "queues_by_luck": 0
     },
     {
      "from": 1.3,
      "to": 1.6,
-     "pairs": 0,
+     "pairs": 2,
      "queues": 0,
      "queues_by_luck": 0
     },
     {
      "from": 1.6,
      "to": 2,
-     "pairs": 3,
+     "pairs": 0,
      "queues": 0,
      "queues_by_luck": 0
     },
@@ -527,20 +543,20 @@
     {
      "found": 0,
      "again": 0,
-     "all": 3178,
-     "all_over_2": 32
+     "all": 2688,
+     "all_over_2": 15
     },
     {
      "found": 1,
      "again": 0,
-     "all": 3178,
-     "all_over_2": 19
+     "all": 2688,
+     "all_over_2": 18
     }
    ]
   },
-  "day_slope_queues": 0.619827,
-  "day_slope_straight": 0.312931,
-  "day_bend_error": 0.210101,
-  "places": 125
+  "day_slope_queues": 0.598281,
+  "day_slope_straight": 0.338238,
+  "day_bend_error": 0.19111,
+  "places": 102
  }
 }

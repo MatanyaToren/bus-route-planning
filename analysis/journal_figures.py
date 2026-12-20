@@ -1052,6 +1052,23 @@ def tails_around(m):
     return fig
 
 
+@figure("family-seconds", "families")
+def family_seconds(m):
+    fig, axes = panels(4, w=13.5, h=3.4, sharey=False)
+    v = m["1"]["by_state"]
+    names = list(v)
+    x = np.arange(len(names))
+    rows = (("lognormal", ORANGE, "o-", "one lognormal"), ("two lognormals", JAM, "o-", "two lognormals"), (None, GREY, "o--", "the fitting days' own"))
+    for i, (ax, title, q) in enumerate(zip(axes, ("fastest 1%", "fastest 5%", "slowest 5%", "slowest 1%"), (0, 1, 3, 4))):
+        for fam, color, style, label in rows:
+            y = [v[n]["raw_off"][1][q] if fam is None else v[n]["families"][fam]["seconds_off"][1][q] for n in names]
+            ax.plot(x, y, style, color=color, ms=4, mfc=PAPER if fam is None else color, label=label)
+        ax.set_xticks(x, names, fontsize=7.5, rotation=35), ax.set_ylim(0, None), ax.grid(axis="x", visible=False)
+        panel(ax, "abcd"[i], f"Where the {title} begin", "congestion", "seconds off" if i == 0 else " ")
+    axes[0].legend(loc="upper left", fontsize=8)
+    return fig
+
+
 @figure("how-long", "later")
 def how_long(m):
     from matplotlib.lines import Line2D

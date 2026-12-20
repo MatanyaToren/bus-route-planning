@@ -134,7 +134,19 @@ How well does each one do overall? We take the share of buses that took less tha
 | Two lognormals | {{=off_two_clear}} | {{=off_two_jam}} |
 | No family | {{=off_any_clear}} | {{=off_any_jam}} |
 
-So at every level of congestion, two lognormals do as well as you can do at all. One lognormal is a rough description.
+That score looks for the largest gap between the two curves, and that is almost always somewhere in the middle. At the slowest 1% the two curves can't differ by more than one point. So the table says nothing about the ends, and the ends are what a passenger cares about. We therefore also asked, in seconds, how far off each distribution puts the times where the fastest and slowest 1% and 5% begin, against the buses of the days it wasn't fitted to. As a yardstick, we take the same for the fitting days' own times: how far their 1st, 5th, 95th and 99th percentiles are from those of the other days. That is what chance and the differences between days allow, and no distribution can be shown to do better.
+
+![[family-seconds]] How many seconds off each distribution puts the start of the fastest 1% and 5% and of the slowest 5% and 1% of the buses, on the days it wasn't fitted to, on single sections, by congestion. Each point is the typical (median) case at that congestion; a case is one section at one level of congestion, as in the figure above. *The fitting days' own*: the percentile of the fitting days' buses themselves, against that of the other days.
+
+Two lognormals stay close to that yardstick at every level and at both ends. In a heavy jam they put the start of the slowest 5% {{=fs_two_jam_q95}} seconds off on the typical section, against {{=fs_own_jam_q95}} for the fitting days' own buses, and the slowest 1% {{=fs_two_jam_q99}} against {{=fs_own_jam_q99}}. One lognormal is {{=fs_one_jam_q95}} and {{=fs_one_jam_q99}} seconds off there. At the fast end in a jam it's {{=fs_two_jam_q05}} seconds for two lognormals, {{=fs_one_jam_q05}} for one, and {{=fs_own_jam_q05}} for the days' own.
+
+{{holds:family}}
+
+{{holds:family_one_slow}}
+
+Note how large the yardstick itself is in a jam: where the slowest 1% begin differs by {{=fs_own_jam_q99}} seconds between the two halves of the days on the typical section. With our days, the one-in-a-hundred bus in a heavy jam is known only to about a minute, whatever distribution we use. And the class over 2.5 mixes jams of different depth ([2.9](#are-those-the-tails-of-one-jam-or-of-jams-of-many-kinds)), so here the distribution is fitted to that mix.
+
+So at every level of congestion, two lognormals do about as well as the data allow, in the middle and at the ends. One lognormal is a rough description, and in a jam it gets the slow end wrong.
 
 Every distribution is further off in a jam, and so is the histogram. That's mostly because we have fewer buses there. When we take exactly 250 buses to fit and 250 to judge in every case, the histogram's error only goes from {{=level_off_any_clear}} on a clear road to {{=level_off_any_jam}} in a heavy jam.
 

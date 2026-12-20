@@ -41,13 +41,20 @@ WAYS = {"nothing": ([], None), "time of day": (["bin"], "nothing"), "first secti
         "time of day and first section": (["bin", "first"], "time of day"), "itself": (["own"], "nothing"), "itself and first section": (["own", "first"], "itself"), "itself and time of day": (["own", "bin"], "itself")}  # fmt: skip
 
 
-def half_hours(days):
-    """Every half hour of every day on every section, per group of buses: its congestion and its mean travel time."""
+def half_hours(days, least=None, take=None):
+    """Every half hour of every day on every section, per group of buses: its congestion, its mean travel time and its buses (at least
+    `least` of them, LEAST_SIDE by default). With `take`, only that many buses of each group, drawn at random, set the two numbers."""
+    least = least or LEAST_SIDE
     out = []
     for b in stretches.pieces(PIECES):
         r = stretches.prepare(stretches.read(1, days, b, ["ride", "bin", "t"]), len(days)).with_columns(side=(pl.col("ride") % 2).cast(pl.Int8))
-        c = r.group_by("key", "bin", "day", "half", "side").agg(now=(pl.col("lx").mean() - pl.col("free").first()).exp(), seconds=pl.col("x").mean(), n=pl.len())
-        out.append(c.filter(pl.col("n") >= LEAST_SIDE).drop("n").with_columns(pl.col("now", "seconds").cast(pl.Float32), pl.col("bin", "day", "half").cast(pl.Int8)).collect())
+        group = ["key", "bin", "day", "half", "side"]
+        if take:
+            r = r.filter(pl.len().over(group) >= least).filter(pl.int_range(pl.len()).shuffle(seed=1).over(group) < take)
+        c = r.group_by(group).agg(now=(pl.col("lx").mean() - pl.col("free").first()).exp(), seconds=pl.col("x").mean(), n=pl.len())
+        if take:
+            c = c.with_columns(n=pl.lit(least))  # it had that many
+        out.append(c.filter(pl.col("n") >= least).with_columns(pl.col("now", "seconds").cast(pl.Float32), pl.col("bin", "day", "half").cast(pl.Int8), pl.col("n").cast(pl.Int16)).collect())
     return pl.concat(out)
 
 

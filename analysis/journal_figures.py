@@ -984,6 +984,33 @@ def within_parts(m):
     return fig
 
 
+@figure("neighbour-noise", "neighbour_noise")
+def neighbour_noise(m):
+    fig, (a, b, c) = panels(3, w=13.5, h=3.6)
+    d = m["directions"]["next"]["by_least"]
+    rows = (("6/6", BLUES[3], "6 or more buses"), ("6/taken", ORANGE, "3 of them, drawn at random"))
+    for i, (key, color, label) in enumerate(rows):
+        for j, level in enumerate(("clear", "heavy")):
+            q = 100 * np.array(d[key][level])
+            x = j + (i - 0.5) * 0.25
+            a.vlines(x, q[1], q[3], color=color, lw=7, alpha=0.35), a.plot(x, q[2], "o", color=color, mec=PAPER, ms=8, label=label if j == 0 else None)
+    a.set_xticks((0, 1), ("first at 1.1–1.25", "first over 2.5")), a.set_xlim(-0.6, 1.6), a.set_ylim(0, 100), a.grid(axis="x", visible=False), a.legend(loc="upper left", fontsize=8, title="congestion set by", title_fontsize=8, alignment="left")
+    v = m["directions"]["next"]["by_buses"]
+    for i, w in enumerate(v):
+        q = 100 * np.array(w["heavy"])
+        b.vlines(i, q[1], q[3], color=JAM, lw=7, alpha=0.35), b.plot(i, q[2], "o", color=JAM, mec=PAPER, ms=8)
+    b.set_xticks(range(len(v)), [f"{w['buses'][0]:g}" if w["buses"][0] == w["buses"][1] else f"{w['buses'][0]:g}–{w['buses'][1]:g}" for w in v]), b.set_ylim(0, 100), b.grid(axis="x", visible=False)
+    w = m["both_ways"]
+    for i, (key, color, label) in enumerate((("next", JAM, "the next section"), ("before", MIDDLE, "the section before"))):
+        q = 100 * np.array(w[key])
+        c.vlines(i, q[1], q[3], color=color, lw=7, alpha=0.35), c.plot(i, q[2], "o", color=color, mec=PAPER, ms=8)
+    c.set_xticks((0, 1), ("the next section,\nfirst over 2.5", "the section before,\nnext over 2.5")), c.set_xlim(-0.6, 1.6), c.set_ylim(0, 100), c.grid(axis="x", visible=False)
+    panel(a, "a", "Fewer buses, same half hours", "the first section", "% of half hours with\nthe next one over 1.8")
+    panel(b, "b", "Busier pairs share more", "buses per half hour and group", "% of half hours with\nthe next one over 1.8")
+    panel(c, "c", "Both directions, same pairs", "which section is measured", "% of half hours over 1.8")
+    return fig
+
+
 @figure("how-long", "later")
 def how_long(m):
     from matplotlib.lines import Line2D

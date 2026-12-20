@@ -16,7 +16,7 @@ As in [chapter 4](04-neighbours.md#42-when-one-section-is-jammed-is-the-next-one
 
 **Figure 6.2.** *How often a section is jammed when another one 200 to 400 m away has a given congestion in the same half hour. The distance is between the middles of the two sections. Jammed means a congestion over 1.8: the travel time of the section's buses divided by its free-road time. The two sections are always seen by different buses. (a) By how the roads of the two sections meet, as drawn above, when the first section is nearly clear (1.1 to 1.25) and when it is over 2.5. Dots show the typical (median) pair and bars the middle half of the pairs; a way of meeting with fewer than 20 pairs at a level is left out. (b) Two sections in a row on the same line, by the share of buses that drive both: of the two sections, the share of the buses of the one with fewer buses that also drive the other. Lines show the typical pair, and shaded bands hold the middle half. At over 2.5 the classes hold 40, 87, 80 and 320 pairs, from 25–50% on; under 25% there are too few.*
 
-<sub>Data: [meeting_sections](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code efa12424c8ba</sub>
+<sub>Data: [meeting_sections](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code f7311ac1dbc9</sub>
 
 The line makes a big difference. When a section is over 2.5, the next one on the same line is jammed in 38% of the half hours on the typical pair. If one starts where the other ends but no line drives both, it's 14%. That's no more than for two sections that are just close and don't touch at all (13%).
 

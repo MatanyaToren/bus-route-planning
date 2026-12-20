@@ -28,9 +28,31 @@ The typical pair hides a lot. On a quarter of the pairs, the next section is jam
 
 {{holds:next_differs}}
 
-**What this means.** For the risk of a whole ride, it matters a lot whether the jams of its sections come together. There is no one number for that. It has to be learnt for each pair of sections.
+### Is that because a few buses set the congestion?
 
-**What this does not show.** Why some neighbours share their jams and others don't. With only a few buses in a half hour, we also sometimes put a half hour at the wrong level, which makes neighbours look a little less connected than they are.
+A half hour counts here when each of the two groups of buses has at least {{next_section:settings/least_buses|d}} buses. One bus scatters a lot around the road, and roads at 1.5 are many times more common than roads over 2.5. So some half hours counted as "the first section over 2.5" may not be heavy jams at all, and then of course the next section is seldom jammed. That would hold the {{=next_jam}} down, and more so on pairs with few buses.
+
+To see how much, we took the {{=noise_pairs_6}} pairs that have enough half hours with at least 6 buses in each group, and measured them twice on the same half hours: once with all those buses, and once with only 3 of each group, drawn at random. Only the number of buses that set the congestion changes. We also looked the other way along the line: is the section before jammed when the next one is over 2.5? Jams grow backwards from a bottleneck (chapter 5), so that might give a higher number.
+
+![[neighbour-noise]] Whether a congestion set by few buses, or the direction we look in, holds down how often neighbours share a heavy jam. (a) On the {{=noise_pairs_6}} pairs with at least {{next_section:settings/least_half_hours|d}} half hours at each level that have at least 6 buses in each group: how often the next section is over 1.8 when the first is at 1.1 to 1.25 and when it is over 2.5, with the congestion of both set by all buses of the half hour, and by only 3 of each group drawn at random. (b) On all pairs, with at least {{next_section:settings/least_buses|d}} buses per group, by the typical number of buses per half hour and group on the quieter of the two sections, in thirds of the pairs. (c) On the {{=noise_both_pairs}} pairs that can be measured both ways: how often the next section is over 1.8 when the first is over 2.5, and how often the first is over 1.8 when the next is over 2.5. Dots are the typical (median) pair, bars hold the middle half of the pairs.
+
+With 3 buses instead of all of them, the typical pair shares a heavy jam just as often: {{=noise_6_taken_heavy}} against {{=noise_6_6_heavy}}. What changes is the quiet road. After a first section at 1.1 to 1.25, the next one looks jammed in {{=noise_6_taken_clear}} of the half hours with 3 buses, against {{=noise_6_6_clear}} with all of them, because a few slow buses make a clear road look jammed. Few buses also pull the pairs together: the middle half of the pairs runs from {{=noise_6_taken_heavy_q1}} to {{=noise_6_taken_heavy_q3}} with 3 buses, and from {{=noise_6_6_heavy_q1}} to {{=noise_6_6_heavy_q3}} with all of them. So with exact congestion, a jam next door would make a jam here even more times as likely than we said, and pairs would differ even more. The share itself, about a third on the typical pair, is not held down. On the {{=noise_pairs_10}} pairs that can be measured with 10 buses per group it's {{=noise_10_10_heavy}}, against {{=noise_10_3_heavy}} with 3 or more.
+
+{{holds:noise_typical}}
+
+{{holds:noise_base}}
+
+Busier pairs do share more: on the quietest third of the pairs, the next section is over 1.8 in {{=noise_buses_0}} of the half hours after a heavy jam, and on the busiest third in {{=noise_buses_-1}}. Since fewer buses don't lower the share on the same pairs, this is about which roads are busy, not about how well we know their congestion.
+
+{{holds:busy_pairs_share}}
+
+Looking the other way doesn't give a higher number. On the pairs that can be measured both ways, the next section is over 1.8 after a heavy jam on the first in {{=noise_both_next}} of the half hours, and the section before after a heavy jam on the next in {{=noise_both_before}}. The section before is the more often jammed on only {{=noise_before_more}} of the pairs. (These pairs are those with many heavy jams on both sections, so their numbers are higher than for all pairs.)
+
+{{holds:before_not_more}}
+
+**What this means.** For the risk of a whole ride, it matters a lot whether the jams of its sections come together. There is no one number for that. It has to be learnt for each pair of sections. Few buses don't hide much sharing, but they do make neighbours look more alike than they are, and the clear road more often jammed.
+
+**What this does not show.** Why some neighbours share their jams and others don't.
 
 ## 4.3 Or is it the hour?
 

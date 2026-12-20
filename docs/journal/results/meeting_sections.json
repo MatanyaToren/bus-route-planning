@@ -1,9 +1,9 @@
 {
  "made": {
   "script": "analysis/meeting_sections.py",
-  "at": "2026-12-19 12:06",
-  "commit": "bb258dc",
-  "code": "efa12424c8ba",
+  "at": "2026-12-20 23:46",
+  "commit": "ae4b707",
+  "code": "f7311ac1dbc9",
   "days": [
    "2026-09-02",
    "2026-09-03",

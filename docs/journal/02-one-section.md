@@ -50,8 +50,6 @@ The median changes by 41% between the fastest and the slowest hour. But once we 
 
 This is a description, not a test of the hour. The congestion is read from the other buses of the same half hour, and a bus is bound to be much like them, whatever the hour. If the hour itself slowed buses, it would slow the other buses too, and we'd count it as congestion. So it says that once we know how a half hour turned out, the hour adds little about the buses in it. It says nothing about what the hour tells us in advance. That is the question of [the next part](#what-tells-us-more-in-advance-the-hour-or-the-half-hour-before).
 
-> **Once we know how congested the road was in a bus's half hour, the hour adds little about that bus.** ✓ holds
-
 Panel (b) shows how unsure we are about a single bus, relative to its travel time: how many times longer the slow end of the range takes than the fast end. On a nearly free road that's 2.9 times, and at a congestion of 1.25 to 1.5 only a little more, 3.2. Beyond that it keeps growing, up to 6.1 times over 2.5.
 
 > **Relative to their travel time, buses are about equally predictable up to a congestion of about 1.5, and less and less beyond that.** ✓ holds
@@ -101,8 +99,6 @@ On the section in (a), a half hour in the late afternoon can take a few minutes 
 Over all sections, in heavy jams, over 2.5, the same time of day on other days is quicker by 68 seconds on average on the typical section, because most of those days weren't jammed. So the time of day puts jammed and clear half hours together.
 
 That is all this comparison can show. The half hours were picked because they were jammed, so of course other days at that time are quicker on average, and other jammed half hours are not. How far single half hours still are from each other within a group depends mostly on how wide the class of congestion is, so we don't compare those sizes.
-
-> **The same time of day on other days puts heavily jammed half hours together with clear ones.** ✓ holds
 
 **What this means.** To describe how buses behave on a road at a given congestion, we compare half hours of different days by their congestion, not by the time of day. When the question is what we can know in advance, the hour matters, as the part above shows.
 

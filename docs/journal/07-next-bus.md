@@ -34,7 +34,7 @@ Both sides matter. If the bus is slow, you arrive late. If it's faster than you 
 
 <sub>Data: [later](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code f2dc71347d38</sub>
 
-Over all buses it's right, as it must be. But half an hour after a congestion over 2.5, 16% of the buses are later than it allows, and 24% are earlier. On a clear road it's the other way: the margin is wider than it needs to be. Limits learnt at each congestion are passed by about 5% at every level.
+Over all buses it's right, as it must be. But half an hour after a congestion over 2.5, 16% of the buses are later than it allows, and 24% are earlier. On a clear road it's the other way: the margin is wider than it needs to be. Limits learnt at each congestion are passed by about 5% at every level. That is no finding: both halves of the days are sorted by the same congestion, known in advance, so it only shows that the two halves are alike. It is the yardstick for the fixed margin.
 
 > **A margin that is always the same fails just when the road is jammed, on both sides.** ✓ holds
 

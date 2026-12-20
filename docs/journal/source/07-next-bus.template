@@ -24,7 +24,7 @@ Both sides matter. If the bus is slow, you arrive late. If it's faster than you 
 
 ![[margin]] How two kinds of limits hold up on days they haven't seen, by the congestion half an hour before. (a) The share of buses that are later than the upper limit. (b) The share that are earlier than the lower one. If a limit is right, both are 5%. *The same margin always*: the median at that congestion, plus or minus a margin in seconds that is the same for the section at every congestion. *Limits learnt at that congestion*: the times that 5% and 95% of the section's buses stayed under, half an hour after the same congestion. Lines show the typical (median) section, and shaded bands hold the middle half of the sections.
 
-Over all buses it's right, as it must be. But half an hour after a congestion over 2.5, {{later:margin/over 2.5/fixed_late/2|.0%}} of the buses are later than it allows, and {{later:margin/over 2.5/fixed_early/2|.0%}} are earlier. On a clear road it's the other way: the margin is wider than it needs to be. Limits learnt at each congestion are passed by about 5% at every level.
+Over all buses it's right, as it must be. But half an hour after a congestion over 2.5, {{later:margin/over 2.5/fixed_late/2|.0%}} of the buses are later than it allows, and {{later:margin/over 2.5/fixed_early/2|.0%}} are earlier. On a clear road it's the other way: the margin is wider than it needs to be. Limits learnt at each congestion are passed by about 5% at every level. That is no finding: both halves of the days are sorted by the same congestion, known in advance, so it only shows that the two halves are alike. It is the yardstick for the fixed margin.
 
 {{holds:fixed_margin}}
 

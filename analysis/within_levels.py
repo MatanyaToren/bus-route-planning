@@ -13,7 +13,9 @@ sections and pair of classes (C_A, C_B), over all days: the correlation of the t
 per second A is off). At least LEAST bus pairs. Then the summary over pairs of sections. The same for pairs of sections 8 to 16 km apart
 that no line drives both (next_section.pairs_of), where the road cannot tie them, as a control.
 Checks: whether a pair's correlation comes back on the other half of the days, whether it changes with the classes on the same pairs of
-sections, and whether it changes between the parts of the day at the same classes, on the same pairs.
+sections, and whether it changes between the parts of the day at the same classes, on the same pairs. For the last, also pair by pair:
+afternoon less morning, divided by its chance error (sqrt(1/n + 1/n)); its spread over pairs is set against the same between the two
+halves of the days within one part of the day, which holds chance and the differences between days but not the part of the day.
 
 uv run python analysis/within_levels.py        (reads the stretches of stretches.py)
 """
@@ -97,7 +99,26 @@ def checks(j, table):
         w = p.filter(pl.col("ca") == c).pivot("part", index=["a", "b"], values="r").drop_nulls()
         if w.height >= 10:
             out["by_part"][NAMES[c]] = {"pairs": w.height, **{name: np.quantile(w[str(i)], Q) for i, name in enumerate(PARTS)}}
+    # pair by pair: afternoon less morning, in units of its chance error; and, as what chance and other days give, the same between the
+    # two halves of the days within one part of the day
+    z = lambda r0, r1, n0, n1: (r0 - r1) / np.sqrt(1 / n0 + 1 / n1)
+    p = p.with_columns(n=pl.col("n").cast(pl.Float64))
+    halves = sums(j.filter(pl.col("part").is_not_null(), pl.col("ca") == pl.col("cb")), ["a", "b", "ca", "part", "half"], "s", "sb").filter(pl.col("n") >= LEAST)
+    rh, _ = correlation(halves)
+    halves = halves.with_columns(r=pl.Series(rh), n=pl.col("n").cast(pl.Float64))
+    out["part_against_chance"] = {}
+    for c in range(len(NAMES)):
+        m, a = (p.filter(pl.col("ca") == c, pl.col("part") == list(PARTS).index(name)).select("a", "b", "r", "n") for name in ("morning", "afternoon"))
+        w = m.join(a, on=["a", "b"], suffix="_a")
+        h = halves.filter(pl.col("ca") == c, pl.col("part").is_in([list(PARTS).index("morning"), list(PARTS).index("afternoon")]))
+        h = h.filter(pl.col("half") == 0).join(h.filter(pl.col("half") == 1), on=["a", "b", "part"], suffix="_1")
+        if w.height < 10 or h.height < 10:
+            continue
+        zp, zh = z(w["r_a"], w["r"], w["n_a"], w["n"]).to_numpy(), z(h["r_1"], h["r"], h["n_1"], h["n"]).to_numpy()
+        out["part_against_chance"][NAMES[c]] = {"pairs": w.height, "afternoon_less_morning": np.quantile((w["r_a"] - w["r"]).to_numpy(), Q), "sd_z": float(np.std(zp)), "beyond_2": float((np.abs(zp) > 2).mean()),
+                                                "halves": h.height, "sd_z_halves": float(np.std(zh)), "beyond_2_halves": float((np.abs(zh) > 2).mean())}  # fmt: skip
     print("checks", out["halves"], {k: v["pairs"] for k, v in out["by_part"].items()})
+    print("afternoon against morning, pair by pair", {k: {x: np.round(y, 3) for x, y in v.items()} for k, v in out["part_against_chance"].items()})
     return out
 
 

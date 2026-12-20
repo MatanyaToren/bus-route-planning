@@ -62,7 +62,7 @@ The best thing to know in advance is the section's own half hour before. After a
 
 **What this means.** To forecast one section, look at its own recent buses first. The neighbour can help when the section itself has had no buses lately. It matters again when we add sections up, because jams that come together make the slow end of the whole ride longer.
 
-**What this does not show.** We used whole half hours before the bus; the last few buses may tell more. And (a) takes the median over pairs, so it can't tell whether single pairs depend on the part of the day ([4.7](#47-at-the-same-congestion-does-one-bus-tell-us-about-a-bus-on-the-next-section) measures the tie itself).
+**What this does not show.** We used whole half hours before the bus; the last few buses may tell more. And (a) takes the median over pairs, so it can't tell whether single pairs depend on the part of the day, and it mixes how strongly two sections are tied with the next section's own daily pattern. It is also a loose test: the next section's median moves little with the first one's level, so a few percent is a large part of that. [4.7](#47-at-the-same-congestion-does-one-bus-tell-us-about-a-bus-on-the-next-section) measures the tie itself, pair by pair and against chance.
 
 **A correction.** An earlier version forecast a half hour's buses from the other buses of the same half hour, which is not known in advance, and didn't take off the luck of single buses.
 
@@ -122,7 +122,7 @@ We pair each bus on a section with a different bus on the next section of the li
 
 **Figure 4.7.** *How much the deviation of one bus on a section goes together with that of a different bus on the next section, at given congestion of both. (a), (b) The pair of sections with the most bus pairs when both are jammed: from תיכון חדש רבין/דרך נמיר through דרך נמיר/ז'בוטינסקי to ת. רכבת תל אביב - סבידור/דרך נמיר. Each dot is a bus on the first section (across) and the last bus that started the next section at most 5 minutes before it (up), each in seconds longer than the average of its section in its class; at most 3,000 bus pairs are shown, drawn at random, and each panel shows the middle 99% of its buses on each axis. (c)–(e) The correlation on the typical pair of sections (the median over pairs), by the class of the first section (rows) and of the second (columns). (c) Neighbours, each bus taken off the average of its section in its class. (d) Neighbours, each bus taken off the road around it instead (the geometric mean of the other buses of its section in its window). (e) The same as (d) for sections 8 to 16 km apart with no common line. A pair of sections counts at a pair of classes when it has at least 50 bus pairs there; pairs of classes with fewer than 10 such pairs of sections are left out. Congestion is the road around each bus, from the other buses of its section within 15 minutes before or after it.*
 
-<sub>Data: [within_levels](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code cd0a27aa476f</sub>
+<sub>Data: [within_levels](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code c120e70702c0</sub>
 
 When both sections are clear, or both slow, the two buses have almost nothing to do with each other: the typical correlation is 0.04 and 0.04. When both are jammed it's 0.20, against 0.01 for sections far apart. So the tie between neighbours does grow with congestion, as we guessed.
 
@@ -137,6 +137,20 @@ What does that mean in seconds? When both are jammed, a bus that is 60 seconds s
 Can each pair of sections have its own correlation? Not from our days. A pair's correlation on one half of the days agrees with the other half by only 0.29. Most of the differences between pairs are chance.
 
 > **With our days, we can't tell one pair of sections from another by how tied their buses are.** ✓ holds
+
+Does the tie depend on the time of day, once the congestion is the same? That is the other half of the guess. The figure below compares the parts of the day on the same pairs of sections. On the typical pair it makes no difference: when both are clear the correlation is 0.02 in the morning, 0.01 around noon and 0.01 in the afternoon, and when both are jammed 0.22, 0.21 and 0.22 (on only 86 pairs with enough buses in all three parts).
+
+> **At the same congestion, the tie between two neighbours' buses is about the same in the morning, around noon and in the afternoon on the typical pair.** ✓ holds
+
+A typical pair can hide pairs that go up and pairs that go down. So we also looked pair by pair. For each pair, the afternoon's correlation less the morning's is divided by its chance error, which is about one over the square root of the number of bus pairs. If the part of the day made no difference, and days were all alike, these would spread with a standard deviation of 1. But days differ too. So as the yardstick we take the same difference between the two halves of the days within one part of the day, which holds chance and the differences between days but not the part of the day. Afternoon against morning spreads by 1.23 when both are clear, against 1.10 between halves of the days; by 1.40 against 1.22 when both are slow; and by 2.48 against 2.05 when both are jammed. So the part of the day does matter on some pairs, but it accounts for only about 21% to 32% of how much pairs differ between morning and afternoon; the rest is chance and the days.
+
+![Figure 4.8. Whether the tie between two neighbours' buses, at the same congestion, depends on the part of the day](figures/within-parts.png)
+
+**Figure 4.8.** *Whether the tie between two neighbours' buses, at the same congestion, depends on the part of the day. Same bus pairs and deviations as Figure 4.7(c), with both sections in the same class. (a) The correlation in the morning (7:00–10:00), around noon (10:00–14:00) and in the afternoon (14:00–19:00), on the pairs of sections with at least 50 bus pairs in each part: the dot is the typical (median) pair and the bar holds the middle half of the pairs. (b) For each pair, the afternoon's correlation less the morning's, divided by its chance error (the square root of 1/n + 1/n, with n the bus pairs of each part); the bar is the standard deviation of that over pairs (1982, 1780 and 197 pairs). Grey: the same between the two halves of the days, within the morning and within the afternoon. The dotted line is 1, what chance alone would give.*
+
+<sub>Data: [within_levels](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code c120e70702c0</sub>
+
+> **Pair by pair, the tie differs between morning and afternoon a little more than chance and other days give.** ✓ holds
 
 **What this means for the model.** At given congestion of two neighbours, their buses can be treated as nearly independent, except when both are jammed. Then a small correlation helps, and it can be one number for the pair of levels, shared by all pairs of sections.
 

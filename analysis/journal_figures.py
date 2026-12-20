@@ -965,6 +965,25 @@ def where_jams(r):
     return fig
 
 
+@figure("within-parts", "within_levels")
+def within_parts(m):
+    fig, (a, b) = panels(2, w=10.5, h=3.5)
+    names = ["clear", "slow", "jammed"]
+    for i, (part, color) in enumerate((("morning", GREEN), ("noon", GREY), ("afternoon", ORANGE))):
+        q = np.array([m["checks"]["by_part"][n][part] for n in names])
+        x = np.arange(3) + (i - 1) * 0.22
+        a.vlines(x, q[:, 1], q[:, 3], color=color, lw=6, alpha=0.35), a.plot(x, q[:, 2], "o", color=color, mec=PAPER, ms=7, label=part)
+    a.axhline(0, color=INK, lw=0.8), a.set_xticks(range(3), [f"both {n}" for n in names]), a.grid(axis="x", visible=False), a.legend(loc="upper left", fontsize=8.5)
+    v = m["checks"]["part_against_chance"]
+    for i, (key, color, label) in enumerate((("sd_z", ORANGE, "afternoon against morning"), ("sd_z_halves", GREY, "two halves of the days,\nsame part of the day"))):
+        x = np.arange(3) + (i - 0.5) * 0.3
+        b.bar(x, [v[n][key] for n in names], width=0.28, color=color, label=label)
+    b.axhline(1, color=INK, lw=0.8, ls=":"), b.set_xticks(range(3), [f"both {n}" for n in names]), b.grid(axis="x", visible=False), b.legend(loc="upper left", fontsize=8.5)
+    panel(a, "a", "The typical pair, by part of the day", "congestion of the two sections", "correlation of the two buses")
+    panel(b, "b", "Pair by pair, against chance", "congestion of the two sections", "spread of the differences\n(in chance errors)")
+    return fig
+
+
 @figure("how-long", "later")
 def how_long(m):
     from matplotlib.lines import Line2D

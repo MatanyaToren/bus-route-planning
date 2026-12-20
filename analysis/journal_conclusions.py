@@ -273,8 +273,8 @@ CONCLUSIONS = {
     "sections_differ": ("How much of the uncertainty is about the bus differs a lot from section to section", "in seconds, on one section, a quarter of the sections have a bus part under 45% and a quarter over 70%", lambda r: typical(r, 1, "bus", 1) < 0.45 and typical(r, 1, "bus", 3) > 0.7),
     "explained": ("On the typical section most of the uncertainty is about the bus; the longer the ride, the more it's about the road", "in seconds, on the typical section the differences between buses make up 50–70% of its variance, less on three sections, and less again on eight",
         lambda r: 0.5 < typical(r, 1, "bus") < 0.7 and typical(r, 1, "bus") > typical(r, 3, "bus") > typical(r, 8, "bus")),
-    "level_bus": ("At the same level of congestion, buses on the same road differ several times more than half hours, hours of the day or lines do", "on the same sections at the four levels under 1.8, each half hour's level set by other buses than those measured: on the typical section, two buses at most 5 minutes apart differ at least 2.5 times as much, in seconds, as half hours, hours or lines at that level",
-        lambda r: all((v := at_level(r))[s]["close"][2] > 2.5 * max(v[s][k][2] for k in ("between", "hour", "line")) for s in STATES[:4])),
+    "level_bus": ("At the same level of congestion, buses on the same road differ several times more than lines do", "on the same sections at the four levels under 1.8, each half hour's level set by other buses than those measured: on the typical section, two buses at most 5 minutes apart differ at least 2.5 times as much, in seconds, as the lines at that level",
+        lambda r: all((v := at_level(r))[s]["close"][2] > 2.5 * v[s]["line"][2] for s in STATES[:4])),
     "predict_hour": ("Of what we know in advance, the half hour of the day tells most about a bus's travel time, and its line alone hardly anything", "on days not learnt from, on the typical section, the average at that half hour removes over 5 times as much of the variance as the line's average", lambda r: pred(r, "the hour") > 5 * pred(r, "the line")),
     "predict_live": ("The last buses before it improve the forecast a little, and how slow the bus itself was on its last sections hardly at all", "on the typical section, added to the forecast from line and half hour, the last buses remove at least 2 more points of the variance, and the bus's own last sections less than 1",
         lambda r: pred(r, "+ the road now") - pred(r, "line and hour") >= 0.02 and pred(r, "+ the ride so far") - pred(r, "line and hour") < 0.01),
@@ -545,6 +545,7 @@ NUMBERS |= {
     **{f"still_{t}": percent(lambda r, i=i: R(r, "later")["same"]["over 2.5"]["over18"][i][2]) for i, t in enumerate((30, 60, 120, 240))},
     **{f"still_{part}_{t}": percent(lambda r, t=t, k=k: R(r, "later")["parts"][str(t)]["afternoon"]["over 2.5"][k][2]) for t in (60, 120) for part, k in (("morning", "over18"), ("afternoon", "over18_late"))},
     "afternoon_jams": lambda r: str(R(r, "later")["parts"]["60"]["afternoon"]["over 2.5"]["sections"]),
+    "class_width_minute": lambda r: f"{60 * ((v := r['later']['made']['settings']['states'])[1] - v[0]):.0f}",  # seconds that the class 1.1 to 1.25 spans on a section with a free road of a minute
     "still_any": percent(lambda r: R(r, "later")["same"]["over 2.5"]["any"][2]),
     **{f"still_hour_{t}": percent(lambda r, i=i: R(r, "later")["same"]["over 2.5"]["hour"][i][2]) for i, t in enumerate((30, 60, 120, 240))},
     **{f"still_beyond_{t}": (lambda r, i=i: f"{100 * R(r, 'later')['same']['over 2.5']['beyond'][i][2]:.0f}") for i, t in enumerate((30, 60, 120, 240))},

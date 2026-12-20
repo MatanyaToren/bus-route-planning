@@ -1026,6 +1026,32 @@ def timing_share(c, e):
     return fig
 
 
+@figure("tails-around", "tails_around")
+def tails_around(m):
+    fig, (a, b) = panels(2, w=11.5, h=3.8)
+    v = m["same_sections"]
+    names = [n for n in m["classes"] if n in v]
+    x = np.arange(len(names))
+    for suffix, ls, label in (("", "-", "its half hour"), ("_around", "--", "the road around the bus")):
+        for key, color, sign in (("late_99", JAM, 1), ("late_95", MIDDLE, 1), ("early_95", MIDDLE, -1), ("early_99", JAM, -1)):
+            q = sign * np.array([v[n][key + suffix][2] for n in names])
+            a.plot(x, q, ls, color=color, marker="o", ms=4, mfc=PAPER if suffix else color, lw=1.6)
+        q = np.array([v[n]["lean" + suffix] for n in names])
+        if not suffix:
+            b.fill_between(x, q[:, 1], q[:, 3], color=JAM, alpha=0.15, lw=0)
+        b.plot(x, q[:, 2], ls, color=JAM, marker="o", ms=5, mfc=PAPER if suffix else JAM, label=label)
+    from matplotlib.lines import Line2D
+
+    handles = [Line2D([], [], color=JAM, label="99th and 1st percentile"), Line2D([], [], color=MIDDLE, label="95th and 5th percentile"),
+               Line2D([], [], color=MUTED, marker="o", ms=4, label="by the half hour"), Line2D([], [], color=MUTED, ls="--", marker="o", ms=4, mfc=PAPER, label="by the road around the bus")]  # fmt: skip
+    a.axhline(0, color=INK, lw=0.8), a.legend(handles=handles, loc="upper left", fontsize=8), b.axhline(0, color=INK, lw=0.8), b.legend(loc="upper right", fontsize=8, title="congestion from", title_fontsize=8)
+    for ax in (a, b):
+        ax.set_xticks(x, names, fontsize=8, rotation=30), ax.grid(axis="x", visible=False)
+    panel(a, "a", "The slow and the fast end", "congestion", "seconds from the median")
+    panel(b, "b", "Which side is longer", "congestion", "lean (above 0: the slow side)")
+    return fig
+
+
 @figure("how-long", "later")
 def how_long(m):
     from matplotlib.lines import Line2D

@@ -50,9 +50,9 @@ The median changes by 41% between the fastest and the slowest hour. But once we 
 
 This is a description, not a test of the hour. The congestion is read from the other buses of the same half hour, and a bus is bound to be much like them, whatever the hour. If the hour itself slowed buses, it would slow the other buses too, and we'd count it as congestion. So it says that once we know how a half hour turned out, the hour adds little about the buses in it. It says nothing about what the hour tells us in advance. That is the question of [the next part](#what-tells-us-more-in-advance-the-hour-or-the-half-hour-before).
 
-Panel (b) shows how unsure we are about a single bus, relative to its travel time: how many times longer the slow end of the range takes than the fast end. On a nearly free road that's 2.9 times, and at a congestion of 1.25 to 1.5 only a little more, 3.2. Beyond that it keeps growing, up to 6.1 times over 2.5.
+Panel (b) shows how unsure we are about a single bus, relative to its travel time: how many times longer the slow end of the range takes than the fast end. On a nearly free road that's 2.9 times, and at a congestion of 1.25 to 1.5 only a little more, 3.2. Beyond that it keeps growing, up to 6.1 times over 2.5. That range holds all buses of a class, and the higher classes are wide: over 2.5 they put shallow and deep jams together ([2.9](#are-those-the-tails-of-one-jam-or-of-jams-of-many-kinds)), and the road changes within the half hour. Buses close in time on the same road differ by about the same percentage in traffic as on a clear road ([7.3](07-next-bus.md#73-are-buses-less-predictable-in-traffic)). So the growth beyond 1.5 is mostly the road differing within a class, not buses on one road becoming less predictable.
 
-> **Relative to their travel time, buses are about equally predictable up to a congestion of about 1.5, and less and less beyond that.** ✓ holds
+> **Relative to their travel time, the buses of a class of congestion are about equally spread up to about 1.5, and more and more beyond that (the road differing within a class, see 7.3).** ✓ holds
 
 ### What tells us more in advance: the hour or the half hour before?
 

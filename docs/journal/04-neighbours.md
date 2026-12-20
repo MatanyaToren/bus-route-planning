@@ -107,3 +107,35 @@ So far we used different buses on the two sections. Now we follow one bus: if it
 <sub>Data: [foundations](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code b941dd83c9a4</sub>
 
 A little. The correlation is 0.25 when both stretches are clear and 0.14 when both are slow. So we can't tell much about a bus from how it did before, but it isn't nothing.
+
+## 4.7 At the same congestion, does one bus tell us about a bus on the next section?
+
+This was the first part of our starting guess, in the form you put it at the start: given how congested two neighbouring sections are, how does a bus's delay on one depend on a bus's delay on the other? Inside one pair of congestion levels, a normal distribution with one correlation might then be all we need.
+
+Here the congestion is the road around each bus: the mean travel time of the other buses of its section that started within 15 minutes before or after it, divided by the section's free-road time. At least 6 other buses must be in that window, and the bus itself is left out, so its own luck never sets its level. We use three classes: *clear* (under 1.25), *slow* (1.25 to 1.8) and *jammed* (over 1.8). A bus's deviation is how many seconds longer it took than the average bus of its section in its class.
+
+We pair each bus on a section with a different bus on the next section of the line: the last bus that started the next section at most 5 minutes before ours started its own. That bus left the next section's first stop before ours got there, so it is never the same bus. Then, for every pair of sections and every pair of classes, we take the correlation of the two deviations over all such bus pairs (at least 50). As a control we do the same for sections 8 to 16 km apart that no line drives both.
+
+![Figure 4.7. How much the deviation of one bus on a section goes together with that of a different bus on the next section, at given congestion of both](figures/within-levels.png)
+
+**Figure 4.7.** *How much the deviation of one bus on a section goes together with that of a different bus on the next section, at given congestion of both. (a), (b) The pair of sections with the most bus pairs when both are jammed: from תיכון חדש רבין/דרך נמיר through דרך נמיר/ז'בוטינסקי to ת. רכבת תל אביב - סבידור/דרך נמיר. Each dot is a bus on the first section (across) and the last bus that started the next section at most 5 minutes before it (up), each in seconds longer than the average of its section in its class; at most 3,000 bus pairs are shown, drawn at random, and each panel shows the middle 99% of its buses on each axis. (c)–(e) The correlation on the typical pair of sections (the median over pairs), by the class of the first section (rows) and of the second (columns). (c) Neighbours, each bus taken off the average of its section in its class. (d) Neighbours, each bus taken off the road around it instead (the geometric mean of the other buses of its section in its window). (e) The same as (d) for sections 8 to 16 km apart with no common line. A pair of sections counts at a pair of classes when it has at least 50 bus pairs there; pairs of classes with fewer than 10 such pairs of sections are left out. Congestion is the road around each bus, from the other buses of its section within 15 minutes before or after it.*
+
+<sub>Data: [within_levels](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code cd0a27aa476f</sub>
+
+When both sections are clear, or both slow, the two buses have almost nothing to do with each other: the typical correlation is 0.04 and 0.04. When both are jammed it's 0.20, against 0.01 for sections far apart. So the tie between neighbours does grow with congestion, as we guessed.
+
+> **Within the same congestion, a bus that is off on one section tells almost nothing about a different bus on the next one, unless both are jammed.** ✓ holds
+
+Part of that is only the class. *Jammed* has no upper end, so two neighbours that are both deep in a jam both look slow against the class average. Taking each bus off the road around it instead removes that. Then the correlation when both are jammed is 0.11, and when both are clear -0.00. For sections far apart it's 0.01.
+
+> **Part of that tie in a jam is only both sections being deeper in the same wide class, but not all of it.** ✓ holds
+
+What does that mean in seconds? When both are jammed, a bus that is 60 seconds slower than the road around it goes with a bus on the next section that is typically 6 seconds slower than its own road. Against its class it's 11 seconds. So even in a jam, one bus tells us little about another. Most of what neighbours share is the congestion level itself ([4.2](#42-when-one-section-is-jammed-is-the-next-one-too)).
+
+Can each pair of sections have its own correlation? Not from our days. A pair's correlation on one half of the days agrees with the other half by only 0.29. Most of the differences between pairs are chance.
+
+> **With our days, we can't tell one pair of sections from another by how tied their buses are.** ✓ holds
+
+**What this means for the model.** At given congestion of two neighbours, their buses can be treated as nearly independent, except when both are jammed. Then a small correlation helps, and it can be one number for the pair of levels, shared by all pairs of sections.
+
+**What this does not show.** These are correlations, which give the middle of the distribution most of their weight. We haven't checked whether the slowest buses on two neighbours come together more often than this says. And the deviations include our errors in the stop times, which make any tie look weaker.

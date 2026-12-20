@@ -1095,6 +1095,54 @@ def which_first(m):
 # --- 5. queues --------------------------------------------------------------------------------------------------------------------
 
 
+@figure("within-levels", "within_levels")
+def within_levels(m):
+    fig = plt.figure(figsize=(11, 7.4), layout="constrained")
+    top, bottom = fig.subfigures(2, 1, height_ratios=[1, 1.05])
+    a, b = top.subplots(1, 2)
+    e = m["example"]
+    for ax, cls, letter, title in ((a, "clear", "a", "One pair, both clear"), (b, "jammed", "b", "The same pair, both jammed")):
+        v = e["classes"][cls]
+        ax.plot(v["s"], v["sb"], "o", ms=2.2, color=MIDDLE if cls == "clear" else JAM, alpha=0.35, mew=0)
+        ax.axhline(0, color=INK, lw=0.6), ax.axvline(0, color=INK, lw=0.6), ax.set_xlim(*np.quantile(v["s"], (0.005, 0.995))), ax.set_ylim(*np.quantile(v["sb"], (0.005, 0.995)))
+        panel(ax, letter, title, "bus on the first section: seconds off", "bus on the next section: seconds off" if cls == "clear" else " ")
+    axes = bottom.subplots(1, 3)
+    for ax, (kind, unit), letter, title in zip(axes, (("next", "seconds"), ("next", "seconds from the road around"), ("far", "seconds from the road around")), "cde", ("Neighbours, off their class", "Neighbours, off the road around", "Far apart, off the road around")):
+        v = m[kind][unit]
+        grid = np.full((3, 3), np.nan)
+        for k, row in v.items():
+            i, j = (["clear", "slow", "jammed"].index(w) for w in k.split("–"))
+            grid[i, j] = row["r"][2]
+        ax.imshow(grid, cmap=DEPTH, vmin=0, vmax=0.25, origin="lower")
+        for i in range(3):
+            for j in range(3):
+                ax.text(j, i, f"{grid[i, j]:.2f}", ha="center", va="center", fontsize=9, color=PAPER if grid[i, j] > 0.15 else INK)
+        ax.set_xticks(range(3), ["clear", "slow", "jammed"]), ax.set_yticks(range(3), ["clear", "slow", "jammed"]), ax.grid(visible=False)
+        panel(ax, letter, title, "next section" if kind == "next" else "second section", "first section")
+    return fig
+
+
+@figure("hour-or-before", "hour_or_before")
+def hour_or_before(m):
+    fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 4.1))
+    parts = ["all", "clear", "slow", "jammed"]
+    get = lambda p: m["all"] if p == "all" else m["by_before"][p]
+    ways = (("usual", ORANGE, "the usual time"), ("half hour before", JAM, "the half hour before"), ("both", RED, "both"))
+    for k, (w, color, label) in enumerate(ways):
+        q = 100 * np.array([get(p)["share"][w] for p in parts])
+        x = np.arange(len(parts)) + (k - 1) * 0.22
+        a.vlines(x, q[:, 1], q[:, 3], color=color, lw=5, alpha=0.35), a.plot(x, q[:, 2], "o", color=color, mec=PAPER, ms=7, label=label)
+    a.axhline(0, color=INK, lw=0.8), a.set_xticks(range(len(parts)), ["all buses", "after clear", "after slow", "after jammed"]), a.legend(loc="upper center", ncols=3, fontsize=8.5, title="forecast from", title_fontsize=8.5), a.set_ylim(-15, 90), a.grid(axis="x", visible=False)
+    panel(a, "a", "How much of the avoidable error it removes", "the half hour before the bus", "% of the error above the floor")
+    rows = [("nothing", GREY, "nothing"), *ways, ("floor", INK, "floor")]
+    for k, (w, color, label) in enumerate(rows):
+        v = [get(p)["error_s"][w][2] for p in parts]
+        b.plot(range(len(parts)), v, "o-" if w != "floor" else "s--", color=color, mec=PAPER, ms=6, label=label)
+    b.set_xticks(range(len(parts)), ["all buses", "after clear", "after slow", "after jammed"]), b.set_ylim(0, None), b.legend(loc="upper left", fontsize=8.5)
+    panel(b, "b", "Typical error", "the half hour before the bus", "root-mean-square error (s)")
+    return fig
+
+
 @figure("queue-drawing")
 def queue_drawing():
     fig, (a, b) = plt.subplots(1, 2, figsize=(10, 3.2), gridspec_kw={"width_ratios": [1.7, 1]})

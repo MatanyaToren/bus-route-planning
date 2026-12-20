@@ -78,6 +78,17 @@ def clear_and_jam(r, k=1, level=5):
     return {"stretches": len(spread), "spread": np.median(spread, axis=0), "skew": np.median(skew, axis=0), "wider": np.mean(spread[:, 1] > spread[:, 0]), "more_fast": np.mean(skew[:, 1] < skew[:, 0])}
 
 
+def within(r, unit, cell, key="r", i=2, kind="next"):
+    """within_levels.py: the correlation (or slope) of two buses' deviations on a pair of sections, at a pair of classes, on the typical pair."""
+    return R(r, "within_levels")[kind][unit][cell][key][i]
+
+
+def ahead(r, part, key, way, i=2):
+    """hour_or_before.py: on the typical section, a forecast's error (s) or share of the error above the floor, overall or after a class."""
+    v = R(r, "hour_or_before")["all"] if part == "all" else R(r, "hour_or_before")["by_before"][part]
+    return v[key][way][i]
+
+
 def same_hour_ahead(r, kind="queues", step="jammed"):
     """bends.py: the section behind when the one ahead is jammed rather than slow (or slow rather than clear), at the same half hour of the day."""
     return R(r, "bends")["same_hour"][kind][step]
@@ -214,16 +225,16 @@ CONCLUSIONS = {
     "line_hour": ("How a line differs depends on the time of day", "on the typical section, what the half hour adds to a line's average over the day is at least 0.8 times that average, and the difference at the same half hour is over 1.25 times the day's average",
         lambda r: lines_q(r, "part") >= 0.8 * lines_q(r, "day") and lines_q(r, "hour") > 1.25 * lines_q(r, "day")),
     "hour_is_congestion": (
-        "During the day, it's the traffic that makes buses slow, not the hour",
-        "from 7:00 to 19:00, on equally congested roads (1.1 to 1.8), the medians of the three parts of the day are less than 8% apart",
+        "Once we know how congested the road was in a bus's half hour, the hour adds little about that bus",
+        "from 7:00 to 19:00, at the same congestion of the half hour (1.1 to 1.8), the medians of the three parts of the day are less than 8% apart",
         lambda r: hour_range(r) < 0.08,
     ),
-    "level_not_hour": ("To find half hours of other days that are like a heavily jammed one, look for the same congestion and not for the same time of day", "each section by itself, in half hours over 2.5: on the typical section, the other days' half hours at the same time of day are over 30 s quicker on average, and their root-mean-square distance is over 1.5 times that of the half hours at the same congestion; the same congestion is closer on over 80% of the sections",
+    "level_not_hour": ("The same time of day on other days puts heavily jammed half hours together with clear ones", "each section by itself, in half hours over 2.5: on the typical section, the other days' half hours at the same time of day are over 30 s quicker on average, and their root-mean-square distance is over 1.5 times that of the half hours at the same congestion; the same congestion is closer on over 80% of the sections",
         lambda r: (v := same_way(r, "over 2.5")) and v["time of day"]["above"][2] > 30 and v["time of day"]["off"][2] > 1.5 * v["congestion"]["off"][2] and v["closer"] > 0.8),
-    "level_only_shift": ("In a heavy jam, what the time of day gets wrong is a shift in one direction; around that shift, the other days scatter about as much as at the same congestion", "in half hours over 2.5, on the typical section, the spread around the shift at the same time of day is within 15% of the spread at the same congestion",
-        lambda r: abs((v := same_way(r, "over 2.5"))["time of day"]["spread"][2] / v["congestion"]["spread"][2] - 1) < 0.15),
-    "hour_on_clear_road": ("On a nearly free road, the same time of day is a little closer than the same congestion", "under 1.1, on the typical section, the spread at the same time of day is smaller than at the same congestion, and the same congestion scatters less on under 35% of the sections",
-        lambda r: (v := same_way(r, "under 1.1"))["time of day"]["spread"][2] < v["congestion"]["spread"][2] and v["less_spread"] < 0.35),
+    "usual_beats_before": ("In advance, the usual time of the half hour tells more about a bus than the half hour before it, unless that was jammed", "each section by itself, on days not learnt from: the usual time removes more of the error above the floor than the half hour before on over 70% of the sections; after a jammed half hour, the half hour before does better on over 55% of them",
+        lambda r: (v := R(r, "hour_or_before"))["all"]["before_beats_usual"] < 0.3 and v["by_before"]["jammed"]["before_beats_usual"] > 0.55),
+    "both_best": ("Knowing both is best, except after a clear half hour", "on the typical section, knowing both removes more of the error above the floor than either one alone, over all buses and after a slow or jammed half hour",
+        lambda r: (v := R(r, "hour_or_before"))["all"]["share"]["both"][2] > max(v["all"]["share"]["usual"][2], v["all"]["share"]["half hour before"][2]) and all(v["by_before"][c]["share"]["both"][2] > max(v["by_before"][c]["share"]["usual"][2], v["by_before"][c]["share"]["half hour before"][2]) for c in ("slow", "jammed"))),
     "width_congestion": ("Relative to their travel time, buses are about equally predictable up to a congestion of about 1.5, and less and less beyond that", "the range that holds 90% of the buses (in logs) varies by less than 10% for a congestion of 1 to 1.5, grows with every class above that, and is over 1.3 times as wide above 2.5 as at 1.25 to 1.5",
         lambda r: (w := width(r)) and max(w[s] for s in ("1–1.1", "1.1–1.25", "1.25–1.5")) / min(w[s] for s in ("1–1.1", "1.1–1.25", "1.25–1.5")) < 1.1 and w["1.25–1.5"] < w["1.5–1.8"] < w["1.8–2.5"] < w["over 2.5"] and w["over 2.5"] > 1.3 * w["1.25–1.5"]),
     "family": (
@@ -305,6 +316,12 @@ CONCLUSIONS = {
     "queues_behind": ("It happens mostly behind the slow section, less in front of it, and not between roads far apart", "more than twice as many behind as ahead, and far apart about as many as by chance",
         lambda r: (b := R(r, "bends"))["plain_behind"]["queues"] > 2 * b["plain_ahead"]["queues"] and b["plain_far"]["queues"] <= 1.5 * b["plain_far"]["queues_by_luck"] + 3),
     "queues_again": ("It keeps happening at the same places", "a pair found on half of the days is over four times as likely as any other pair to show it on the other half", lambda r: (v := again(r, "plain_behind"))[0] > 4 * v[1]),
+    "within_jam": ("Within the same congestion, a bus that is off on one section tells almost nothing about a different bus on the next one, unless both are jammed", "on the typical pair of neighbours, the correlation of the two buses' deviations from their class is under 0.06 when both are clear or both slow, over 0.15 when both are jammed, and over five times that of sections far apart when both are jammed",
+        lambda r: (v := R(r, "within_levels")["next"]["seconds"])["clear–clear"]["r"][2] < 0.06 and v["slow–slow"]["r"][2] < 0.06 and v["jammed–jammed"]["r"][2] > 0.15 and v["jammed–jammed"]["r"][2] > 5 * R(r, "within_levels")["far"]["seconds"]["jammed–jammed"]["r"][2]),
+    "within_beyond_class": ("Part of that tie in a jam is only both sections being deeper in the same wide class, but not all of it", "taking each bus off the road around it instead of off its class, the typical correlation when both are jammed is lower, but still over 0.07, while it is under 0.02 for sections far apart and when both are clear",
+        lambda r: (v := R(r, "within_levels")["next"]["seconds from the road around"])["jammed–jammed"]["r"][2] < R(r, "within_levels")["next"]["seconds"]["jammed–jammed"]["r"][2] and v["jammed–jammed"]["r"][2] > 0.07 and abs(v["clear–clear"]["r"][2]) < 0.02 and abs(R(r, "within_levels")["far"]["seconds from the road around"]["jammed–jammed"]["r"][2]) < 0.02),
+    "within_pairs_unknown": ("With our days, we can't tell one pair of sections from another by how tied their buses are", "the correlation of a pair at given classes on one half of the days agrees with that on the other half by a correlation under 0.5",
+        lambda r: R(r, "within_levels")["checks"]["halves"]["agree"] < 0.5),
     "queues_same_hour": ("It's not only the rush hour: at these places, at the same time of day, the section behind is slower on the days when the one ahead is jammed, and by more than at other places", "pairs picked on half of the days and measured on the other half: when the section ahead is over 1.8 rather than at 1.25 to 1.8, the one behind is more congested on over 90% of the pairs, and the typical difference in seconds is over twice that of the pairs without a bend",
         lambda r: (v := same_hour_ahead(r))["more"] > 0.9 and v["seconds"][2] > 2 * same_hour_ahead(r, "straight")["seconds"][2]),
     "queues_part_hour": ("But part of it is the rush hour", "on the typical one of these pairs, the difference at the same time of day is less than 60% of the difference over all hours", lambda r: (v := same_hour_ahead(r))["same_hour"][2] - 1 < 0.6 * (v["any_hour"][2] - 1)),
@@ -370,6 +387,13 @@ NUMBERS = {
     "same_bus_clear": plain(lambda r: over_days(r, lambda v: v["same_bus"]["estimate"][0])), "same_bus_slow": plain(lambda r: over_days(r, lambda v: v["same_bus"]["estimate"][8])),
     "again_found": lambda r: str(sum(v["found"] for v in R(r, "bends")["plain_behind"]["again"])), "again_again": lambda r: str(sum(v["again"] for v in R(r, "bends")["plain_behind"]["again"])),
     **{f"ahead_{kind}_{step}_{key}": f(lambda r, kind=kind, step=step, key=key, minus=minus: same_hour_ahead(r, kind, step)[key][2] - minus) for kind in ("queues", "straight") for step in ("slow", "jammed") for key, f, minus in (("same_hour", percent, 1), ("any_hour", percent, 1), ("over", percent, 0), ("over_high", percent, 0))},
+    **{f"within_{u}_{c}": (lambda r, unit=unit, cell=cell: f"{within(r, unit, cell):.2f}") for u, unit in (("class", "seconds"), ("road", "seconds from the road around")) for c, cell in (("clear", "clear–clear"), ("slow", "slow–slow"), ("jam", "jammed–jammed"))},
+    **{f"within_far_{u}_jam": (lambda r, unit=unit: f"{within(r, unit, 'jammed–jammed', kind='far'):.2f}") for u, unit in (("class", "seconds"), ("road", "seconds from the road around"))},
+    **{f"within_60_{u}": (lambda r, unit=unit: f"{60 * within(r, unit, 'jammed–jammed', 'slope'):.0f}") for u, unit in (("class", "seconds"), ("road", "seconds from the road around"))},
+    **{f"ahead_{p[:4]}_{w[:4]}": percent(lambda r, p=p, w=w: ahead(r, p, "share", w)) for p in ("all", "clear", "slow", "jammed") for w in ("usual", "half hour before", "both")},
+    **{f"ahead_{p[:4]}_{w[:4]}_s": seconds(lambda r, p=p, w=w: ahead(r, p, "error_s", w), 1) for p in ("all", "jammed") for w in ("nothing", "usual", "half hour before", "both", "floor")},
+    **{f"ahead_{p[:4]}_beats": percent(lambda r, p=p: (R(r, "hour_or_before")["all"] if p == "all" else R(r, "hour_or_before")["by_before"][p])["before_beats_usual"]) for p in ("all", "jammed")},
+    "within_agree": lambda r: f"{R(r, 'within_levels')['checks']['halves']['agree']:.2f}",
     **{f"ahead_{kind}_{step}_s": (lambda r, kind=kind, step=step: f"{same_hour_ahead(r, kind, step)['seconds'][2]:.0f}") for kind in ("queues", "straight") for step in ("slow", "jammed")},
     "again_all": percent(lambda r: again(r, "plain_behind")[1]), "change_middle": plain(lambda r: np.median(R(r, "luck")["change"])),
     "luck_1": plain(lambda r: R(r, "one_section")["runs"]["1"]["all"]["bus"][0] ** 0.5), "luck_8": plain(lambda r: R(r, "one_section")["runs"]["8"]["all"]["bus"][0] ** 0.5),

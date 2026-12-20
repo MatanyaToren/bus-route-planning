@@ -24,6 +24,11 @@ The preparation (`prepare`), the same everywhere:
                For anything measured inside a half hour (the spread between its buses, pairs of buses, a bus against the others of its
                half hour). The per-bus level would split a half hour near a class boundary, the slow buses one class lower (their
                others are faster) and the fast ones one class higher, and that biases every within-half-hour measure by level.
+  road_now, road_state, road_n   (`around`, after `prepare`) the road's congestion around a bus: the mean log time of the other buses of the
+               stretch that started within AROUND_MIN minutes before or after it, over the free road; only where at least AROUND_LEAST
+               other buses are in that window. The bus itself is left out, so that its own luck never sets its level. A window centred on the bus does
+               not cut a jam at a half-hour boundary. For describing buses on a road at a known congestion. Not for forecasts: it uses
+               buses after the bus (a forecast uses `last_buses`).
 Usual congestion (`usual`): exp(level - free), per stretch and half hour of the day.
 Halves of the days: the place of a day in the list of days, odd or even (`held_out` learns on one and gives the other).
 """
@@ -195,6 +200,26 @@ def prepare(r: pl.LazyFrame, n_days: int) -> pl.LazyFrame:
     now = pl.when(enough).then((pl.col("others") - pl.col("free")).exp())
     cell_now = pl.when(enough).then((pl.col("lx").mean().over("key", "bin", "day") - pl.col("free")).exp())
     return r.with_columns(now=now, cell_now=cell_now).with_columns(state=state_of(pl.col("now")), cell_state=state_of(pl.col("cell_now")))
+
+
+AROUND_MIN, AROUND_LEAST = 15, 6  # the window around a bus, each way, and the buses it must hold
+
+
+def around(r: pl.DataFrame, minutes: float = AROUND_MIN, least: int = AROUND_LEAST) -> pl.DataFrame:
+    """Adds road_now, road_state and road_n (see the module's text). `r` needs key, day, start_s, lx and free."""
+    import numpy as np
+
+    r = r.sort("key", "day", "start_s")
+    group = r.select(g=pl.struct("key", "day").rank("dense"))["g"].to_numpy().astype(np.float64)
+    t = group * 1e7 + (r["start_s"].to_numpy() - r["start_s"].min())  # days apart by far more than the window, so windows never cross groups
+    assert np.all(np.diff(t) >= 0) and (r["start_s"].max() - r["start_s"].min()) < 1e7
+    lo, hi = np.searchsorted(t, t - 60 * minutes, "left"), np.searchsorted(t, t + 60 * minutes, "right")
+    total = np.concatenate([[0.0], np.cumsum(r["lx"].to_numpy())])
+    n = hi - lo
+    n = n - 1  # the bus itself is left out: then its own luck cannot set its level at all
+    mean = (total[hi] - total[lo] - r["lx"].to_numpy()) / np.maximum(n, 1)
+    now = pl.when(pl.col("road_n") >= least).then((pl.col("road_lx") - pl.col("free")).exp())
+    return r.with_columns(road_n=pl.Series(n, dtype=pl.Int32), road_lx=pl.Series(mean)).with_columns(road_now=now).with_columns(road_state=state_of(pl.col("road_now"))).drop("road_lx")
 
 
 def with_others(r: pl.LazyFrame, medians: pl.LazyFrame | None = None) -> pl.LazyFrame:

@@ -24,7 +24,9 @@ To compare them, we need to know how congested the road was when a bus drove it.
 
 ![[hour-or-state]] The travel time of a bus by congestion and time of day at once, with the buses of all sections together. Each colour is one part of the day. Only half hours with at least {{one_section:settings/least_others_for_hour_against_state|d}} other buses count, so that the congestion is well known, and a part of the day at one class of congestion is shown only when it has at least 3,000 buses. Congestion is the typical travel time of the other buses on the same section in the same half hour of the same day, divided by the section's free-road time. The free-road time of a section is its typical travel time in its quickest tenth of the half hours of the day. (a) The dot is the median travel time, as a multiple of the free-road time, and the vertical line holds 90% of the buses (5th to 95th percentile). The colours are set slightly apart so that they don't hide each other. (b) How wide the range in (a) is: its 95th percentile divided by its 5th. A value of 3 means that the slow end of the range takes three times as long as the fast end.
 
-The median changes by {{=hour_range_all}} between the fastest and the slowest hour. But once we compare roads that are equally congested, morning, midday and afternoon are within {{=hour_range}} of each other. So it's the traffic.
+The median changes by {{=hour_range_all}} between the fastest and the slowest hour. But once we compare roads that are equally congested, morning, midday and afternoon are within {{=hour_range}} of each other.
+
+This is a description, not a test of the hour. The congestion is read from the other buses of the same half hour, and a bus is bound to be much like them, whatever the hour. If the hour itself slowed buses, it would slow the other buses too, and we'd count it as congestion. So it says that once we know how a half hour turned out, the hour adds little about the buses in it. It says nothing about what the hour tells us in advance. That is the question of [the next part](#what-tells-us-more-in-advance-the-hour-or-the-half-hour-before).
 
 {{holds:hour_is_congestion}}
 
@@ -32,9 +34,33 @@ Panel (b) shows how unsure we are about a single bus, relative to its travel tim
 
 {{holds:width_congestion}}
 
+### What tells us more in advance: the hour or the half hour before?
+
+You suggested this test. Before a bus drives a section, we can know two things about it: how long the section usually takes at that half hour of the day, and how congested it was in the half hour before, today. Which tells us more about how long the bus will take?
+
+We forecast each bus's travel time four ways: from nothing (the section's average), from the usual time of that half hour of the day, from the half hour before, and from both. Each forecast is learnt on one half of the days and judged on the other, section by section. No forecast can remove all the error, because buses of the same half hour differ from each other. We call that part the floor, and judge each forecast by how much of the error above the floor it removes.
+
+We also split the buses by what was known before them, the congestion of the half hour before, and never by how their own half hour turned out. That would give the forecast's misses on bad half hours and nothing else.
+
+![[hour-or-before]] How well the usual time of the half hour of the day and the congestion of the half hour before forecast a bus's travel time, each section by itself, on the days the forecast was not learnt on. *The usual time*: the mean log travel time of the section at that half hour of the day on the other half of the days. *The half hour before*: a straight line in the mean log travel time of the section's buses in the half hour before, on the same day (at least {{hour_or_before:settings/least_before|d}} buses), learnt on the other half of the days. *Both*: a straight line in the two. *Nothing*: the section's mean on the other half of the days. Errors are the bus's travel time less the forecast, in seconds. The *floor* is the variance between buses of the same half hour, which no forecast of the half hour can remove. (a) The share of the error above the floor that each forecast removes, against knowing nothing: dots are the typical (median) section and bars hold the middle half of the sections. (b) The root-mean-square error on the typical section. The buses are split by the congestion of the half hour before them: *clear* under 1.25, *slow* 1.25 to 1.8, *jammed* over 1.8. A section counts with at least {{hour_or_before:settings/least_buses|d}} buses, and in a class with at least {{hour_or_before:settings/least_in_class|d}}; {{hour_or_before:all/sections|,}} sections in all.
+
+Over all buses, the usual time is the better forecast. On the typical section it removes {{=ahead_all_usua}} of the error above the floor, and the half hour before only {{=ahead_all_half}}. The half hour before is better on only {{=ahead_all_beats}} of the sections. Knowing both removes {{=ahead_all_both}}.
+
+After a jammed half hour it's the other way round. Then the half hour before removes {{=ahead_jamm_half}}, the usual time {{=ahead_jamm_usua}}, and both {{=ahead_jamm_both}}. The half hour before is better on {{=ahead_jamm_beats}} of the sections. In seconds, the typical error after a jammed half hour is {{=ahead_jamm_noth_s}} knowing nothing, {{=ahead_jamm_usua_s}} from the usual time, {{=ahead_jamm_half_s}} from the half hour before and {{=ahead_jamm_both_s}} from both. The floor is {{=ahead_jamm_floo_s}}.
+
+{{holds:usual_beats_before}}
+
+{{holds:both_best}}
+
+After a clear half hour, the usual time alone does better than both ({{=ahead_clea_usua}} against {{=ahead_clea_both}}). The straight line for both is learnt over all half hours of a section, and it doesn't suit the clear ones.
+
+So the hour does tell us something in advance, and on most days it tells more than the road half an hour earlier. Today's road matters when it's jammed. A forecast should use both, but not with one straight line for all levels.
+
+**What this does not show.** Most of the error is the floor, the differences between buses of the same half hour, so all the shares are of a small part. The half hour before is only one way to use today's road; the last few buses may tell more (chapter 7). And a straight line may not be the best way to use it.
+
 ### Which half hours of different days can we compare?
 
-You pointed out, more than once, that the same half hour of the day can be clear on one day and jammed on another, so days should be compared by how congested the road was and not by the time of day. Here we check once how much that matters.
+You pointed out, more than once, that the same half hour of the day can be clear on one day and jammed on another, so days should be compared by how congested the road was and not by the time of day. Here we check once how much that matters, for describing buses at a known congestion.
 
 We take one half hour of one day on one section, and look at the same section on the other days in two ways: all half hours at the same time of day, and all half hours with the same level of congestion, at whatever time. Which of the two is closer to our half hour? To be fair, the congestion of every half hour is read from every other one of its buses, and the travel times are measured on the rest. Otherwise the same buses would set the level and be judged by it.
 
@@ -42,21 +68,15 @@ We take one half hour of one day on one section, and look at the same section on
 
 On the section in (a), a half hour in the late afternoon can take a few minutes on one day and over ten on another. Sorted by congestion in (b), the same half hours fall along one narrow band.
 
-Over all sections, it depends on the traffic. The difference between a half hour and the other days has two parts, and they are not the same kind of number. One is a shift, how much quicker or slower the other days are on average. The other is the spread around that shift, how much single half hours still differ ([panels c and d](#which-half-hours-of-different-days-can-we-compare)). We compare the time of day with the congestion part by part.
+Over all sections, in heavy jams, over 2.5, the same time of day on other days is quicker by {{=same_hour_jam_above}} seconds on average on the typical section, because most of those days weren't jammed. So the time of day puts jammed and clear half hours together.
 
-In heavy jams, over 2.5, the time of day is wrong in one direction. At the same time on other days, buses are {{=same_hour_jam_above}} seconds quicker on average on the typical section, because most of those days weren't jammed. Around that shift, single half hours scatter by {{=spread_hour_jam}} seconds, and at the same congestion by {{=spread_level_jam}} seconds. So in a jam, the advantage of the congestion is the shift alone. But we can only take that shift off once we know the half hour was jammed, and that is what the congestion tells us.
+That is all this comparison can show. The half hours were picked because they were jammed, so of course other days at that time are quicker on average, and other jammed half hours are not. How far single half hours still are from each other within a group depends mostly on how wide the class of congestion is, so we don't compare those sizes.
 
 {{holds:level_not_hour}}
 
-{{holds:level_only_shift}}
+**What this means.** To describe how buses behave on a road at a given congestion, we compare half hours of different days by their congestion, not by the time of day. When the question is what we can know in advance, the hour matters, as the part above shows.
 
-On a nearly free road it's the other way round, though the differences are small. Under 1.1, half hours at the same time of day scatter by {{=spread_hour_clear}} seconds, and at the same congestion by {{=spread_level_clear}}. The same congestion scatters less on only {{=less_spread_clear}} of the sections. One possible reason is that a class of congestion is wide, so it puts together half hours that are a little different. We haven't checked this.
-
-{{holds:hour_on_clear_road}}
-
-**What this means.** The jams are what makes people late, and there the time of day puts jammed and clear days together, which shifts everything towards the clear days. So from here on we compare half hours of different days by their congestion. We use the time of day only when the question is what it tells us in advance, or to check whether it still matters at the same congestion.
-
-**What this does not show.** Even at the same congestion, heavily jammed half hours still scatter by {{=spread_level_jam}} seconds. One reason is that the class over 2.5 has no upper end. On a clear road, the hour still tells a little at the same congestion; we don't know yet whether that matters for being late. 
+**What this does not show.** The class over 2.5 has no upper end, so it puts small and very large jams together. 
 
 ### When and where is there traffic?
 

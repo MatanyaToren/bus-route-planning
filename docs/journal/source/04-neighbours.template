@@ -81,3 +81,31 @@ So far we used different buses on the two sections. Now we follow one bus: if it
 ![[same-bus]] Whether a bus that is slower than the buses around it on one stretch is also slower on a later stretch, by how the road was on each. Each stretch is three sections in a row, and there is one section between the two stretches, so that they share no estimated stop time. The road on a stretch is judged from the other buses that drove it within 15 minutes: *clear* when their median time was under 0.85 of the stretch's median that day, *slow* when it was over 1.15, and *usual* in between. Each bus's log travel time is compared with that of the other buses on the same pair of stretches in the same road states that day, and the correlation is between these differences on the two stretches. Small dots are single days ({{=same_bus_days}} days); the bar is the median day.
 
 A little. The correlation is {{=same_bus_clear}} when both stretches are clear and {{=same_bus_slow}} when both are slow. So we can't tell much about a bus from how it did before, but it isn't nothing.
+
+## 4.7 At the same congestion, does one bus tell us about a bus on the next section?
+
+This was the first part of our starting guess, in the form you put it at the start: given how congested two neighbouring sections are, how does a bus's delay on one depend on a bus's delay on the other? Inside one pair of congestion levels, a normal distribution with one correlation might then be all we need.
+
+Here the congestion is the road around each bus: the mean travel time of the other buses of its section that started within {{within_levels:settings/around_minutes|d}} minutes before or after it, divided by the section's free-road time. At least {{within_levels:settings/around_least|d}} other buses must be in that window, and the bus itself is left out, so its own luck never sets its level. We use three classes: *clear* (under 1.25), *slow* (1.25 to 1.8) and *jammed* (over 1.8). A bus's deviation is how many seconds longer it took than the average bus of its section in its class.
+
+We pair each bus on a section with a different bus on the next section of the line: the last bus that started the next section at most {{within_levels:settings/window_minutes|d}} minutes before ours started its own. That bus left the next section's first stop before ours got there, so it is never the same bus. Then, for every pair of sections and every pair of classes, we take the correlation of the two deviations over all such bus pairs (at least {{within_levels:settings/least_bus_pairs|d}}). As a control we do the same for sections 8 to 16 km apart that no line drives both.
+
+![[within-levels]] How much the deviation of one bus on a section goes together with that of a different bus on the next section, at given congestion of both. (a), (b) The pair of sections with the most bus pairs when both are jammed: from {{within_levels:example/stops/0|s}} through {{within_levels:example/stops/1|s}} to {{within_levels:example/stops/2|s}}. Each dot is a bus on the first section (across) and the last bus that started the next section at most {{within_levels:settings/window_minutes|d}} minutes before it (up), each in seconds longer than the average of its section in its class; at most 3,000 bus pairs are shown, drawn at random, and each panel shows the middle 99% of its buses on each axis. (c)–(e) The correlation on the typical pair of sections (the median over pairs), by the class of the first section (rows) and of the second (columns). (c) Neighbours, each bus taken off the average of its section in its class. (d) Neighbours, each bus taken off the road around it instead (the geometric mean of the other buses of its section in its window). (e) The same as (d) for sections 8 to 16 km apart with no common line. A pair of sections counts at a pair of classes when it has at least {{within_levels:settings/least_bus_pairs|d}} bus pairs there; pairs of classes with fewer than 10 such pairs of sections are left out. Congestion is the road around each bus, from the other buses of its section within {{within_levels:settings/around_minutes|d}} minutes before or after it.
+
+When both sections are clear, or both slow, the two buses have almost nothing to do with each other: the typical correlation is {{=within_class_clear}} and {{=within_class_slow}}. When both are jammed it's {{=within_class_jam}}, against {{=within_far_class_jam}} for sections far apart. So the tie between neighbours does grow with congestion, as we guessed.
+
+{{holds:within_jam}}
+
+Part of that is only the class. *Jammed* has no upper end, so two neighbours that are both deep in a jam both look slow against the class average. Taking each bus off the road around it instead removes that. Then the correlation when both are jammed is {{=within_road_jam}}, and when both are clear {{=within_road_clear}}. For sections far apart it's {{=within_far_road_jam}}.
+
+{{holds:within_beyond_class}}
+
+What does that mean in seconds? When both are jammed, a bus that is 60 seconds slower than the road around it goes with a bus on the next section that is typically {{=within_60_road}} seconds slower than its own road. Against its class it's {{=within_60_class}} seconds. So even in a jam, one bus tells us little about another. Most of what neighbours share is the congestion level itself ([4.2](#42-when-one-section-is-jammed-is-the-next-one-too)).
+
+Can each pair of sections have its own correlation? Not from our days. A pair's correlation on one half of the days agrees with the other half by only {{=within_agree}}. Most of the differences between pairs are chance.
+
+{{holds:within_pairs_unknown}}
+
+**What this means for the model.** At given congestion of two neighbours, their buses can be treated as nearly independent, except when both are jammed. Then a small correlation helps, and it can be one number for the pair of levels, shared by all pairs of sections.
+
+**What this does not show.** These are correlations, which give the middle of the distribution most of their weight. We haven't checked whether the slowest buses on two neighbours come together more often than this says. And the deviations include our errors in the stop times, which make any tie look weaker.

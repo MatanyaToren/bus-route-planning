@@ -31,7 +31,20 @@ We started from a guess in two parts:
 
 **Usual time**: how long a section takes on average at a given half hour of the day.
 
-**Congestion**: how much longer a section takes than on a free road. 1 is a free road, and 2 means it takes twice as long. Nothing measures this directly, so we read it from the buses that drove there in the same half hour. When we study one bus, we judge the road by the other buses only. Otherwise a bus that just waited at a red light would count as a congested road.
+**Congestion**: how much longer a section takes than on a free road. 1 is a free road, and 2 means it takes twice as long. Nothing measures this directly, so we read it from the buses that drove there. When we study one bus, we judge the road by the other buses only. Otherwise a bus that just waited at a red light would count as a congested road.
+
+A section's time runs from arriving at one stop to arriving at the next ([1.2](01-data.md#12-how-far-off-are-these-times)), so "congestion" also holds the time standing at the first stop and waiting at lights, not only driving. Slower boarding at a busy hour makes a section look congested with nothing changed on the road. In heavy jams that matters little; at low and middle levels it may be part of what we call congestion, and we haven't measured how much.
+
+The chapters read congestion in a few ways, chosen for each question:
+- *the half hour, from the other buses*: the typical (median or geometric mean) travel time of the other buses of the same section and half hour, at least {{tails:settings/least_in_half_hour|d}} buses in it (2.2, 2.4, 2.9);
+- *the half hour, from every other bus*: half of the buses set the level and the other half are measured (2.5);
+- *the half hour, from all its buses*: the mean of all buses, at least {{later:settings/least_in_half_hour|d}}, when the question is about half hours and not single buses (chapters 3 and 7);
+- *the half hour, from one of two groups*: the buses split in two, one group per section, at least {{next_section:settings/least_buses|d}} in each (chapters 4 to 6);
+- *the road around the bus*: the other buses within {{tails_around:settings/around_minutes|d}} minutes before or after it, at least {{tails_around:settings/around_least|d}} (2.9, 4.7);
+- *what is known before*: the half hour before, or the last few buses (2.2, 2.9, 4.3, 7);
+- and in 4.1 and 4.6, a time relative to the evening or to the day's median.
+
+These don't pick exactly the same half hours, so "over 2.5" in one chapter is not quite the same set as in another, and numbers from different chapters should be compared with care.
 
 **Usual congestion**: how congested a section normally is at that time of day, over all our days.
 

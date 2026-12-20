@@ -11,6 +11,9 @@ jammed on at least one day, on what share of the days it is.
                     root of half the mean squared difference of their means, less the luck of a few buses, over all half hours of the day
                     (sections with at least LEAST_PAIRS pairs of days of each kind)
   a jam we see      for each section: of the half hours over 2.5, how often the same time of the OTHER days is over JAM as well
+  where jams are    for each section, of its half hours over JAM (and apart, over 2.5): the share at times of day that are over JAM on
+                    fewer than RARE of the OTHER days, and on more than OFTEN of them (sections with at least LEAST_JAMS such half hours).
+                    This counts jams as a passenger meets them; "jammed at least once" above counts times of day
 
 uv run python analysis/same_hour.py        (reads the stretches of stretches.py)
 """
@@ -25,6 +28,7 @@ from stretches import LEAST_IN, PIECES, STATES, signed_root
 
 LEAST_DAYS, LEAST_JAMS, LEAST_PAIRS, JAM = 20, 20, 1000, 1.8
 SHARES = np.linspace(0, 1, 11)
+RARE, OFTEN = 0.2, 0.5
 
 
 def measure(days, buckets):
@@ -33,7 +37,9 @@ def measure(days, buckets):
     cells = cells.filter(pl.len().over("key", "bin") >= LEAST_DAYS).with_columns(jam=pl.col("now") > JAM)
     others = (pl.col("jam").sum().over("key", "bin") - pl.col("jam")) / (pl.len().over("key", "bin") - 1)
     jams = cells.with_columns(others=others).filter(pl.col("now") > STATES[-1]).group_by("key").agg(jams=pl.len(), others=pl.col("others").mean()).filter(pl.col("jams") >= LEAST_JAMS)
-    return cells.group_by("key", "bin").agg(days=pl.len(), v=pl.col("m").var() - (pl.col("v") / pl.col("n")).mean(), jammed=pl.col("jam").mean(), now=pl.col("now").median(), mean=pl.col("m").mean(), most_days=pl.col("m").quantile(0.9) - pl.col("m").quantile(0.1)), jams, cells, weekday(cells, days)
+    where = [cells.with_columns(others=others).filter(pl.col("now") > level).group_by("key").agg(jams=pl.len(), rare=(pl.col("others") < RARE).mean(), often=(pl.col("others") > OFTEN).mean()).filter(pl.col("jams") >= LEAST_JAMS).with_columns(level=pl.lit(level))
+             for level in (JAM, STATES[-1])]  # fmt: skip
+    return pl.concat(where), cells.group_by("key", "bin").agg(days=pl.len(), v=pl.col("m").var() - (pl.col("v") / pl.col("n")).mean(), jammed=pl.col("jam").mean(), now=pl.col("now").median(), mean=pl.col("m").mean(), most_days=pl.col("m").quantile(0.9) - pl.col("m").quantile(0.1)), jams, cells, weekday(cells, days)
 
 
 def weekday(cells, days):
@@ -50,6 +56,8 @@ def main():
     days = ordinary_days()
     stretches.ensure(days)
     found = [measure(days, b) for b in stretches.pieces(PIECES)]
+    where = pl.concat([f[0] for f in found])
+    found = [f[1:] for f in found]
     v, jams = pl.concat([f[0] for f in found]), pl.concat([f[1] for f in found])
     v = v.with_columns(differ=pl.Series(signed_root(v["v"].to_numpy())))
     out = {"sections": v["key"].n_unique(), "hours": []}
@@ -71,6 +79,13 @@ def main():
     # where the jammed half hours of single days are: at times of the day that are jammed on few, or on most, of the days
     weight = (v["jammed"] * v["days"]).to_numpy()
     out["jams_by_share"] = np.histogram(v["jammed"], SHARES, weights=weight)[0] / weight.sum()
+    out["where"] = {}
+    heavy = where.filter(pl.col("level") == STATES[-1])["key"]
+    for name, level, keys in (("over 1.8", JAM, None), ("over 2.5", STATES[-1], None), ("over 1.8 where over 2.5", JAM, heavy)):  # the last: the sections of over 2.5
+        w = where.filter(pl.col("level") == level)
+        w = w if keys is None else w.filter(pl.col("key").is_in(keys))
+        out["where"][name] = {"sections": w.height, "rare": np.quantile(w["rare"], Q), "often": np.quantile(w["often"], Q), "more_often": float((w["often"] > w["rare"]).mean())}
+        print("where are the jams,", name, {k: np.round(x, 2) for k, x in out["where"][name].items()})
     out["jam_seen"] = {"sections": jams.height, "others": np.quantile(jams["others"], Q)}
     print(out["ever"], "\nshare of all jammed half hours, by how often that time is jammed:", np.round(out["jams_by_share"], 2), "\na heavy jam: same time of the other days over 1.8", out["jam_seen"])
     # One section drawn in full: the one whose days are furthest apart at its worst half hour of the day (from the 10th to the 90th
@@ -79,7 +94,7 @@ def main():
     one = pl.concat([f[2].filter(pl.col("key") == key) for f in found]).sort("day", "bin")
     out["example"] = {"stops": list(stretches.stretch_names(1, [key])[key]), "hour": (one["bin"] * BIN_MIN + FIRST_MIN + BIN_MIN / 2) / 60, "day": one["day"], "seconds": one["m"], "now": one["now"], "jammed": v.filter(pl.col("key") == key).sort("bin")["jammed"], "most_days": float(worst.filter(pl.col("key") == key)["most_days"][0])}
     print(out["example"]["stops"], np.round(out["example"]["jammed"].to_list(), 2), out["example"]["most_days"])
-    save("same_hour", out, __file__, days, LEFT_OUT, cap=CAP, least_in_half_hour=LEAST_IN, least_days=LEAST_DAYS, least_jams=LEAST_JAMS, least_pairs=LEAST_PAIRS, jam=JAM, states=STATES)
+    save("same_hour", out, __file__, days, LEFT_OUT, rare=RARE, often=OFTEN, cap=CAP, least_in_half_hour=LEAST_IN, least_days=LEAST_DAYS, least_jams=LEAST_JAMS, least_pairs=LEAST_PAIRS, jam=JAM, states=STATES)
 
 
 if __name__ == "__main__":

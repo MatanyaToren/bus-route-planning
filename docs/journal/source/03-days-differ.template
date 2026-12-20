@@ -16,13 +16,25 @@ On most sections, not very. Even in its worst half hour of the day, the typical 
 
 ## 3.2 Does the hour tell us when there will be a jam?
 
-Seldom. Take all the times of day at which a section is ever jammed. On {{same_hour:ever/rarely|.0%}} of them it's jammed on fewer than one day in five, and on only {{same_hour:ever/mostly|.0%}} of them on more than four days in five ([panel c](#31-how-different-can-the-same-hour-be) above).
+It depends on how we count. Take all the times of day at which a section is ever jammed. On {{same_hour:ever/rarely|.0%}} of them it's jammed on fewer than one day in five, and on only {{same_hour:ever/mostly|.0%}} of them on more than four days in five ([panel c](#31-how-different-can-the-same-hour-be) above).
 
 {{holds:hour_jams}}
 
+But that counts times of day, not jams. A single bad day puts a time of day on the list, so most of the list is rare events. A passenger meets jams as often as they happen, so we also count each jammed half hour of each day, and ask how often the same time of day is jammed on the other days. The figure below shows it for each section.
+
+![[where-jams]] Of a section's jammed half hours, the share that fall at times of day that are jammed on few of the other days, and on most of them. Each section by itself; dots show the typical (median) section, thick bars the middle half of the sections and thin bars the middle 80%. Jammed is a congestion over 1.8 at the time of day on the other days. Light: all half hours over 1.8, on the {{same_hour:where/over 1.8/sections|,}} sections with at least {{same_hour:settings/least_jams|d}} of them. Middle: the same, on only the {{same_hour:where/over 2.5/sections|d}} sections that have at least {{same_hour:settings/least_jams|d}} heavy jams (over 2.5). Dark: only the heavy jams, on those same sections. A time of day counts when it has at least {{same_hour:settings/least_days|d}} days with at least {{same_hour:settings/least_in_half_hour|d}} buses.
+
+Counted this way, sections differ more than anything else. Over all sections with jams, the typical one has {{same_hour:where/over 1.8/rare/2|.0%}} of its half hours over 1.8 at times of day that are jammed on fewer than one other day in five, and {{same_hour:where/over 1.8/often/2|.0%}} at times jammed on more than half of them. On a quarter of the sections over {{same_hour:where/over 1.8/rare/3|.0%}} of the jams come at such unusual times, and on another quarter over {{same_hour:where/over 1.8/often/3|.0%}} come at times that are usually jammed.
+
+The sections with many heavy jams are of the second kind. On them, only {{same_hour:where/over 2.5/rare/2|.0%}} of the heavy jams come at unusual times on the typical section, and {{same_hour:where/over 2.5/often/2|.0%}} at times jammed on more than half of the other days. Their lighter jams are much the same ({{same_hour:where/over 1.8 where over 2.5/rare/2|.0%}} and {{same_hour:where/over 1.8 where over 2.5/often/2|.0%}}). So it is not that heavy jams keep to the clock and light ones don't: the places with heavy jams are places that are jammed at the same hours on most days. On {{same_hour:where/over 2.5/more_often|.0%}} of them, more heavy jams come at usual times than at unusual ones.
+
+{{holds:jams_by_place}}
+
+{{holds:heavy_jams_usual}}
+
 It works the other way round too. Say we see a section with a congestion over 2.5. On the typical section, the same time on other days is jammed on {{same_hour:jam_seen/others/2|.0%}} of them, and on a quarter of the sections on fewer than {{same_hour:jam_seen/others/1|.0%}}.
 
-**What this means.** A plan made in advance can't say "there's a jam at 8:00". It can only say how likely one is, section by section. And when we learn from past days, we have to look for days that were as congested as today, not for the same hour ([2.2](02-one-section.md#which-half-hours-of-different-days-can-we-compare)).
+**What this means.** Most heavy jams come at times of day that are jammed on most days, so the clock carries much of the risk of a heavy jam. On many other sections, the few jams there are come at unusual times, and there only live data can see them. Either way, a plan made in advance can't say "there's a jam at 8:00"; it can only say how likely one is, section by section. And when we learn from past days, we have to look for days that were as congested as today, not for the same hour ([2.2](02-one-section.md#which-half-hours-of-different-days-can-we-compare)).
 
 ## 3.3 Is it the day of the week?
 

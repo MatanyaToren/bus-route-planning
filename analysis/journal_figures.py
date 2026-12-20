@@ -948,6 +948,23 @@ def same_hour(m):
     return fig
 
 
+@figure("where-jams", "same_hour")
+def where_jams(r):
+    fig, ax = panels(1, w=9.0, h=3.5)
+    w = r["where"]
+    groups = (("over 1.8", CLEAR, "over 1.8, all sections"), ("over 1.8 where over 2.5", MIDDLE, "over 1.8, sections with heavy jams"), ("over 2.5", JAM, "over 2.5, the same sections"))
+    for i, (name, color, label) in enumerate(groups):
+        for j, k in enumerate(("rare", "often")):
+            q = 100 * np.array(w[name][k])
+            x = j + (i - 1) * 0.25
+            ax.vlines(x, q[1], q[3], color=color, lw=7, alpha=0.35), ax.vlines(x, q[0], q[4], color=color, lw=1.2, alpha=0.6)
+            ax.plot(x, q[2], "o", color=color, mec=PAPER, ms=8, label=label if j == 0 else None, clip_on=False)
+    ax.set_xticks((0, 1), ("jammed on fewer than\n1 in 5 other days", "jammed on more than\nhalf of the other days")), ax.set_xlim(-0.6, 1.6), ax.set_ylim(0, 100), ax.grid(axis="x", visible=False)
+    ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1), fontsize=8, title="half hours", title_fontsize=8, alignment="left")
+    ax.set_title("Where jams fall", loc="left", fontsize=10), ax.set_xlabel("the same time of day is"), ax.set_ylabel("% of a section's jammed half hours")
+    return fig
+
+
 @figure("how-long", "later")
 def how_long(m):
     from matplotlib.lines import Line2D

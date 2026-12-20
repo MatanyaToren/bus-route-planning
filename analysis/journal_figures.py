@@ -568,27 +568,6 @@ def tails(m):
     return fig
 
 
-@figure("limits", "tails")
-def limits(m):
-    names = m["levels"]
-    fig, axes = plt.subplots(2, 2, figsize=(10.5, 7), sharex=True)
-    steps = (("the section", GREY, "-", "all buses"), ("the half hour", MIDDLE, "-", "same half hour of the day"), ("the last buses", ORANGE, "-", "similar previous buses"), ("the level", JAM, "--", "same congestion*"), ("level and line", GREEN, "--", "same congestion and line*"))
-    for j, k in enumerate(("1", "3")):
-        rows = m[k]["limits"]
-        here = [i for i, n in enumerate(names) if n in rows]
-        for st, color, ls, label in steps:
-            axes[0, j].plot(here, [100 * rows[names[i]][st]["late"][2] for i in here], ls=ls, marker="o", ms=4, color=color, mec=PAPER, label=label)
-            axes[1, j].plot(here, [rows[names[i]][st]["how_late"][2] for i in here], ls=ls, marker="o", ms=4, color=color, mec=PAPER)
-        axes[0, j].axhline(5, color=INK, lw=1, ls=":")
-        n = f"{k} section{'s' if k != '1' else ''}"
-        panel(axes[0, j], "ab"[j], f"{n}: buses later than the limit", "", "% of buses")
-        panel(axes[1, j], "cd"[j], f"{n}: how much later", "", "seconds later (mean)")
-        axes[1, j].set_xticks(range(len(names)), names, rotation=30, ha="right"), axes[1, j].set_ylim(0, None)
-    fig.supxlabel(CONG)
-    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside upper center", ncols=5, fontsize=8.5, title="limit learnt from:", title_fontsize=8.5)
-    return fig
-
-
 @figure("what-differs", "tails")
 def what_differs(m):
     names = m["levels"]
@@ -1067,18 +1046,41 @@ def how_far(m):
     return fig
 
 
-@figure("hour-or-neighbour", "next_section")
-def hour_or_neighbour(m):
-    fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 4), gridspec_kw={"width_ratios": [1, 1.2]})
+@figure("hour-or-neighbour", "next_section", "hour_or_before")
+def hour_or_neighbour(m, h):
+    fig, (a, b) = plt.subplots(1, 2, figsize=(10.5, 4), gridspec_kw={"width_ratios": [1, 1.1]})
     names = m["levels"]
     for part, color, label in (("noon", GREEN, "10:00–14:00"), ("afternoon", ORANGE, "14:00–19:00")):
         by_first(a, m["less_morning"][part], names, "ratio", color, label)
     a.axhline(1, color=INK, lw=0.8), a.legend(loc="upper left", title="compared with 7:00–10:00", title_fontsize=8.5), a.set_ylim(0.8, 1.4)
     panel(a, "a", "Same congestion, other part of the day", FIRST, "congestion of the next section,\nrelative to the morning")
-    for way, color, ls, label in (("nothing", GREY, "-", "nothing"), ("first section", MIDDLE, "-", "the neighbour's congestion"), ("time of day", ORANGE, "-", "the half hour of the day"), ("itself", JAM, "-", "its own congestion"), ("itself and first section", RED, ":", "its own and the neighbour's")):
-        b.plot(range(len(names)), [m["forecast"][n][way][2] for n in names], ls=ls, marker="o", ms=4.5, color=color, mec=PAPER, label=label)
-    b.set_xticks(range(len(names)), names, rotation=30, ha="right"), b.set_ylim(0, None), b.legend(loc="upper left", title="what is known", title_fontsize=8.5)
-    panel(b, "b", "Forecasts of the next section", FIRST, "how far off on average (s)")
+    parts = ["all", "clear", "slow", "jammed"]
+    get = lambda p: h["all"] if p == "all" else h["by_before"][p]
+    ways = (("neighbour before", MIDDLE, "the neighbour's half hour before"), ("usual", ORANGE, "the usual time"), ("half hour before", JAM, "its own half hour before"), ("itself and neighbour", RED, "both half hours before"))
+    for k, (w, color, label) in enumerate(ways):
+        q = 100 * np.array([get(p)["share"][w] for p in parts])
+        x = np.arange(len(parts)) + (k - 1.5) * 0.18
+        b.vlines(x, q[:, 1], q[:, 3], color=color, lw=4, alpha=0.35), b.plot(x, q[:, 2], "o", color=color, mec=PAPER, ms=6, label=label)
+    b.axhline(0, color=INK, lw=0.8), b.set_xticks(range(len(parts)), ["all buses", "after clear", "after slow", "after jammed"]), b.set_ylim(-15, 90), b.grid(axis="x", visible=False)
+    b.legend(loc="upper left", ncols=2, fontsize=8, title="forecast from", title_fontsize=8)
+    panel(b, "b", "Forecasts of a section, in advance", "its own half hour before", "% of the error above the floor")
+    return fig
+
+
+@figure("limits-in-advance", "hour_or_before")
+def limits_in_advance(m):
+    fig, axes = plt.subplots(1, 3, figsize=(11, 3.8))
+    parts = ["all", "clear", "slow", "jammed"]
+    get = lambda p: m["all"] if p == "all" else m["by_before"][p]
+    ways = (("usual", ORANGE, "the usual time"), ("half hour before", JAM, "the half hour before"), ("both", RED, "both"))
+    for ax, key, letter, title, y, scale in zip(axes, ("pass", "height", "late"), "abc", ("Buses later than the limit", "How high the limit is", "How late those buses are"), ("% of the buses", "limit above the forecast's median (s)", "seconds past the limit"), (100, 1, 1)):
+        for k, (w, color, label) in enumerate(ways):
+            q = scale * np.array([get(p)["limits"][w][key] for p in parts])
+            x = np.arange(len(parts)) + (k - 1) * 0.22
+            ax.vlines(x, q[:, 1], q[:, 3], color=color, lw=5, alpha=0.35), ax.plot(x, q[:, 2], "o", color=color, mec=PAPER, ms=6, label=label)
+        ax.set_xticks(range(len(parts)), ["all", "after\nclear", "after\nslow", "after\njammed"]), ax.set_ylim(0, None), ax.grid(axis="x", visible=False)
+        panel(ax, letter, title, "the half hour before the bus", y)
+    axes[0].axhline(5, color=INK, lw=1, ls="--"), axes[0].legend(loc="upper left", fontsize=8, title="limit from", title_fontsize=8)
     return fig
 
 

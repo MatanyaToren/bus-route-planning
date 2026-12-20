@@ -89,6 +89,12 @@ def ahead(r, part, key, way, i=2):
     return v[key][way][i]
 
 
+def lim(r, part, way, key, i=2):
+    """hour_or_before.py: a slow limit on the typical section, over all buses or after a class of the half hour before."""
+    v = R(r, "hour_or_before")["all"] if part == "all" else R(r, "hour_or_before")["by_before"][part]
+    return v["limits"][way][key][i]
+
+
 def same_hour_ahead(r, kind="queues", step="jammed"):
     """bends.py: the section behind when the one ahead is jammed rather than slow (or slow rather than clear), at the same half hour of the day."""
     return R(r, "bends")["same_hour"][kind][step]
@@ -276,9 +282,8 @@ CONCLUSIONS = {
         lambda r: pred(r, "+ road, ride and gap") < 0.25 and all(pred_level(r, n, "+ ride, road and gap") < 0.05 for n in STATES[:4])),
     "tails_minutes": ("In heavy congestion the slow end is minutes from the median, on a clear road well under two", "on the typical section, the slowest 1% are over 150 s above the median in half hours over 2.5 and under 90 s in half hours under 1.1; over 3 sections in a row, the slowest 5% are over 300 s above it over 2.5",
         lambda r: tail(r, 1, "over 2.5", "late_99") > 150 and tail(r, 1, "under 1.1", "late_99") < 90 and tail(r, 3, "over 2.5", "late_95") > 300),
-    "limits_jam": ("A limit learnt from the hour of the day fails in heavy congestion, and one from the last buses before it fails less", "on one and on three sections, in half hours over 2.5, the typical section has over 10% of its buses later than the 95% limit of its half hour, and fewer than that past the limit from the last buses; under 1.25 both are between 2% and 7%",
-        lambda r: all(limit(r, k, "over 2.5", "the half hour") > 0.10 and limit(r, k, "over 2.5", "the last buses") < limit(r, k, "over 2.5", "the half hour") for k in (1, 3))
-        and all(0.02 < limit(r, 1, s, st) < 0.07 for s in ("under 1.1", "1.1–1.25") for st in ("the half hour", "the last buses"))),
+    "limits_jam": ("After a jammed half hour, a slow limit learnt from the usual time of day is passed about twice as often as it promises; one that knows the half hour before keeps its promise by being higher", "on days not learnt from, over all buses every limit is passed by 4% to 6% on the typical section; after a jammed half hour, the usual time's limit by over 8%, the limits that know the half hour before by under 7%, and they are over 20 seconds higher",
+        lambda r: all(0.04 < lim(r, "all", w, "pass") < 0.06 for w in ("usual", "half hour before", "both")) and lim(r, "jammed", "usual", "pass") > 0.08 and all(lim(r, "jammed", w, "pass") < 0.07 and lim(r, "jammed", w, "height") > lim(r, "jammed", "usual", "height") + 20 for w in ("half hour before", "both"))),
     "differs_jam": ("At the same level of congestion, lines and hours of the day differ by two to three and a half times as many seconds in a heavy jam as on a clear road, at the median and at the slow end", "on one section, the typical difference between lines and between half hours, in the median and in the 95% limit, is between 1.75 and 3.75 times as large over 2.5 as under 1.1; and on a tenth of the sections the lines' 95% limits differ by over 40 s over 2.5",
         lambda r: all(1.75 < differs(r, 1, w, "over 2.5", key) / differs(r, 1, w, "under 1.1", key) < 3.75 for w in ("line", "half hour") for key in ("median", "limit_95")) and differs(r, 1, "line", "over 2.5", "limit_95", 4) > 40),
     "real_not_usable": ("In a jam, lines differ by more seconds than on a clear road, but too little to estimate from the buses we have", "on one section, on the typical section: over 1.8, the lines' true spread is smaller than the chance error of a line's average, and using the line removes under 1% of the variance on new days; under 1.1, the true spread is the larger and using the line helps on over 75% of the sections",
@@ -307,8 +312,8 @@ CONCLUSIONS = {
     "next_reach": ("Two sections further on, little of the jam is left on most roads", "when the first section is over 2.5, the typical section two further on is over 1.8 less than half as often as the typical next one", lambda r: nearby(r, "2")["over 2.5"]["over18"][2] < 0.5 * nearby(r, "1")["over 2.5"]["over18"][2]),
     "next_same_hours": ("At the same congestion of one section, the next one is about as congested in the afternoon as in the morning, on the typical pair", "on the pairs seen in both, the median ratio of afternoon to morning is within 10% of 1 at every level of congestion, and so is that of noon to morning",
         lambda r: all(abs(x["ratio"][2] - 1) < 0.1 for v in R(r, "next_section")["less_morning"].values() for x in v.values())),
-    "next_itself": ("Once we know how congested a section itself is, its neighbour and the hour add almost nothing", "on days the forecast never saw, adding either one to the section's own congestion takes off less than 3% of the error, on the typical pair at every level",
-        lambda r: all(v[way][2] > 0.97 * v["itself"][2] for v in R(r, "next_section")["forecast"].values() for way in ("itself and first section", "itself and time of day"))),
+    "next_itself": ("In advance, a section's own half hour before tells much more than its neighbour's, and once it is known the neighbour adds little", "on days not learnt from, after a jammed half hour, the typical section's own half hour before removes over twice as much of the error above the floor as the neighbour's; adding the neighbour to it removes under 3 points more, over all buses and after a jam",
+        lambda r: (j := R(r, "hour_or_before")["by_before"]["jammed"]["share"])["half hour before"][2] > 2 * j["neighbour before"][2] and all((v := (R(r, "hour_or_before")["all"] if p == "all" else R(r, "hour_or_before")["by_before"][p])["share"])["itself and neighbour"][2] - v["half hour before"][2] < 0.03 for p in ("all", "jammed"))),
     "jam_starts": ("Which of two neighbours jams first depends on the place", "a pair counts as clear when its split is too uneven for chance (2.5% of the pairs would pass by luck in each direction): over 10% of the pairs clearly start ahead, and over 10% clearly behind",
         lambda r: min((v := R(r, "next_section")["which_first"]["starts"])["surely_ahead"], v["surely_behind"]) > 0.1),
     "jam_ends": ("Jams more often clear first on the section behind", "over twice as many pairs clearly clear first behind as clearly clear first ahead", lambda r: (v := R(r, "next_section")["which_first"]["ends"])["surely_behind"] > 2 * v["surely_ahead"]),
@@ -393,6 +398,8 @@ NUMBERS = {
     **{f"ahead_{p[:4]}_{w[:4]}": percent(lambda r, p=p, w=w: ahead(r, p, "share", w)) for p in ("all", "clear", "slow", "jammed") for w in ("usual", "half hour before", "both")},
     **{f"ahead_{p[:4]}_{w[:4]}_s": seconds(lambda r, p=p, w=w: ahead(r, p, "error_s", w), 1) for p in ("all", "jammed") for w in ("nothing", "usual", "half hour before", "both", "floor")},
     **{f"ahead_{p[:4]}_beats": percent(lambda r, p=p: (R(r, "hour_or_before")["all"] if p == "all" else R(r, "hour_or_before")["by_before"][p])["before_beats_usual"]) for p in ("all", "jammed")},
+    **{f"lim_{p[:4]}_{w[:4]}_{k}": (percent(lambda r, p=p, w=w, k=k: lim(r, p, w, k), 1) if k == "pass" else seconds(lambda r, p=p, w=w, k=k: lim(r, p, w, k))) for p in ("all", "clear", "jammed") for w in ("usual", "half hour before", "both") for k in ("pass", "height", "late")},
+    **{f"ahead_{p[:4]}_{w[:5]}": percent(lambda r, p=p, w=w: ahead(r, p, "share", w)) for p in ("all", "jammed") for w in ("neighbour before", "itself and neighbour")},
     "within_agree": lambda r: f"{R(r, 'within_levels')['checks']['halves']['agree']:.2f}",
     **{f"ahead_{kind}_{step}_s": (lambda r, kind=kind, step=step: f"{same_hour_ahead(r, kind, step)['seconds'][2]:.0f}") for kind in ("queues", "straight") for step in ("slow", "jammed")},
     "again_all": percent(lambda r: again(r, "plain_behind")[1]), "change_middle": plain(lambda r: np.median(R(r, "luck")["change"])),

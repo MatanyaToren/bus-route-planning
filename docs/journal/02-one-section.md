@@ -454,7 +454,13 @@ We also don't know why the buses with the shortest gaps between reports differ t
 
 ## 2.7 Why are there two groups of buses?
 
-In [2.4](#24-what-distribution-do-travel-times-follow) two lognormals fit much better than one. There are four things that could cause that, and we checked each.
+In [2.4](#24-what-distribution-do-travel-times-follow) two lognormals fit much better than one. That says the shape is not one lognormal. It doesn't by itself say that there are two separate groups of buses: a sharp peak with a long slow shoulder, or a slow side that is longer than a lognormal's, also fits two lognormals better than one.
+
+Two things point that way. First, how often two lognormals win depends on how many buses we have. On a clear road they beat one lognormal by more than two standard errors in 66% of the cases with all buses, but in only 18% with 250 buses to fit and 250 to judge. A test that finds more the more buses it has is finding a shape that is a little off everywhere, not groups on some sections and none on others. The share of cases where the gain is large enough to see in a histogram stays about the same: 9% with all buses and 9% with 250. Second, where there are "two groups", the slow one holds anything from a few to nearly all of the buses (panel (b) of the second figure below), and the typical example in the first figure below looks like one group with a long slow side.
+
+> **How often two lognormals win grows with the number of buses, but how often they win clearly doesn't.** ✓ holds
+
+So in this chapter "two groups" means "a shape that one lognormal can't follow". We haven't tested directly whether the travel times have two peaks. With that in mind, there are four things that could cause the shape, and we checked each.
 
 ### Is it our own stop times?
 
@@ -478,13 +484,13 @@ We did this on 197 sections picked at random. As a check, we also made simulated
 
 From our stop times, two lognormals are clearly better in 54% of the cases. Without them it's 37%, and for the simulated buses 1%. So our stop times add some false groups, but most are real. Their medians are usually 39 to 67 seconds apart. The true number is probably higher, because without stop times we need a lot of buses to see a second group.
 
-> **On many sections there really are two groups of buses.** ✓ holds
+> **On many sections the shape that one lognormal can't follow is really there, not made by our stop times.** ✓ holds
 
 ### Is it different lines?
 
 On some sections yes, for example on the busiest one. But in general no. If we take only one line per section, we find two groups in 23% of the cases. If we take just as many buses from all lines, it's 19%, so about the same.
 
-> **The two groups are not simply different lines.** ✓ holds
+> **The shape is not simply different lines.** ✓ holds
 
 ### Is it a road that jams and clears?
 
@@ -530,7 +536,7 @@ Could it be the reports, which also come at regular times? Then it should come b
 
 It's clear on 64% of the sections. The cycle is usually 90 to 130 seconds long.
 
-We didn't use any data about where the lights are or how they're set, so this is indirect. And we only know that lights make buses differ, and that there are two groups. That the groups are the buses that caught the green light and those that didn't is likely, but we haven't shown it.
+We didn't use any data about where the lights are or how they're set, so this is indirect. And we only know that lights make buses differ. A bus that meets a red light waits anything from nothing to the whole red, so lights would give a peak of buses that got through and a flat shoulder of buses that waited, not a second lognormal. That shape, a driving time plus, with some chance, a wait spread up to the red time with the cycle found here, needs fewer numbers than two lognormals. We haven't yet tried it against them on days not fitted to.
 
 ## 2.8 What makes one bus slower than the next?
 

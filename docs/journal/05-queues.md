@@ -58,13 +58,15 @@ In the example it's easy to see. When the section ahead is slow, the one behind 
 
 The other places show the same. When the section ahead is slow instead of clear, the one behind typically takes 2 seconds longer, hardly more than at other pairs (1). When it's jammed instead of slow, it takes 21 seconds longer, against 8 at other pairs. And it's jammed itself in 24% of those half hours instead of 8%. On 96% of these places, the section behind is slower when the one ahead is jammed.
 
-> **It's not only the rush hour: at these places, at the same time of day, the section behind is slower on the days when the one ahead is jammed, and by more than at other places.** ✓ holds
+That these places step up more than the other pairs is no evidence by itself. We chose them because the section behind rises steeply once the one ahead is slow, and we chose the other pairs because they follow a straight line. Bends repeat from one half of the days to the other (5.2), so the places with a bend had to show the larger step on the other half too.
 
-The rush hour does play a part, though. If we compare jammed and slow half hours without looking at the time of day, the section behind is 38% more congested. At the same time of day it's 16%. So on the typical place, less than half of the difference is left once the time of day is the same.
+> **At these places, at the same time of day, the section behind is slower on the days when the one ahead is jammed.** ✓ holds
+
+The rush hour does play a part, though. If we compare jammed and slow half hours without looking at the time of day, the section behind is 38% more congested. At the same time of day it's 16%. So on the typical place, less than half of the difference is left once the time of day is the same. At the other pairs it is 13% over all hours and 7% at the same time of day, about the same share. So comparing at the same time of day takes away about as much at both kinds of places, and doesn't set the bends apart.
 
 > **But part of it is the rush hour.** ✓ holds
 
-**What this does not show.** We never see the queue itself, only travel times. On a day when the section ahead is jammed, the whole neighbourhood may be busier, and that slows the section behind too. The other pairs show about how much that does, but not for each place by itself. And a traffic light that changes its timing in heavy traffic could look the same.
+**What this does not show.** Comparing at the same time of day doesn't rule out the simpler explanation. By the journal's own rule, the same time of day holds busy days and quiet days ([2.2](02-one-section.md#which-half-hours-of-different-days-can-we-compare)). On a day when the section ahead is jammed at 8:00, the whole neighbourhood may be busier, and the section behind may be slower for its own reasons. So 5.3 does not tell a queue from a busy day. The evidence that points to queues is the direction: the trace appears behind a slow section much more often than in front of it (5.1). A fair test would compare days on which a nearby section, one that no queue from this place can reach, is equally congested; or follow the buses between the stops. We never see the queue itself, only travel times, and a traffic light that changes its timing in heavy traffic could look the same.
 
 ## 5.4 What do the other pairs look like?
 

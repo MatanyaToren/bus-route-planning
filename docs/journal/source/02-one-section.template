@@ -314,9 +314,29 @@ When they come about two minutes apart or more, it turns around. At a gap of abo
 
 {{holds:shared_stop_error}}
 
-So are we just seeing our own errors? Not mostly. Buses that report every minute or so don't show it, and they still differ from each other by {{=spread_minute}} on one section. But {{=long_gap_share}} of the buses on a section have a gap of over 100 seconds at one of its ends, and for them part of the difference is ours. Over three sections or more it matters much less, because an error at a stop in the middle of a ride cancels out.
+So are we just seeing our own errors? This figure can't say. With reports a minute apart, the two stories pull in opposite directions, and a small sum of two opposite effects doesn't mean that either is small.
 
-**What this does not show.** Here all sections are taken together, so this says that the errors exist and about how large they are, but not on which sections.
+### How large is our error next to how much buses differ?
+
+To size it, we need the error of a whole section, not of one stop. Its two stop times may be off the same way, and then the errors cancel, or opposite ways, and then they add up. So we took the buses that have a report rolling past the stop at both ends of a section, on the same ride. Each report is hidden by itself, its stop time is worked out from the reports on either side as everywhere, and compared with the moment the bus really passed. The section's error is the error at its end less the error at its start. Buses found standing are left out, because there we don't know when they really arrived.
+
+Two buses on the same section share any shift that its stops have, and that cancels when we compare them. So for each section we take how much the error differs from bus to bus, around the section's own average. Hiding a report makes the gap between the reports around the stop twice as long as usual, about two minutes instead of one, and errors grow with the gap. So these are errors from gaps twice as long as most buses have: an upper limit.
+
+![[timing-share]] How far off our stop times make a section's travel time, against how much two buses close in time differ on it. *Two buses close in time*: at most {{by_congestion:settings/near_minutes|d}} minutes apart on the same section, at the same congestion of the half hour (the root of half their mean squared difference, with each half hour's level set by other buses than those measured, as in [2.5](#buses-at-the-same-level-of-congestion)); the dot is the typical section, the bar the middle half of the sections. *Our timing, at most*: for each of the {{=secerr_sections}} sections with at least {{section_error:settings/least_buses|d}} buses rolling past both of its stops, the standard deviation of the error of the section's time around that section's own average, from hidden reports at gaps of {{section_error:settings/band_s/0|d}} to {{section_error:settings/band_s/1|d}} seconds, about twice the usual; the dashed line is the typical section and the shaded band the middle half of the sections. Errors over {{section_error:settings/cap_s|d}} seconds are left out. There are {{=secerr_buses}} such buses.
+
+On the typical section, a section's time is off by up to {{=secerr_sd}} seconds (standard deviation) because of our stop times, and on the middle half of the sections by {{=secerr_q1}} to {{=secerr_q3}}. A single stop time is off by {{=secerr_one_end}}. The two errors of one bus don't cancel: their correlation is {{=secerr_corr}}, so if anything they add up a little.
+
+Next to how much buses differ, that is small in a jam and not small on a clear road. Over 2.5, two buses close in time differ by {{=secerr_close_5}} seconds on the typical section, so our timing gives at most {{=secerr_share_5}} of that variance. At 1.5 to 1.8 it's at most {{=secerr_share_3}} of {{=secerr_close_3}} seconds. Under 1.1, buses differ by only {{=secerr_close_0}} seconds, and the upper limit is {{=secerr_share_0}} of it, so there we can't tell how much of the difference is real.
+
+{{holds:timing_jam_small}}
+
+{{holds:timing_clear_unknown}}
+
+So for the slow end in heavy traffic, which is what makes people late, the differences between buses are mostly real. On a clear road they may be largely ours, but there they are also small: about {{=secerr_close_0}} seconds. Either way the model should carry each stop time's uncertainty, as we planned. The numbers of 2.5 (the share of a section's uncertainty that is "the bus") include our timing; on a clear road that share is likely too high.
+
+We also don't know why the buses with the shortest gaps between reports differ the most in panel (a) of the figure above. They should be the best timed. Buses that report that often may be of other operators, lines or places, and with all sections together the panel can't separate the effect of the gap from that.
+
+**What this does not show.** Here all sections are taken together, so this says that the errors exist and about how large they are, but not on which sections. The limit for our timing holds for buses that were rolling when they passed the stops; buses found standing get a guessed arrival (1.2) that may be further off, and they are not in it. And it comes from the sections where enough buses happen to be caught at both stops, which are not all the sections of the comparison: we compare the typical section of each, not section by section.
 
 ## 2.7 Why are there two groups of buses?
 

@@ -1011,6 +1011,21 @@ def neighbour_noise(m):
     return fig
 
 
+@figure("timing-share", "by_congestion", "section_error")
+def timing_share(c, e):
+    fig, ax = panels(1, w=7.4, h=3.6)
+    v = c["1_split"]["by_state"]
+    names = [n for n in c["states"] if n in v]
+    q = np.array([v[n]["close"] for n in names])
+    x = np.arange(len(names))
+    ax.fill_between([-0.4, len(names) - 0.6], e["sd"][1], e["sd"][3], color=ORANGE, alpha=0.2, lw=0)
+    ax.axhline(e["sd"][2], color=ORANGE, lw=2, ls="--", label="our timing, at most")
+    ax.vlines(x, q[:, 1], q[:, 3], color=JAM, lw=7, alpha=0.35), ax.plot(x, q[:, 2], "o", color=JAM, mec=PAPER, ms=8, label="two buses close in time")
+    ax.set_xticks(x, names), ax.set_xlim(-0.5, len(names) - 0.5), ax.set_ylim(0, None), ax.grid(axis="x", visible=False), ax.legend(loc="upper left", fontsize=8.5)
+    ax.set_title("Our timing against how much buses differ", loc="left", fontsize=10), ax.set_xlabel("congestion of the half hour"), ax.set_ylabel("standard deviation (s)")
+    return fig
+
+
 @figure("how-long", "later")
 def how_long(m):
     from matplotlib.lines import Line2D

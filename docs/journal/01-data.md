@@ -46,6 +46,8 @@ With the old times, the buses seen at the stop took 8.6 seconds longer on the ty
 
 > **Buses first seen standing at a stop no longer look slower on the section before it.** ✓ holds
 
+This check takes it that buses seen standing should take no longer than the others on the section before. But a bus caught standing is more often one that stands long, and such buses may be a little slower on the road too ([2.8](02-one-section.md#28-what-makes-one-bus-slower-than-the-next) finds that a bus long after its line's last one is slower on the road as well). So the right difference is probably a few seconds above zero, and a correction that brings it to zero may go slightly too far.
+
 The new times are still not exact. On a quarter of the sections the difference is under -4 seconds, and on another quarter over 5. A typical section's own error is about 3 seconds, so part of that spread is real. Where a bus drove fast and then met a queue before the stop, the new time is too early.
 
 ### Right on average, but less sure for one bus

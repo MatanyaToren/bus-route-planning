@@ -52,7 +52,7 @@ If it were, two Sundays would be more alike than a Sunday and a Tuesday, at the 
 
 > **The day of the week tells us almost nothing.** ✓ holds
 
-We only have 9 to 12 of each weekday, and no Fridays or Saturdays, so this could still change.
+We only have 9 to 12 of each weekday, and no Fridays or Saturdays, so this could still change. And this is the typical section, where days hardly differ at all. Where it would matter is on the sections and hours where days differ by a minute or more, and for how often a jam comes; with so few days of each weekday we haven't been able to test it there.
 
 ## 3.4 If there's a jam now, how long does it last?
 

@@ -114,7 +114,7 @@ You'd expect a jam to grow backwards: the section ahead fills up first, and then
 
 <sub>Data: [next_section](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 80f74dcedafa</sub>
 
-It depends on the place. On 27% of the pairs the jam clearly starts ahead and backs up, and on 18% it clearly starts behind and moves on with the traffic. By chance we'd get 2 or 3% of each.
+It depends on the place. On 27% of the pairs the section ahead clearly crosses 1.8 first, which fits a jam that starts ahead and backs up, and on 18% the section behind clearly does, which fits one that moves on with the traffic. By chance we'd get 2 or 3% of each. Those are readings, not findings: what we measure is which section crosses 1.8 times its own free road first, and a section that reacts more strongly to traffic crosses first wherever the jam starts.
 
 > **Which of two neighbours jams first depends on the place.** ✓ holds
 

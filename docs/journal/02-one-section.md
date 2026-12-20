@@ -376,7 +376,7 @@ These are shares of the variance over all buses, and those are dominated by the 
 
 You asked whether we measure the variance in time or in some normalized quantity. Until now it was the logarithm of the travel time, which counts percentages: a bus 10% slower than another counts the same on a section of one minute and on one of five. That's a fair unit only if buses differ by a fixed percentage. Then a section that takes twice as long in the rush hour would have buses that differ by twice as many seconds.
 
-We checked that on each section by itself. For every half hour of the day we took the average travel time, and how much buses that come within five minutes of each other differ, in seconds. Then we fit a straight line on a log scale. Its slope says how the differences grow: 1 means in proportion to the time (a fixed percentage), and 0 means a fixed number of seconds. We use half hours with at least 100 such pairs, and sections whose slowest half hour takes at least 1.4 times as long as their quickest.
+We checked that on each section by itself. For every half hour of the day we took the average travel time, and how much buses that come within five minutes of each other differ, in seconds. (That puts the half hours of all days at that time of day together, which mixes clear and jammed days; [7.3](07-next-bus.md#73-are-buses-less-predictable-in-traffic) measures the same by actual congestion and gets a slightly different answer, and this should be redone that way.) Then we fit a straight line on a log scale. Its slope says how the differences grow: 1 means in proportion to the time (a fixed percentage), and 0 means a fixed number of seconds. We use half hours with at least 100 such pairs, and sections whose slowest half hour takes at least 1.4 times as long as their quickest.
 
 ![Figure 2.23. Whether buses differ by a fixed percentage of the travel time or by a fixed number of seconds](figures/fair-percent.png)
 
@@ -398,7 +398,7 @@ So we give results in seconds from now on, and in percent only where we say why.
 
 Before this, this entry gave a single number for all sections together, in logs: 68% of the variance was the bus. Worked out the same way in seconds, it becomes 45%. The unit changes the answer that much because an average over sections weighs each section by its variance. In seconds, the long and jammed sections have the most variance, and on them the road matters most. So that average describes them, and not the typical section. Neither number describes the spread between sections that the figures above show.
 
-One more result here is still an average over all sections, in logs, and we haven't redone it section by section. If being slow on one section said nothing about the next, the scatter would shrink from 0.33 on one section to 0.12 over eight. It only shrinks to 0.14, because a slow bus tends to stay a bit slow. If we just added up sections as if they were unrelated, we'd think a long ride is safer than it is.
+One more result here is still an average over all sections, in logs, and we haven't redone it section by section. If being slow on one section said nothing about the next, and the eight sections were all alike, the scatter would shrink from 0.33 on one section to 0.12 over eight (one section's scatter divided by the square root of 8). It only shrinks to 0.14. That fits a slow bus that tends to stay a bit slow, but it is weak evidence: sections of unequal length would also shrink less than that, with no persistence at all. The correlations in [2.6](#26-are-we-just-seeing-our-own-timing-errors) between sections further apart point the same way, and over a ride of 20 or 30 sections a small persistence adds up, so this needs a proper measurement, each ride by itself. If we just added up sections as if they were unrelated, we'd think a long ride is safer than it is.
 
 Also, these numbers are for someone who knows exactly how the road is. In real life all you know is how the last few buses did. That's [chapter 7](07-next-bus.md).
 
@@ -561,7 +561,7 @@ First, how much of the differences is the road: the hour of the day, and that da
 
 <sub>Data: [bus_differences](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code bba6e45509fb</sub>
 
-Stretches differ a lot. On the typical section the road explains 20%, but on a tenth of them less than 7%, and on another tenth more than 46%. That isn't chance. Measured on two separate sets of days, a section's own number is off by about 3 percentage points by chance, while sections really differ by 16 (standard deviations). Over 8 sections the typical stretch is at 50%, because the differences between single buses partly even out along the way, and the road's don't.
+This is not the same share as in [2.5](#25-how-much-would-it-help-to-know-the-road), where the road explains 33% on the typical section: there it is in seconds and counts changes within the half hour as road, here it is in logs, counts them as bus, and the sections differ. Stretches differ a lot. On the typical section the road explains 20%, but on a tenth of them less than 7%, and on another tenth more than 46%. That isn't chance. Measured on two separate sets of days, a section's own number is off by about 3 percentage points by chance, while sections really differ by 16 (standard deviations). Over 8 sections the typical stretch is at 50%, because the differences between single buses partly even out along the way, and the road's don't.
 
 > **How much of the differences the road explains is very different from section to section.** ✓ holds
 
@@ -731,7 +731,7 @@ On a clear road the lines truly differ by 4 seconds, and a line's average is off
 
 > **In a jam, lines differ by more seconds than on a clear road, but too little to estimate from the buses we have.** ✓ holds
 
-So the line and the half hour do differ more in a jam, by seconds, and on some sections by a lot. But with 54 days we can't tell which line on which section is the slow one well enough to use it. Getting there needs more past days at the same level, not a cleverer model. That's on the list of things to download.
+So the line and the half hour do differ more in a jam, by seconds, and on some sections by a lot. Panel (c) shows that the line does help a little on unseen days on the typical section, by about as many seconds in a jam as on a clear road, but on only 56% of the sections in a jam. With 54 days we can't tell well which line on which section is the slow one. Two things would help. More past days at the same level, which are on the list of things to download. And trusting a line's average only as far as it is known: pulling it toward the section's own average at that level, the more the fewer buses it has. That uses only the section's own buses, and we haven't tried it.
 
 ### Ridge plots of three sections
 

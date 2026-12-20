@@ -88,7 +88,7 @@ You'd expect a jam to grow backwards: the section ahead fills up first, and then
 
 ![[which-first]] Which of two sections in a row jams first, and which clears first. Each pair of sections is counted once, at the share of its jams (a) that start on the section ahead and then reach the one behind, or (b) that clear first on the section ahead. *Ahead* means further along in the direction the buses drive. A jam is a congestion over 1.8, and only whole sequences of three half hours in a row count. Pairs with at least {{next_section:settings/least_jams|d}} such jams are shown: {{next_section:which_first/starts/pairs|d}} in (a) and {{next_section:which_first/ends/pairs|d}} in (b). The dotted line is at half.
 
-It depends on the place. On {{next_section:which_first/starts/surely_ahead|.0%}} of the pairs the jam clearly starts ahead and backs up, and on {{next_section:which_first/starts/surely_behind|.0%}} it clearly starts behind and moves on with the traffic. By chance we'd get 2 or 3% of each.
+It depends on the place. On {{next_section:which_first/starts/surely_ahead|.0%}} of the pairs the section ahead clearly crosses 1.8 first, which fits a jam that starts ahead and backs up, and on {{next_section:which_first/starts/surely_behind|.0%}} the section behind clearly does, which fits one that moves on with the traffic. By chance we'd get 2 or 3% of each. Those are readings, not findings: what we measure is which section crosses 1.8 times its own free road first, and a section that reacts more strongly to traffic crosses first wherever the jam starts.
 
 {{holds:jam_starts}}
 

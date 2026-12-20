@@ -218,8 +218,12 @@ CONCLUSIONS = {
         "from 7:00 to 19:00, on equally congested roads (1.1 to 1.8), the medians of the three parts of the day are less than 8% apart",
         lambda r: hour_range(r) < 0.08,
     ),
-    "level_not_hour": ("To find half hours of other days that are like a heavily jammed one, look for the same congestion and not for the same time of day", "each section by itself: in half hours over 2.5, on the typical section, the other days' half hours at the same time of day are over 1.5 times as far off as those at the same congestion, and over 30 s too quick on average; congestion is closer on over 80% of the sections",
-        lambda r: (v := same_way(r, "over 2.5")) and v["time of day"]["off"][2] > 1.5 * v["congestion"]["off"][2] and v["time of day"]["above"][2] > 30 and v["closer"] > 0.8),
+    "level_not_hour": ("To find half hours of other days that are like a heavily jammed one, look for the same congestion and not for the same time of day", "each section by itself, in half hours over 2.5: on the typical section, the other days' half hours at the same time of day are over 30 s quicker on average, and their root-mean-square distance is over 1.5 times that of the half hours at the same congestion; the same congestion is closer on over 80% of the sections",
+        lambda r: (v := same_way(r, "over 2.5")) and v["time of day"]["above"][2] > 30 and v["time of day"]["off"][2] > 1.5 * v["congestion"]["off"][2] and v["closer"] > 0.8),
+    "level_only_shift": ("In a heavy jam, what the time of day gets wrong is a shift in one direction; around that shift, the other days scatter about as much as at the same congestion", "in half hours over 2.5, on the typical section, the spread around the shift at the same time of day is within 15% of the spread at the same congestion",
+        lambda r: abs((v := same_way(r, "over 2.5"))["time of day"]["spread"][2] / v["congestion"]["spread"][2] - 1) < 0.15),
+    "hour_on_clear_road": ("On a nearly free road, the same time of day is a little closer than the same congestion", "under 1.1, on the typical section, the spread at the same time of day is smaller than at the same congestion, and the same congestion scatters less on under 35% of the sections",
+        lambda r: (v := same_way(r, "under 1.1"))["time of day"]["spread"][2] < v["congestion"]["spread"][2] and v["less_spread"] < 0.35),
     "width_congestion": ("Relative to their travel time, buses are about equally predictable up to a congestion of about 1.5, and less and less beyond that", "the range that holds 90% of the buses (in logs) varies by less than 10% for a congestion of 1 to 1.5, grows with every class above that, and is over 1.3 times as wide above 2.5 as at 1.25 to 1.5",
         lambda r: (w := width(r)) and max(w[s] for s in ("1–1.1", "1.1–1.25", "1.25–1.5")) / min(w[s] for s in ("1–1.1", "1.1–1.25", "1.25–1.5")) < 1.1 and w["1.25–1.5"] < w["1.5–1.8"] < w["1.8–2.5"] < w["over 2.5"] and w["over 2.5"] > 1.3 * w["1.25–1.5"]),
     "family": (
@@ -490,6 +494,8 @@ NUMBERS |= {
     **{f"same_{w}_{s}": seconds(lambda r, way=way, level=level: same_way(r, level)[way]["off"][2]) for w, way in (("hour", "time of day"), ("level", "congestion")) for s, level in (("clear", "under 1.1"), ("middle", "1.25–1.5"), ("heavy", "1.8–2.5"), ("jam", "over 2.5"))},
     "same_hour_jam_above": seconds(lambda r: same_way(r, "over 2.5")["time of day"]["above"][2]),
     "same_level_jam_closer": percent(lambda r: same_way(r, "over 2.5")["closer"]),
+    **{f"spread_{w}_{s}": seconds(lambda r, way=way, level=level: same_way(r, level)[way]["spread"][2]) for w, way in (("hour", "time of day"), ("level", "congestion")) for s, level in (("clear", "under 1.1"), ("jam", "over 2.5"))},
+    **{f"less_spread_{s}": percent(lambda r, level=level: same_way(r, level)["less_spread"]) for s, level in (("clear", "under 1.1"), ("jam", "over 2.5"))},
 }
 NUMBERS |= {
     f"next_{name}{at}": percent(lambda r, steps=steps, level=level, i=i: nearby(r, steps)[level]["over18"][i])

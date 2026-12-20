@@ -455,8 +455,8 @@ def levels(m):
 
 @figure("same-hour-or-level", "same_hour_or_level")
 def same_hour_or_level(m):
-    """One section's half hours by time of day and by congestion, and how far off each way of grouping is, by how congested the half hour was."""
-    fig, (a, b, c) = plt.subplots(1, 3, figsize=(11.5, 4), gridspec_kw={"width_ratios": [1, 1, 1.05]})
+    """One section's half hours by time of day and by congestion; over all sections, how far the other days' half hours are, split in a shift and a spread."""
+    fig, ((a, b), (c, d)) = plt.subplots(2, 2, figsize=(10.5, 7.6))
     e, names = m["example"], m["levels"]
     y, top = np.array(e["seconds"]) / 60, 1.02 * max(e["seconds"]) / 60
     for ax, x in ((a, np.array(e["hour"])), (b, np.array(e["now"]))):
@@ -465,12 +465,13 @@ def same_hour_or_level(m):
     b.set_xscale("log"), b.xaxis.set_major_locator(FixedLocator([1, 1.5, 2, 3, 5, 8])), b.xaxis.set_minor_locator(NullLocator()), b.set_xticklabels(["1", "1.5", "2", "3", "5", "8"])
     panel(a, "a", "One section, by time of day", "time of day", "mean travel time in the half hour (min)")
     panel(b, "b", "The same, by congestion", "congestion of the half hour\n(other buses' time ÷ free-road time)", "mean travel time in the half hour (min)")
-    for way, color in (("time of day", ORANGE), ("congestion", JAM)):
-        q = np.array([m["by_level"][n][way]["off"] for n in names])
-        c.fill_between(range(len(names)), q[:, 1], q[:, 3], color=color, alpha=0.15, lw=0), c.plot(range(len(names)), q[:, 2], "o-", color=color, ms=5, mec=PAPER, label=f"same {way}")
-    c.set_ylim(0, None), c.legend(loc="upper left")
-    panel(c, "c", "All sections: how far off", "congestion of the half hour\n(other buses' time ÷ free-road time)", "difference from the other days (s)")
-    c.set_xticks(range(len(names)), names, rotation=30, ha="right")
+    for ax, key in ((c, "above"), (d, "spread")):
+        for way, color in (("time of day", ORANGE), ("congestion", JAM)):
+            q = np.array([m["by_level"][n][way][key] for n in names])
+            ax.fill_between(range(len(names)), q[:, 1], q[:, 3], color=color, alpha=0.15, lw=0), ax.plot(range(len(names)), q[:, 2], "o-", color=color, ms=5, mec=PAPER, label=f"same {way}")
+        ax.set_xticks(range(len(names)), names, rotation=30, ha="right"), ax.axhline(0, color=INK, lw=0.8), ax.legend(loc="upper left")
+    panel(c, "c", "All sections: shift", "congestion of the half hour", "this half hour minus the others, on average (s)")
+    panel(d, "d", "All sections: spread around the shift", "congestion of the half hour", "spread (s)")
     return fig
 
 

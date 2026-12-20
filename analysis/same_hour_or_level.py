@@ -12,7 +12,9 @@ half hours in a group of both kinds are used. Per section:
 The same for the section's slowest half hour of the day alone, against the level of congestion that is most common in it.
 Then every half hour is compared with the half hours of the OTHER days in its two groups, by how congested it was itself:
   off                      how far its true mean time typically is from their mean (root of the mean square, less the luck of its few buses)
-  above                    how many seconds it is above their mean, on average (below 0: under it)
+  above                    the shift: how many seconds it is above their mean, on average (below 0: under it)
+  spread                   how far single half hours scatter around that shift (root of off squared less above squared): off^2 = above^2 + spread^2
+                           on each section, but medians over sections do not add up like that, so the parts are given separately
 
 uv run python analysis/same_hour_or_level.py        (reads the stretches of stretches.py)
 """
@@ -86,7 +88,11 @@ def main():
         wide = off.filter(pl.col("state") == i).pivot("way", index="key", values=["v", "above"]).drop_nulls()
         row = out["by_level"][level] = {"sections": wide.height, "closer": float((wide["v_congestion"] < wide["v_time of day"]).mean())}
         for name in WAYS:
-            row[name] = {"off": np.quantile(signed_root(wide[f"v_{name}"].to_numpy()), Q), "above": np.quantile(wide[f"above_{name}"], Q)}
+            v, above = wide[f"v_{name}"].to_numpy(), wide[f"above_{name}"].to_numpy()
+            row[name] = {"off": np.quantile(signed_root(v), Q), "above": np.quantile(above, Q), "spread": np.quantile(signed_root(v - above**2), Q), "size": np.quantile(np.abs(above), Q)}
+        spread = {name: signed_root(wide[f"v_{name}"].to_numpy() - wide[f"above_{name}"].to_numpy() ** 2) for name in WAYS}
+        row["less_spread"] = float((spread["congestion"] < spread["time of day"]).mean())  # sections where half hours of the same congestion scatter less around their shift
+        row["less_shift"] = float((wide["above_congestion"].abs() < wide["above_time of day"].abs()).mean())
         print(level, row)
     # One section drawn in full: the one with the most buses in half hours over 2.5, as in ridges.py.
     key = sizes.sort("jammed", "key")["key"][-1]

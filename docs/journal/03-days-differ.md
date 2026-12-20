@@ -40,25 +40,31 @@ We only have 9 to 12 of each weekday, and no Fridays or Saturdays, so this could
 
 ## 3.4 If there's a jam now, how long does it last?
 
-We took every half hour with a congestion over 2.5, and looked at the same section later that day.
+We took every half hour with a congestion over 2.5, and looked at the same section later that day. How often is the road still over 1.8 then?
 
-![Figure 3.2. How often a section is still jammed some hours after a jam](figures/how-long.png)
+That share alone says little. A heavy jam happens in the rush hour, and an hour later it is often still the rush hour. So the fair thing to compare it with is how often the same section is over 1.8 at that same later time of day on the other days. If today's jam adds nothing, the two are equal. (An earlier version compared it with how often the section is jammed at any time of the day; see the list of corrections.)
 
-**Figure 3.2.** *How often a section is still jammed some hours after a jam. Each section is measured by itself; lines show the typical (median) section, and shaded bands hold the middle half of the sections. Still jammed means a congestion over 1.8 in that later half hour. (a) After a congestion over 2.5, on the 651 sections that can be measured at all four times, and after 1.8 to 2.5, on 1,449 sections. The dotted lines show how often the same sections are over 1.8 at any time of the day. (b) After a congestion over 2.5 that was seen in the morning or in the afternoon, on the sections seen in both: 93 after half an hour, and 87 after four hours. A level counts for a section when it has at least 20 half hours at it, on at least 10 days.*
+![Figure 3.2. How often a section is jammed some hours after a jam, today and at the same time of day on other days](figures/how-long.png)
 
-<sub>Data: [later](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code d09cad73c4ab</sub>
+**Figure 3.2.** *How often a section is jammed some hours after a jam, today and at the same time of day on other days. Each section is measured by itself; lines show the typical (median) section, and shaded bands hold the middle half of the sections. Jammed means a congestion over 1.8 in that later half hour. Dashed lines: for each jam, the share of the other days on which the same section is over 1.8 at that same later half hour (at least 10 other days), averaged over the jams of the section. (a) After a congestion over 2.5, on the 643 sections that can be measured at all four times, and after 1.8 to 2.5, on 1,436 sections. (b) After a congestion over 2.5 that was seen in the morning (7:00–10:00) or in the afternoon (14:00–19:00), on the sections seen in both: 92 after half an hour, and 86 after four hours. (c) The difference between today and the other days of panel (a), section by section, in points of percent. A level counts for a section when it has at least 20 half hours at it, on at least 10 days.*
 
-Half an hour later it's still jammed in 69% of the cases on the typical section, after an hour in 49%, and after two hours in 26%. After four hours it's 6%. That's less than at any random time (15%), probably because four hours after a rush hour is usually a quiet time.
+<sub>Data: [later](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code f2dc71347d38</sub>
 
-> **A heavy jam is often still there an hour later, and mostly gone after four.** ✓ holds
+On the typical section, the road is still over 1.8 half an hour after a heavy jam in 69% of the cases, after an hour in 48%, after two hours in 26%, and after four hours in 6%. At those same times of day, on the other days, the same sections are over 1.8 in 43%, 31%, 16% and 5% of the cases. So most of what looked like a jam lasting is the clock: an hour after a jam, the road would usually be busy anyway.
 
-Here the time of day does matter. On the 95 sections that have heavy jams both in the morning and in the afternoon, the morning one is still there an hour later in 49% of the cases and the afternoon one in 61%. After two hours it's 22% and 41%.
+Today's jam does add something. Half an hour later it adds 18 points on the typical section, an hour later 10 (from 5 to 19 on the middle half of the sections), two hours later 4, and after four hours 1. It is more than zero on 98% of the sections half an hour later and on 93% an hour later, so this is not a few places pulling the median up.
 
-> **A jam in the afternoon lasts longer than an equally heavy one in the morning.** ✓ holds
+> **A heavy jam is still there more often than the time of day alone says, for an hour or two, on almost every section.** ✓ holds
 
-**What this means.** How congested the road is now is worth knowing for a bus in the next hour or two. To say how the road changes from now on, we also need the time of day: the morning rush ends sooner than the afternoon one.
+> **Most of how often a jam is still there an hour later comes from the time of day.** ✓ holds
 
-**What this does not show.** We count a half hour as jammed by its mean congestion, and a road that hovers around 1.8 goes in and out of that.
+The morning and the afternoon look different at first. On the 95 sections that have heavy jams both in the morning and in the afternoon, the morning jam is still there an hour later in 49% of the cases and the afternoon one in 61%. After two hours it's 22% and 41%. But the afternoon also stays busy on other days: at those later times the same sections are over 1.8 in 35% and 41% of the other days an hour later, and in 16% and 28% two hours later. What today's jam adds is much closer: 9 and 13 points an hour later, 3 and 7 two hours later. Section by section, the afternoon adds +4 points an hour later (from -5 to +12 on the middle half of the sections). The jams being compared are equally heavy: the typical one is at 3.03 in the morning and 3.00 in the afternoon.
+
+> **An afternoon jam is still there more often than a morning one, but mostly because the afternoon stays congested on other days too.** ✓ holds
+
+**What this means.** For the next hour or two, the time of day already tells most of how congested a section will be. Knowing that there is a jam now adds about ten points to the chance of a jam an hour later, and less after that. That is real and on nearly every section, but it is smaller than the share we used to quote. Most of why an afternoon jam seems to last longer than a morning one is that the afternoon is busy for longer on all days; what is left is a few points, and on a quarter of the sections it goes the other way.
+
+**What this does not show.** We count a half hour as jammed by its mean congestion, and a road that hovers around 1.8 goes in and out of that. The comparison is between shares of half hours over 1.8, not seconds of travel time; 2.2 asks the same question in seconds, for the half hour right after, and finds the same thing: after a jam, the half hour before tells more than the usual time of day, and knowing both is best. Over longer times we have not measured it in seconds.
 
 ## 3.5 What happened to the pairs of buses?
 

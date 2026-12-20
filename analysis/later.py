@@ -5,7 +5,9 @@ buses). The half hours of all days with the same congestion are put together, wh
 why), and we look at the buses that reach the same section AHEAD half hours later. They are other buses, so nothing is counted twice.
 Per section and level now (at least LEAST buses later, from LEAST_CELLS half hours on LEAST_DAYS days):
   the buses later     the 5th, 50th, 95th and 99th percentile of their times, over the section's free road and in seconds
-  the road later      how often the half hour is then over 1.8 (at least LEAST_IN buses in it); "any" is the same without knowing the level now
+  the road later      how often the half hour is then over 1.8 (at least LEAST_IN buses in it); "any" is the same without knowing the level now.
+                      "hour" is the fair baseline: how often the same section is over 1.8 at that same later half hour of the day on the
+                      other days (at least LEAST_OTHER of them), averaged over the jams; "beyond" = over18 - hour is what today's jam adds
   parts of the day    how often it is over 1.8 after a level now that was seen in the morning, around noon and in the afternoon, apart
   a fixed margin      the best guess is the median of the later buses at that level now; the margin above and below it is one number of
                       seconds per section, the same at every level, so that 5% of all its buses are later and 5% earlier. Against it,
@@ -24,7 +26,7 @@ from next_section import PARTS, Q, part_of_day, quantiles
 from provenance import save
 from stretches import LEAST_IN, PIECES, STATES, STATE_NAMES
 
-LEAST, LEAST_CELLS, LEAST_DAYS, LEAST_LEARN = 200, 20, 10, 100
+LEAST, LEAST_CELLS, LEAST_DAYS, LEAST_LEARN, LEAST_OTHER = 200, 20, 10, 100, 10
 AHEAD = (1, 2, 4, 8)  # half hours
 JAM = 1.8
 
@@ -33,11 +35,13 @@ def measure(days, buckets):
     r = stretches.prepare(stretches.read(1, days, buckets, ["bin", "t"]), len(days)).select("key", "bin", "day", "half", "x", "free", "cell_now", "cell_state").collect()
     cells = r.group_by("key", "bin", "day").agg(pl.col("cell_now", "cell_state").first()).drop_nulls()
     any_jam = cells.group_by("key").agg(any=(pl.col("cell_now") > JAM).mean(), any_cells=pl.len())
+    # how often each half hour of the day is over 1.8 on a section, over all days; the day itself is taken out below
+    at_hour = cells.group_by("key", "bin").agg(n_days=pl.len(), n_jam=(pl.col("cell_now") > JAM).sum())
     buses, road, parts, margins = [], [], [], []
     for ahead in AHEAD:
-        now = cells.select("key", "day", "bin", was="cell_state", target=pl.col("bin") + ahead)
+        now = cells.select("key", "day", "bin", was="cell_state", level="cell_now", target=pl.col("bin") + ahead)
         # every bus later
-        b = r.join(now.drop("bin"), left_on=["key", "day", "bin"], right_on=["key", "day", "target"])
+        b = r.join(now.drop("bin", "level"), left_on=["key", "day", "bin"], right_on=["key", "day", "target"])
         q = lambda p: pl.col("x").quantile(p, "linear")
         g = b.group_by("key", "was").agg(pl.len(), days=pl.col("day").n_unique(), cells=pl.struct("day", "bin").n_unique(), free=pl.col("free").first().exp(), s05=q(0.05), s50=q(0.5), s95=q(0.95), s99=q(0.99))
         g = g.filter(pl.col("len") >= LEAST, pl.col("cells") >= LEAST_CELLS, pl.col("days") >= LEAST_DAYS)
@@ -45,9 +49,13 @@ def measure(days, buckets):
         buses.append(g.with_columns(ahead=pl.lit(ahead)))
         # the road later
         c = now.join(cells.select("key", "day", "bin", then="cell_now"), left_on=["key", "day", "target"], right_on=["key", "day", "bin"]).with_columns(part=part_of_day(pl.col("bin")), jam=pl.col("then") > JAM)
-        g = c.group_by("key", "was").agg(cells=pl.len(), days=pl.col("day").n_unique(), over18=pl.col("jam").mean(), p50=pl.col("then").median())
+        c = c.join(at_hour, left_on=["key", "target"], right_on=["key", "bin"]).with_columns(hour=(pl.col("n_jam") - pl.col("jam")) / (pl.col("n_days") - 1))
+        c = c.filter(pl.col("n_days") - 1 >= LEAST_OTHER)
+        g = c.group_by("key", "was").agg(cells=pl.len(), days=pl.col("day").n_unique(), over18=pl.col("jam").mean(), hour=pl.col("hour").mean(), p50=pl.col("then").median())
+        g = g.with_columns(beyond=pl.col("over18") - pl.col("hour"))
         road.append(g.filter(pl.col("cells") >= LEAST_CELLS, pl.col("days") >= LEAST_DAYS).join(any_jam, on="key").with_columns(ahead=pl.lit(ahead)))
-        g = c.drop_nulls("part").group_by("key", "was", "part").agg(cells=pl.len(), days=pl.col("day").n_unique(), over18=pl.col("jam").mean())
+        g = c.drop_nulls("part").group_by("key", "was", "part").agg(cells=pl.len(), days=pl.col("day").n_unique(), over18=pl.col("jam").mean(), hour=pl.col("hour").mean(), level=pl.col("level").median())
+        g = g.with_columns(beyond=pl.col("over18") - pl.col("hour"))
         parts.append(g.filter(pl.col("cells") >= LEAST_CELLS, pl.col("days") >= LEAST_DAYS).with_columns(ahead=pl.lit(ahead)))
         if ahead != 1:
             continue
@@ -76,24 +84,26 @@ def main():
         name = str(30 * a)
         here = lambda v: v.filter(pl.col("ahead") == a)
         out["buses"][name] = per_level(here(buses), ["s05", "s50", "s95", "s99", "r05", "r50", "r95", "r99", "up", "down"])
-        out["road"][name] = per_level(here(road), ["over18", "p50", "any"])
+        out["road"][name] = per_level(here(road), ["over18", "hour", "beyond", "p50", "any"])
         for level, w in out["buses"][name].items():
             print(f"{name:>4s} min after {level:10s} {w['sections']:5d} sections: 5/50/95/99% {w['r05'][2]:.2f} {w['r50'][2]:.2f} {w['r95'][2]:.2f} {w['r99'][2]:.2f} of the free road; 95% is {w['up'][2]:.0f} s over the median ({w['up'][1]:.0f} to {w['up'][3]:.0f}), 5% {w['down'][2]:.0f} s under;"
                   + (f" road over 1.8 {x['over18'][2]:.0%} ({x['over18'][1]:.0%} to {x['over18'][3]:.0%}), any time {x['any'][2]:.0%}" if (x := out["road"][name].get(level)) else ""))  # fmt: skip
         # the same sections and level in two parts of the day
         out["parts"][name] = {}
         for i, p in list(enumerate(PARTS))[1:]:
-            both = here(parts).filter(pl.col("part") == 0).join(here(parts).filter(pl.col("part") == i), on=["key", "was"], suffix="_late").with_columns(more=pl.col("over18_late") - pl.col("over18"))
-            out["parts"][name][p] = per_level(both, ["over18", "over18_late", "more"])
+            both = here(parts).filter(pl.col("part") == 0).join(here(parts).filter(pl.col("part") == i), on=["key", "was"], suffix="_late").with_columns(more=pl.col("over18_late") - pl.col("over18"), more_beyond=pl.col("beyond_late") - pl.col("beyond"))
+            out["parts"][name][p] = per_level(both, ["over18", "over18_late", "more", "hour", "hour_late", "beyond", "beyond_late", "more_beyond", "level", "level_late"])
             for level in STATE_NAMES[3:]:
                 if w := out["parts"][name][p].get(level):
-                    print(f"        {p} against morning, {level}, {w['sections']} sections: {w['over18'][2]:.0%} in the morning, {w['over18_late'][2]:.0%}; difference {np.round(w['more'], 2)}")
+                    print(f"        {p} against morning, {level}, {w['sections']} sections: {w['over18'][2]:.0%} in the morning, {w['over18_late'][2]:.0%}; difference {np.round(w['more'], 2)};"
+                          f" by the hour alone {w['hour'][2]:.0%} and {w['hour_late'][2]:.0%}; beyond it {w['beyond'][2]:.0%} and {w['beyond_late'][2]:.0%}, difference {np.round(w['more_beyond'], 2)}; level now {w['level'][2]:.2f} and {w['level_late'][2]:.2f}")
     # the sections seen at a heavy jam at every one of the times, so that the decay is not one of different sections
     for i in (4, 5):
         v = road.filter(pl.col("was") == i)
         v = v.filter(pl.len().over("key") == len(AHEAD))
-        out["same"][STATE_NAMES[i]] = {"sections": v["key"].n_unique(), "any": np.quantile(v.unique("key")["any"], Q), "over18": [np.quantile(v.filter(pl.col("ahead") == a)["over18"], Q) for a in AHEAD]}
-        print("same sections", STATE_NAMES[i], out["same"][STATE_NAMES[i]]["sections"], np.round(out["same"][STATE_NAMES[i]]["over18"], 2).tolist(), "any", np.round(out["same"][STATE_NAMES[i]]["any"], 2))
+        out["same"][STATE_NAMES[i]] = {"sections": v["key"].n_unique(), "any": np.quantile(v.unique("key")["any"], Q), "over18": [np.quantile(v.filter(pl.col("ahead") == a)["over18"], Q) for a in AHEAD],
+                                     **{k: [np.quantile(v.filter(pl.col("ahead") == a)[k], Q) for a in AHEAD] for k in ("hour", "beyond")}, "beyond_positive": [float((v.filter(pl.col("ahead") == a)["beyond"] > 0).mean()) for a in AHEAD]}
+        print("same sections", STATE_NAMES[i], out["same"][STATE_NAMES[i]]["sections"], np.round(out["same"][STATE_NAMES[i]]["over18"], 2).tolist(), "hour", np.round(out["same"][STATE_NAMES[i]]["hour"], 2).tolist(), "beyond", np.round(out["same"][STATE_NAMES[i]]["beyond"], 2).tolist(), out["same"][STATE_NAMES[i]]["beyond_positive"], "any", np.round(out["same"][STATE_NAMES[i]]["any"], 2))
     out["margin"] = per_level(margins, ["fixed_late", "fixed_early", "own_late", "own_early"])
     for level, w in out["margin"].items():
         print(f"{level:10s} {w['sections']:5d} sections; fixed margin: later {w['fixed_late'][2]:.1%}, earlier {w['fixed_early'][2]:.1%}; the level's own limits: {w['own_late'][2]:.1%}, {w['own_early'][2]:.1%}")
@@ -108,7 +118,7 @@ def main():
     out["example"] = {"stops": list(stretches.stretch_names(1, [key])[key]), "edges": edges, "rows": [
         {"level": STATE_NAMES[i], "buses": len(x), "counts": np.histogram(x, edges)[0], "quantiles": np.quantile(x, (0.05, 0.5, 0.95, 0.99))} for i in range(len(STATE_NAMES)) if len(x := r.filter(pl.col("was") == i)["x"].to_numpy()) >= LEAST]}  # fmt: skip
     print(out["example"]["stops"], [(v["level"], v["buses"], np.round(v["quantiles"])) for v in out["example"]["rows"]])
-    save("later", out, __file__, days, LEFT_OUT, cap=CAP, least_in_half_hour=LEAST_IN, least_buses=LEAST, least_half_hours=LEAST_CELLS, least_days=LEAST_DAYS, least_learning=LEAST_LEARN, states=STATES, jam=JAM)
+    save("later", out, __file__, days, LEFT_OUT, cap=CAP, least_in_half_hour=LEAST_IN, least_buses=LEAST, least_half_hours=LEAST_CELLS, least_days=LEAST_DAYS, least_learning=LEAST_LEARN, least_other_days=LEAST_OTHER, states=STATES, jam=JAM)
 
 
 if __name__ == "__main__":

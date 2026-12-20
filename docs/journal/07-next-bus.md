@@ -12,7 +12,7 @@ For each section by itself, we took all half hours in which the road had the sam
 
 **Figure 7.1.** *How long the buses take half an hour after the road had a given congestion. (a) The section with the most buses after a congestion over 2.5, from the stop תיכון חדש רבין/דרך נמיר to the stop דרך נמיר/ז'בוטינסקי: the distribution of the travel times of all buses half an hour later, by the congestion now, with the number of buses in brackets. Each distribution is scaled to the same height. (b) All sections, each measured by itself: the time that 5%, 50%, 95% and 99% of its buses stay under half an hour later, divided by the section's free-road time. Lines show the typical (median) section, and shaded bands hold the middle half of the sections. A section counts at a level when at least 200 buses came after it, on at least 10 days: 3,526 sections under 1.1, and 688 over 2.5. The congestion now is the mean time of all buses in that half hour, at least 5, divided by the free-road time.*
 
-<sub>Data: [later](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code d09cad73c4ab</sub>
+<sub>Data: [later](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code f2dc71347d38</sub>
 
 On a clear road, the typical bus half an hour later takes 1.1 times the free-road time, and one bus in twenty takes over 1.9 times. When the road is over 2.5 now, the typical one takes 2.3 times, and one in twenty over 5.4 times. In seconds, the slowest 5% are at least 213 seconds above the median on the typical section, against 55 on a clear road.
 
@@ -32,7 +32,7 @@ Both sides matter. If the bus is slow, you arrive late. If it's faster than you 
 
 **Figure 7.2.** *How two kinds of limits hold up on days they haven't seen, by the congestion half an hour before. (a) The share of buses that are later than the upper limit. (b) The share that are earlier than the lower one. If a limit is right, both are 5%. *The same margin always*: the median at that congestion, plus or minus a margin in seconds that is the same for the section at every congestion. *Limits learnt at that congestion*: the times that 5% and 95% of the section's buses stayed under, half an hour after the same congestion. Lines show the typical (median) section, and shaded bands hold the middle half of the sections.*
 
-<sub>Data: [later](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code d09cad73c4ab</sub>
+<sub>Data: [later](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code f2dc71347d38</sub>
 
 Over all buses it's right, as it must be. But half an hour after a congestion over 2.5, 16% of the buses are later than it allows, and 24% are earlier. On a clear road it's the other way: the margin is wider than it needs to be. Limits learnt at each congestion are passed by about 5% at every level.
 

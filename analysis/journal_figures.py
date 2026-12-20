@@ -950,19 +950,30 @@ def same_hour(m):
 
 @figure("how-long", "later")
 def how_long(m):
-    fig, (a, b) = panels(2, w=10.5, h=3.7, sharey=True)
+    from matplotlib.lines import Line2D
+
+    fig, (a, b, c) = panels(3, w=13.5, h=3.8)
     x = np.array(m["ahead_min"]) / 60
     for level, color in (("over 2.5", JAM), ("1.8–2.5", MIDDLE)):
         v = m["same"][level]
-        q = 100 * np.array(v["over18"])
+        q, h, d = (100 * np.array(v[k]) for k in ("over18", "hour", "beyond"))
         a.fill_between(x, q[:, 1], q[:, 3], color=color, alpha=0.15, lw=0), a.plot(x, q[:, 2], "o-", color=color, ms=5, mec=PAPER, label=f"congestion now {level}")
-        a.axhline(100 * v["any"][2], color=color, lw=1.2, ls=":", label="the same sections at any time")
-    for part, key, color, label in (("afternoon", "over18", GREEN, "jam in the morning (7:00–10:00)"), ("afternoon", "over18_late", ORANGE, "jam in the afternoon (14:00–19:00)")):
-        q = 100 * np.array([m["parts"][str(t)][part]["over 2.5"][key] for t in m["ahead_min"]])
+        a.plot(x, h[:, 2], "o--", color=color, ms=4, mfc=PAPER)
+        c.fill_between(x, d[:, 1], d[:, 3], color=color, alpha=0.15, lw=0), c.plot(x, d[:, 2], "o-", color=color, ms=5, mec=PAPER, label=f"congestion now {level}")
+    for key, color, label in (("", GREEN, "jam in the morning"), ("_late", ORANGE, "jam in the afternoon")):
+        q, h = (100 * np.array([m["parts"][str(t)]["afternoon"]["over 2.5"][k + key] for t in m["ahead_min"]]) for k in ("over18", "hour"))
         b.fill_between(x, q[:, 1], q[:, 3], color=color, alpha=0.15, lw=0), b.plot(x, q[:, 2], "o-", color=color, ms=5, mec=PAPER, label=label)
-    for ax, letter, title in ((a, "a", "How long a jam lasts"), (b, "b", "After over 2.5, by the time of day")):
-        ax.set_ylim(0, 100), ax.set_xlim(0, 4.2), ax.legend(loc="upper right", fontsize=8.5)
-        panel(ax, letter, title, "hours later, on the same day", "% of half hours still over 1.8")
+        b.plot(x, h[:, 2], "o--", color=color, ms=4, mfc=PAPER)
+    style = [Line2D([], [], color=MUTED, marker="o", ms=5, label="today"), Line2D([], [], color=MUTED, ls="--", marker="o", ms=4, mfc=PAPER, label="other days, same time")]
+    for ax in (a, b):
+        ax.legend(handles=ax.get_legend_handles_labels()[0] + style, loc="upper right", fontsize=8, handlelength=3)
+    c.legend(loc="upper right", fontsize=8, handlelength=3)
+    for ax in (a, b, c):
+        ax.set_xlim(0, 4.2)
+    a.set_ylim(0, 100), b.set_ylim(0, 100), c.axhline(0, color=INK, lw=0.8)
+    panel(a, "a", "Still jammed, and at that time anyway", "hours later", "% of half hours over 1.8")
+    panel(b, "b", "After over 2.5, morning and afternoon", "hours later", "% of half hours over 1.8")
+    panel(c, "c", "What today's jam adds", "hours later", "today minus other days\n(points of %)")
     return fig
 
 

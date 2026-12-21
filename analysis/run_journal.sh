@@ -4,6 +4,7 @@
 # have not changed since its last good run is skipped (FORCE=1 runs everything). The travel times of every stretch are kept in
 # data/analysis/stretches (analysis/stretches.py), built for new days by the first script that needs them.
 set -e
+export LIMIT=${LIMIT:-12G}  # hour_or_before, within_levels and neighbours need 7.5 to 9.3 GB, more than the 6G a single run gets by default
 cd "$(dirname "$0")/.."
 for step in foundations arrivals stop_bounds stop_error section_error same_hour_or_level one_section lines families; do bash analysis/run.sh $step; done
 echo "the fair check of taking one hour at a time: as many buses in every case, by hour and by congestion"

@@ -300,6 +300,12 @@ CONCLUSIONS = {
         lambda r: (v := R(r, "spread_by_congestion")) and 0.75 < v["1"]["congestion"]["quantiles"][2] < 1.05 and v["3"]["congestion"]["quantiles"][2] < 0.75 and all(abs(v[k]["same"]["congestion"][2] - v[k]["same"]["time of day"][2]) < 0.1 for k in "13")),
     "slowest_few_days": ("In a heavy jam, the slowest 1% on one section come from only a few days", "on the typical section over 2.5, at least a third of its slowest 1% come from one single day, and under 1.1 less than a fifth",
         lambda r: tail(r, 1, "over 2.5", "one_day") >= 1 / 3 and tail(r, 1, "under 1.1", "one_day") < 0.2),
+    "lights_clear": ("On a clear road, sections with a traffic light have a longer slow end", "of the sections with a light, compared with sections close by, about as long, without one: over 80% have the 95th percentile further above the median, by over 15 s on the typical one",
+        lambda r: (v := R(r, "why_sections_differ")["measures"]["clear"]["close_by"])["often"] > 0.8 and v["more"][2] > 15),
+    "lights_jam": ("In a jam, the lights make no difference to the slow end that we can see", "the same comparison in half hours over 1.8: between 40% and 60% of the sections with a light have the longer slow end",
+        lambda r: 0.4 < R(r, "why_sections_differ")["measures"]["jam"]["close_by"]["often"] < 0.6),
+    "map_not_enough": ("How often a section is jammed can't be told from what it looks like on a map, though it is a lasting property of the section", "all properties together explain under 15% of the differences between sections on parts of the area they were not fitted on, while over 90% of the differences are the same on both halves of the days",
+        lambda r: (v := R(r, "why_sections_differ")["measures"]["jammed"])["together"]["all"]["share"] < 0.15 and v["most"] > 0.9),
     "hour_days": ("At the same time of day, the road differs a lot from one day to the next on some sections, and little on most", "in the worst half hour of the day of each section, days typically differ by under 25 s on half of the sections, and by over 60 s on a tenth of them",
         lambda r: (v := R(r, "same_hour")["worst"]["differ"])[2] < 25 and v[4] > 60),
     "hour_jams": ("Most times of day at which a section is ever jammed are jammed only on few days", "of the times of day at which a section is ever jammed, over half are jammed on under a fifth of the days, and under 10% on over four fifths of them",
@@ -638,4 +644,19 @@ NUMBERS |= {
     "bad_less_99": (lambda r: f"{abs(R(r, 'disrupted_days')['tails']['without them']['d99'][2]):.1f}"),
     "bad_less_99_tenth": (lambda r: f"{-R(r, 'disrupted_days')['tails']['without them']['d99'][0]:.0f}"),
     "bad_less_99_others": (lambda r: f"{-R(r, 'disrupted_days')['tails']['without others']['d99'][0]:.0f}"),
+}
+
+
+def why(r, name):
+    return R(r, "why_sections_differ")["measures"][name]
+
+
+NUMBERS |= {
+    **{f"why_{n}_{k.replace(' ', '_')}": percent(lambda r, n=n, k=k: why(r, n)["together"][k]["share"]) for n in ("clear", "jam", "jammed") for k in ("length", "length and lights", "without speed", "all")},
+    **{f"why_clear_{w}": (lambda r, at=at: f"{next(g for g in why(r, 'clear')['by_lights'] if g['length'] == at and g['lights'] == 0)['q'][2]:.0f}") for w, at in (("short", 0), ("long", 4))},
+    **{f"why_{n}_real": percent(lambda r, n=n: why(r, n)["most"]) for n in ("clear", "jam", "jammed")},
+    **{f"why_{n}_more": (lambda r, n=n: f"{why(r, n)['close_by']['more'][2]:.0f}") for n in ("clear", "jam")},
+    **{f"why_{n}_often": percent(lambda r, n=n: why(r, n)["close_by"]["often"]) for n in ("clear", "jam", "jammed")},
+    **{f"why_{n}_{c}": (lambda r, n=n, c=c: f"{why(r, n)['together']['without speed'][c]:.0f}") for n in ("clear", "jam") for c in ("miss", "miss_plain")},
+    **{f"why_{n}_{lights}": (lambda r, n=n, lights=lights: f"{next(g for g in why(r, n)['by_lights'] if g['length'] == 1 and g['lights'] == lights)['q'][2]:.0f}") for n in ("clear", "jam") for lights in (0, 1, 2)},
 }

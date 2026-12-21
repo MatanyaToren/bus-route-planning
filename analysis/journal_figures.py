@@ -943,6 +943,30 @@ def congestion_map(f):
     return fig
 
 
+@figure("why-sections-differ", "why_sections_differ")
+def why_sections_differ(m):
+    fig, axes = plt.subplots(1, 3, figsize=(11.8, 4.0), width_ratios=(1, 1, 1))
+    e = m["edges"]
+    names = [f"under {e[1]}", *(f"{a}–{b}" for a, b in zip(e[1:-2], e[2:-1])), f"over {e[-2]}"]
+    for ax, name, letter, title in zip(axes, ("clear", "jam"), "ab", ("On a clear road", "In a jam")):
+        for n, color, label in ((0, GREY, "no lights"), (1, CLEAR, "one"), (2, MIDDLE, "two"), (3, JAM, "three or more")):
+            some = [g for g in m["measures"][name]["by_lights"] if g["lights"] == n]
+            x = np.array([g["length"] + (n - 1.5) * 0.18 for g in some])
+            q = np.array([g["q"] for g in some])
+            ax.vlines(x, q[:, 1], q[:, 3], color=color, lw=5, alpha=0.45), ax.plot(x, q[:, 2], "o", color=color, mec=PAPER, ms=7, label=label)
+        ax.set_xticks(range(len(names)), names, rotation=20), ax.set_ylim(0, None), ax.grid(axis="x", visible=False)
+        panel(ax, letter, title, "length of the section (m)", "95th percentile over the median (s)")
+    axes[0].legend(title="traffic lights on the section", title_fontsize=8, fontsize=8, ncols=2, loc="upper left"), axes[0].set_ylim(0, 160)
+    c = axes[2]
+    for i, name in enumerate(("clear", "jam", "jammed")):
+        v = m["measures"][name]
+        for j, (share, color, label) in enumerate(((v["together"]["length and lights"]["share"], CLEAR, "length and lights"), (v["together"]["without speed"]["share"], MIDDLE, "all but the speed"), (v["together"]["all"]["share"], JAM, "and the free-road speed"), (v["most"], GREY, "real differences"))):
+            c.bar(i + (j - 1.5) * 0.2, 100 * share, 0.18, color=color, label=label if i == 0 else None)
+    c.set_xticks(range(3), ("slow end,\nclear road", "slow end,\njam", "how often\njammed")), c.set_ylim(0, 150), c.set_yticks(range(0, 101, 20)), c.grid(axis="x", visible=False), c.legend(fontsize=8, loc="upper left", ncols=2)
+    panel(c, "c", "How much can we tell in advance?", "what differs between sections", "% of the differences explained")
+    return fig
+
+
 # --- 3. days differ ---------------------------------------------------------------------------------------------------------------
 
 @figure("same-hour", "same_hour", settings=True)

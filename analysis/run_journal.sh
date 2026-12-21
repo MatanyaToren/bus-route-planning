@@ -12,4 +12,6 @@ for split in hour state; do SPLIT=$split SAME=250 LOG=families_${split}_250 bash
 for step in two_groups lights bus_differences in_seconds predict by_congestion spread_by_congestion tails tails_around ridges real_or_usable same_hour neighbours next_section neighbour_noise within_levels hour_or_before bends roads_that_meet meeting_sections later disrupted_days luck; do bash analysis/run.sh $step; done
 echo "with the tighter cap of four times the median, for comparison"
 for step in neighbours bends; do CAP=4 LOG=${step}_cap4 bash analysis/run.sh $step; done
+uv run python analysis/traffic_signals.py  # the positions of the traffic lights, downloaded once
+bash analysis/run.sh why_sections_differ
 bash analysis/run.sh journal

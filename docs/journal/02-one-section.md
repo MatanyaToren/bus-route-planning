@@ -774,3 +774,35 @@ You asked to see each feature against the travel time itself. A ridge plot does 
 On the most jammed section, from תיכון חדש רבין/דרך נמיר to דרך נמיר/ז'בוטינסקי, the limit of the slowest 5% goes from 134 to 554 seconds, depending on how slow the last buses before them were, and from 114 to 632 seconds depending on the hour. At a fixed level of congestion (over 2.5), it goes from 502 to 599 seconds between the lines, from 530 to 583 seconds with the gap to the line's last bus, and only from 533 to 573 seconds with how slow the bus was on its last sections. On the other two sections, a row at one level of congestion has too few buses to say how the rows differ.
 
 These are three sections. The general statements are the ones above, measured on every section by itself. Two things are left out here. We judged only one limit, the slowest 5%; the slowest 1% needs more buses per section than most have at a level. And we haven't yet combined the sections of a whole ride, which is where a passenger's minutes add up.
+
+## 2.10 Why do some sections have a longer slow end than others?
+
+The slow end differs a lot from section to section, and so far we only measured it. If we knew why, we could say something about a section with few buses, and we would know what a forecast has to learn for each section by itself.
+
+We measured three things on each section, by itself and over all days. The first is the slow end on a clear road (a congestion under 1.25): how many seconds the 95th percentile of the buses lies above their median. The second is the same in a jam (over 1.8). The third is how often the section is jammed: the share of its half hours over 1.8. Then we compared the sections by what they are like: their length, the traffic lights and sharp turns on the way, how many lines and buses drive there, and how far they are from the centre of Tel Aviv. The traffic lights come from [OpenStreetMap](https://www.openstreetmap.org/copyright) (© OpenStreetMap contributors).
+
+![Figure 2.44. The slow end of a section and what the section is like](figures/why-sections-differ.png)
+
+**Figure 2.44.** *The slow end of a section and what the section is like. (a) On a clear road, and (b) in a jam: how far the 95th percentile of a section's buses lies above their median, by the length of the section and the number of traffic lights on it. Each section is measured by itself. Dots show the typical (median) section and bars the middle half of the sections; a group is shown when it has at least 20 sections. There are 4,031 sections in (a) and 1,934 in (b), each with at least 200 buses on 10 days. A light belongs to a section when it is within 25 m of its road; lights less than 60 m apart count as one. (c) How much of the differences between sections their properties explain, on parts of the area that the fit had not seen (a linear fit on logs; the slow end is also in logs there). Grey: how much of the differences is real and not chance, from comparing the two halves of the days. No forecast can explain more than that.*
+
+<sub>Data: [why_sections_differ](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code b51ef23ee654</sub>
+
+**On a clear road, the lights matter most.** Take sections of 250 to 350 meters. Without a light, the typical one has its 95th percentile 31 seconds above the median. With one light it's 57, and with two 68. Length matters less: without lights, it goes from 26 seconds on sections under 250 meters to 49 on sections over 800.
+
+Lights stand on busier roads, so the lights could just be a sign of something else. So we compared each section that has a light with sections without one that start in the same square of 2 by 2 km and are about as long (within 20%). The section with the light has the longer slow end in 85% of the cases, by 21 seconds on the typical one.
+
+> **On a clear road, sections with a traffic light have a longer slow end.** ✓ holds
+
+**In a jam we can't see the lights any more.** The same comparison gives 46%, no better than a coin. The slow end is much longer there with or without a light: 144 seconds without lights and 132 with one, on the same lengths. Over all lengths, sections with more lights still have a slightly longer slow end (the rank correlation among sections of about the same length is 0.11, against 0.61 on a clear road), so with several lights they may still add a little.
+
+> **In a jam, the lights make no difference to the slow end that we can see.** ✓ holds
+
+**How much can we tell from the map?** On a clear road, length and lights explain 48% of the differences between sections, on parts of the area the fit had not seen, and all the properties 52%. With the speed on a free road as well it's 75%. But that speed needs buses to measure, and it already holds the usual wait at the lights, so it is not a separate cause. In a jam, the properties explain only 27%: guessing a section's slow end from them is typically 47 seconds off, against 55 when we guess the same for all.
+
+The map says almost nothing about how often a section is jammed (6% explained). Yet that is a lasting property of the section: comparing the two halves of the days, 99% of the differences between sections are real and not chance.
+
+> **How often a section is jammed can't be told from what it looks like on a map, though it is a lasting property of the section.** ✓ holds
+
+**What this means.** There are two different kinds of slow end. On a clear road the traffic lights are the largest part of it that we can see, and for a section with few buses its lights and length give a fair first guess. In a jam it comes from something we don't have on the map, so it has to be learned from the buses of that section, and so does how often it jams. The sections that matter most for being late are the ones we can't guess.
+
+**What this does not show.** That sections with lights are slower fits what we saw of the light cycle in [2.7](#is-it-the-traffic-lights), but a comparison of places can't prove a cause: junctions with lights also have crossing traffic. Volunteers draw the map, so lights may be missing or misplaced, which would make their effect look smaller than it is. We don't know which lights give buses priority, or whether the bus has its own lane, and a bus lane is what we would look at next for the jams. Only 1,934 sections have enough buses in a jam to be measured, so (b) is about sections that jam often.

@@ -82,11 +82,11 @@ On the typical pair that's so. With the same congestion on the first section, th
 
 > **At the same congestion of one section, the next one is about as congested in the afternoon as in the morning, on the typical pair.** ✓ holds
 
-The best thing to know in advance is the section's own half hour before. After a jammed half hour it removes 49% of the avoidable error, and the neighbour's 18%. Adding the neighbour to the section's own half hour gives 50% after a jam and 22% over all buses, against 20% without it.
+Of the two sections, the one to look at is the section itself. After a jammed half hour it removes 49% of the avoidable error, and the neighbour's 18%. Adding the neighbour to the section's own half hour gives 50% after a jam and 22% over all buses, against 20% without it.
 
 > **In advance, a section's own half hour before tells much more than its neighbour's, and once it is known the neighbour adds little.** ✓ holds
 
-**What this means.** To forecast one section, look at its own recent buses first. The neighbour can help when the section itself has had no buses lately. It matters again when we add sections up, because jams that come together make the slow end of the whole ride longer.
+**What this means.** To forecast one section, start from its usual time of day, and after a jam from its own recent buses ([2.2](02-one-section.md#what-tells-us-more-in-advance-the-hour-or-the-half-hour-before)). The neighbour can help when the section itself has had no buses lately. It matters again when we add sections up, because jams that come together make the slow end of the whole ride longer.
 
 **What this does not show.** We used whole half hours before the bus; the last few buses may tell more. And (a) takes the median over pairs, so it can't tell whether single pairs depend on the part of the day, and it mixes how strongly two sections are tied with the next section's own daily pattern. It is also a loose test: the next section's median moves little with the first one's level, so a few percent is a large part of that. [4.7](#47-at-the-same-congestion-does-one-bus-tell-us-about-a-bus-on-the-next-section) measures the tie itself, pair by pair and against chance.
 
@@ -172,7 +172,7 @@ A typical pair can hide pairs that go up and pairs that go down. So we also look
 
 ![Figure 4.9. Whether the tie between two neighbours' buses, at the same congestion, depends on the part of the day](figures/within-parts.png)
 
-**Figure 4.9.** *Whether the tie between two neighbours' buses, at the same congestion, depends on the part of the day. Same bus pairs and deviations as Figure 4.7(c), with both sections in the same class. (a) The correlation in the morning (7:00–10:00), around noon (10:00–14:00) and in the afternoon (14:00–19:00), on the pairs of sections with at least 50 bus pairs in each part: the dot is the typical (median) pair and the bar holds the middle half of the pairs. (b) For each pair, the afternoon's correlation less the morning's, divided by its chance error (the square root of 1/n + 1/n, with n the bus pairs of each part); the bar is the standard deviation of that over pairs (1982, 1780 and 197 pairs). Grey: the same between the two halves of the days, within the morning and within the afternoon. The dotted line is 1, what chance alone would give.*
+**Figure 4.9.** *Whether the tie between two neighbours' buses, at the same congestion, depends on the part of the day. Same bus pairs and deviations as in panel (c) of the figure above, with both sections in the same class. (a) The correlation in the morning (7:00–10:00), around noon (10:00–14:00) and in the afternoon (14:00–19:00), on the pairs of sections with at least 50 bus pairs in each part: the dot is the typical (median) pair and the bar holds the middle half of the pairs. (b) For each pair, the afternoon's correlation less the morning's, divided by its chance error (the square root of 1/n + 1/n, with n the bus pairs of each part); the bar is the standard deviation of that over pairs (1982, 1780 and 197 pairs). Grey: the same between the two halves of the days, within the morning and within the afternoon. The dotted line is 1, what chance alone would give.*
 
 <sub>Data: [within_levels](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code d23c3d4313d9</sub>
 

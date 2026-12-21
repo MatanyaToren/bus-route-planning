@@ -58,10 +58,13 @@ def buses(k, days, buckets, columns=(), keys=None):
 
 
 def tails(r):
-    """Per section and level, over all days: the quantiles in seconds, and the share of buses far over the median."""
+    """Per section and level, over all days: the quantiles in seconds, the share of buses far over the median, and how much of the slowest 1%
+    comes from the one day that has most of them."""
     s = r.filter(pl.col("state").is_not_null()).with_columns(n=pl.len().over("key", "state"), days=pl.col("day").n_unique().over("key", "state"))
     s = s.filter(pl.col("n") >= LEAST, pl.col("days") >= LEAST_DAYS).with_columns(mid=pl.col("x").median().over("key", "state"))
-    return s.group_by("key", "state").agg(pl.len(), *(pl.col("x").quantile(q).alias(n) for n, q in QS.items()), *((pl.col("x") > pl.col("mid") + o).mean().alias(f"over_{o}") for o in OVER))
+    slow = s.filter(pl.col("x") > pl.col("x").quantile(0.99).over("key", "state")).group_by("key", "state", "day").len()
+    slow = slow.group_by("key", "state").agg(one_day=pl.col("len").max() / pl.col("len").sum(), slow_days=pl.len(), slow_buses=pl.col("len").sum())
+    return s.group_by("key", "state").agg(pl.len(), *(pl.col("x").quantile(q).alias(n) for n, q in QS.items()), *((pl.col("x") > pl.col("mid") + o).mean().alias(f"over_{o}") for o in OVER)).join(slow, on=["key", "state"], how="left")
 
 
 def limits(r):
@@ -123,8 +126,10 @@ def main():
             found.append((tails(r), limits(r), what_differs(r, "line"), what_differs(r, "bin")))
         t, f, dl, dh = (pl.concat([x[i] for x in found]) for i in range(4))
         sides = {"late_95": pl.col("q95") - pl.col("q50"), "late_99": pl.col("q99") - pl.col("q50"), "early_95": pl.col("q50") - pl.col("q05"), "early_99": pl.col("q50") - pl.col("q01"),
-                 "median": pl.col("q50"), **{f"over_{o}": pl.col(f"over_{o}") for o in OVER}}  # fmt: skip
+                 "median": pl.col("q50"), **{f"over_{o}": pl.col(f"over_{o}") for o in OVER}, **{c: pl.col(c) for c in ("one_day", "slow_days", "slow_buses")}}  # fmt: skip
         row = {"sections": t["key"].n_unique(), "tails": by_level(t, sides)}
+        ends = t.filter(pl.col("state").is_in([0, len(STATE_NAMES) - 1])).filter(pl.len().over("key") == 2)  # the same sections on a clear road and in a heavy jam
+        row["same_sections"] = by_level(ends, sides)
         row["limits"] = {name: {"sections": v["sections"], **{i: {m: v[f"{m}_{n}"] for m in ("late", "how_late", "early", "margin")} for i, n in zip(INFO, STEPS)}}
                          for name, v in by_level(f, {f"{m}_{n}": pl.col(f"{m}_{n}") for m in ("late", "how_late", "early", "margin") for n in STEPS}).items()}  # fmt: skip
         row["differs"] = {"line": by_level(dl, {"median": pl.col("mid"), "limit_95": pl.col("hi")}), "half hour": by_level(dh, {"median": pl.col("mid"), "limit_95": pl.col("hi")})}

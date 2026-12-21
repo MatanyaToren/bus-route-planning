@@ -497,6 +497,21 @@ def predict(m):
     return fig
 
 
+@figure("percent-by-congestion", "spread_by_congestion")
+def percent_by_congestion(m):
+    fig, ax = panels(1, w=7.4, h=3.2)
+    for i, (way, color) in enumerate((("congestion", JAM), ("time of day", GREY))):
+        for j, k in enumerate(("1", "3", "8")):
+            v = m[k][way]
+            if v["stretches"] < 20:
+                continue
+            q, y = v["quantiles"], j + (i - 0.5) * 0.3
+            ax.hlines(y, q[0], q[4], color=color, lw=1.2), ax.hlines(y, q[1], q[3], color=color, lw=7, alpha=0.35), ax.plot(q[2], y, "o", color=color, mec=PAPER, ms=8, label=f"by {way}" if j == 0 else None)
+    ax.axvline(1, color=INK, lw=0.9, ls=":"), ax.set_yticks(range(3), ("1 section", "3 sections\nin a row", "8 sections\nin a row")), ax.set_ylim(2.5, -0.5), ax.grid(axis="y", visible=False), ax.set_xlim(-0.1, 1.8), ax.legend(loc="lower right", fontsize=8.5)
+    ax.set_title("How the spread between buses grows with the time", loc="left", fontsize=10), ax.set_xlabel("slope (0: fixed seconds, 1: fixed percentage)"), ax.set_ylabel("length of the stretch")
+    return fig
+
+
 @figure("families-split", "families", "families_hour_250", "families_state_250")
 def families_split(m, hour, state):
     fig, ax = panels(1, w=8, h=3.6)
@@ -505,7 +520,7 @@ def families_split(m, hour, state):
         ax.plot(range(len(rows)), [100 * r["two_better"] for r in rows.values()], ls=ls, marker="o", ms=5, color=color, mec=PAPER, label=name)
     names = list(m["1"]["by_state"])
     ax.set_xticks(range(len(names)), names), ax.set_ylim(0, 95), ax.legend(loc="upper left", ncols=3, fontsize=8.5)
-    ax.set_title("When do buses form two groups?", loc="left", fontsize=10), ax.set_xlabel("congestion (time ÷ free-road time)"), ax.set_ylabel("% of cases with two groups")
+    ax.set_title("When is one lognormal not enough?", loc="left", fontsize=10), ax.set_xlabel("congestion (time ÷ free-road time)"), ax.set_ylabel("% of cases where two\nlognormals are clearly better")
     return fig
 
 
@@ -725,7 +740,7 @@ def two_groups_count(m):
     panel(a, "a", "Two lognormals clearly better", "congestion of the half hour (other buses' time ÷ free-road time)", "% of the cases")
     apart, _, share = np.array(m["apart_and_share"]).T
     b.plot(apart, 100 * share, "o", ms=4, color=RED, alpha=0.5, lw=0, mec="none"), b.set_ylim(0, 100), b.set_xlim(0, np.quantile(apart, 0.98))
-    panel(b, "b", "Where there are two groups", "slow group's median − fast group's median (s)", "% of the buses in the slow group")
+    panel(b, "b", "The two parts of the fit", "slow part's median − quick part's median (s)", "% of the buses in the slow part")
     return fig
 
 

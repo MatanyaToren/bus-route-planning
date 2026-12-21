@@ -1745,6 +1745,68 @@ def jam_ahead(m):
     return fig
 
 
+@figure("formula-day", "formula_day")
+def formula_day(m):
+    leads, keys = m["day_leads"], m["keys"]
+    fig, axes = plt.subplots(len(keys), len(leads), figsize=(12.5, 2.7 * len(keys)), sharex=True)
+    for row, key in enumerate(keys):
+        found = m["day"][str(key)]
+        order = np.argsort(found["minute"])
+        hour, seconds = np.array(found["minute"])[order] / 60, np.array(found["seconds"])[order]
+        for col, lead in enumerate(leads):
+            ax, f = axes[row, col], found[str(lead)]
+            q = np.array(f["range"])[order] / 60
+            ax.fill_between(hour, q[:, 1], q[:, 3], color=MIDDLE, alpha=0.18, lw=0, step="mid", label="predicted fastest 5% to slowest 5%")
+            ax.step(hour, q[:, 2], where="mid", color=MIDDLE, lw=1.4, label="predicted median")
+            ax.step(hour, np.array(f["usual"])[order] / 60, where="mid", color=GREY, lw=1.1, ls="--", label="usual for the time of day")
+            ax.scatter(hour, seconds / 60, s=9, color=INK, lw=0, zorder=5, label="the buses")
+            ax.set_ylim(0, None), ax.set_xlim(6, 24), ax.set_xticks(range(6, 25, 3))
+            panel(ax, "abcdefghi"[row * len(leads) + col], f"Section {row + 1}, {lead} min ahead", "", "travel time (min)" if col == 0 else " ")
+    fig.supxlabel("hour of the day", fontsize=9.5)
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside upper center", ncols=4, fontsize=8.5)
+    return fig
+
+
+@figure("formula-weights", "formula_day")
+def formula_weights(m):
+    fig, (a, b) = plt.subplots(1, 2, figsize=(11.5, 4.3))
+    leads = np.array(m["leads"])
+    for group, color, label in (("jams", JAM, "sections that jam"), ("all", GREY, "all sections")):
+        q = np.array([m["weights"][group][str(x)]["b"] for x in leads])
+        a.fill_between(leads, q[:, 1], q[:, 3], color=color, alpha=0.15, lw=0), a.plot(leads, q[:, 2], "o-", color=color, ms=5, mec=PAPER, label=label)
+    a.set_ylim(0, None), a.set_xticks(leads), a.legend(loc="upper right")
+    panel(a, "a", "Weight on today", "how long before the bus the road was seen (min)", "weight b on the last 30 minutes")
+    for lead, color in ((10, RED), (60, MIDDLE), (120, GREY)):
+        v = m["carry"]["jams"][str(lead)]
+        seen, bus = np.array(v["seen"]), np.array(v["bus"])
+        b.plot(seen, bus, "o-", color=color, ms=5, mec=PAPER, label=f"{lead} min ahead: the buses")
+        line = np.geomspace(seen.min(), seen.max(), 50)
+        b.plot(line, line ** v["b"], ":", color=color, lw=1.4, label=f"{lead} min ahead: the formula")
+    b.set_xscale("log"), b.set_yscale("log"), b.axhline(1, color=INK, lw=0.6), b.axvline(1, color=INK, lw=0.6)
+    for ax in (b.xaxis, b.yaxis):
+        ax.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:g}")), ax.set_minor_formatter(plt.NullFormatter())
+    b.set_xticks([0.7, 1, 1.5, 2, 3, 4]), b.set_yticks([0.9, 1, 1.25, 1.5, 2])
+    b.legend(loc="upper left", fontsize=8)
+    panel(b, "b", "How much of a deviation lasts", "the last 30 minutes ÷ their usual", "the bus ÷ its usual")
+    return fig
+
+
+@figure("formula-days", "formula_day")
+def formula_days(m):
+    fig, ax = panels(1, w=8.5, h=2.6)
+    for row, key in enumerate(m["keys"]):
+        v = m["days"][str(key)]
+        med = np.array(v["median"]) / 60
+        here = np.array(v["date"]) == m["date"]
+        jitter = (np.arange(len(med)) % 5 - 2) * 0.06
+        ax.scatter(med[~here], (row + jitter)[~here], s=16, color=MIDDLE, lw=0, alpha=0.8, label="one day" if row == 0 else None)
+        ax.scatter(med[here], [row] * here.sum(), s=60, color=RED, ec=INK, lw=0.8, zorder=5, label=m["date"] if row == 0 else None)
+    ax.set_yticks(range(len(m["keys"])), [f"section {i + 1}" for i in range(len(m["keys"]))]), ax.invert_yaxis(), ax.set_xlim(0, None)
+    ax.legend(loc="upper right", fontsize=8.5)
+    ax.set_title("The afternoon on every day", loc="left", fontsize=10), ax.set_xlabel("median travel time, 15:30–17:30 (min)"), ax.set_ylabel(" ")
+    return fig
+
+
 @figure("still-on-drawing")
 def still_on_drawing():
     fig, ax = plt.subplots(figsize=(9, 2.3))

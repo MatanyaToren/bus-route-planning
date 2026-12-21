@@ -263,3 +263,65 @@ Ten minutes ahead little of it is left: 16% instead of 15%. At twenty minutes it
 **What this means.** Fresher news tells us better how the road is now, not how it will be. It is worth using for a passenger at the stop, or on a bus about to enter the section. For a plan made twenty minutes ahead or more, looking harder at the section itself doesn't help. If the congestion at that time can be known better at all, it must come from somewhere else: from how such jams went on past days at the same time of day, or from the sections further along the road.
 
 **What this does not show.** We took the buses' places as known at once. In a live system the reports come late, and that would hurt the freshest news most. A bus can stay on a section because it broke down, or because our stop time is wrong, and we don't tell these from a jam. The two kinds of news enter as straight lines, one number each. And the 32% is not a promise: part of what a jam will do may not be knowable at all.
+
+### What the formula has learnt
+
+You asked what the formula of 7.5 and 7.6 actually is. For each section and each lead it is a straight line in the logs:
+
+log(time of the bus) = a + b · log(last 30 minutes) + c · log(usual then) + d · log(usual of the bus)
+
+Here *last 30 minutes* is the mean time of the buses that came out of the section in the half hour before the forecast is made, *usual then* is the usual time at the hour those buses drove, and *usual of the bus* is the usual time at the hour our bus will drive. The weights a to d are fitted by least squares on one half of the days, separately for every section and every lead, and judged on the other half. Nothing ties the weights of one lead to those of another.
+
+The fitted weights turn out simple. From half an hour ahead, c is about −b, d is about 1 and a is about 0, on almost every section. Then the formula is a weighted mean, in the logs, of two forecasts: the usual time of the bus's hour, with weight 1 − b, and the last half hour moved to the bus's hour (as much slower than its usual as the last half hour was than its own), with weight b.
+
+> **From half an hour ahead, the formula is a weighted mean, in logs, of the usual and of the last half hour moved to the bus's hour.** ✓ holds
+
+![Figure 7.13. What the formula has learnt](figures/formula-weights.png)
+
+**Figure 7.13.** *What the formula has learnt. (a) The weight b on the last half hour, by how long before the bus starts the section the road was seen, on the typical section (line) and the middle half of the sections (band): the 583 sections that jam (at least 300 buses seen after a congestion over 2.5 at that lead) and all 3,406. (b) In the sections that jam, how much slower than usual the buses were, against how much slower than usual the last 30 minutes were, in classes of the second (below 0.8, 0.8–0.9, 0.9–1.1, 1.1–1.25, 1.25–1.5, 1.5–2, 2–3, over 3), as the median over the sections with at least 100 buses in a class; both axes are in logs. Dotted: what the formula assumes, the last 30 minutes ÷ their usual to the power b, with the typical b of that lead.*
+
+<sub>Data: [formula_day](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code e6427a0ef3fc</sub>
+
+As expected, the weight moves from today to the usual as the forecast reaches further ahead. In the sections that jam, b is 0.41 for a bus that starts now, 0.30 ten minutes ahead, 0.16 an hour ahead and 0.05 three hours ahead. Over all sections it is smaller still: 0.10 ten minutes ahead and 0.06 an hour ahead. What surprised us is how small it is. If the road was twice as slow as usual in the last half hour, the formula expects the bus to be only 23% slower than usual ten minutes later, and 12% an hour later.
+
+> **The weight on the last half hour falls with the lead, and an hour ahead it is small.** ✓ holds
+
+One weight is a compromise between small and large deviations, and panel (b) shows that they behave differently. Ten minutes ahead, a road 4.1 times slower than usual is followed by buses 2.16 times slower than usual, while the formula says 1.52. In the logs the buses keep 55% of a deviation that large, and only 19% of one of 1.1 to 1.25 times the usual. Most small deviations are wobbles that are gone in minutes, and they are most of the buses, so least squares sets b by them. An hour ahead the difference is smaller: 24% against 14%.
+
+> **A big deviation lasts longer than a small one, more than one weight allows.** ✓ holds
+
+### A day when it fails
+
+Averages over sections can hide the afternoons that matter most. The figure below shows the stretch of road of [figure 2.11](02-one-section.md#does-a-road-stay-the-same-for-a-while) on 15 December 2026, its three sections one by one, with what the formula and the 200 nearest past buses predicted for each bus 10, 60 and 120 minutes before it started the section.
+
+![Figure 7.14. The travel time of every bus on the three sections of the stretch of figure 2.11 (Aluf Sade Street) on 15 December 2026 (dots), and what was predicted for it from what was known 10, 60 and 120 minutes before it started the section: the median and the range from the fastest 5% to the slowest 5% of the 200 past buses (on the half of the days that 15 December is not in) whose formula value was nearest (line and band), and the usual time of its half hour (dashed)](figures/formula-day.png)
+
+**Figure 7.14.** *The travel time of every bus on the three sections of the stretch of figure 2.11 (Aluf Sade Street) on 15 December 2026 (dots), and what was predicted for it from what was known 10, 60 and 120 minutes before it started the section: the median and the range from the fastest 5% to the slowest 5% of the 200 past buses (on the half of the days that 15 December is not in) whose formula value was nearest (line and band), and the usual time of its half hour (dashed). Section 1 (a–c) starts at the stop אלוף שדה/כורזין, section 3 (g–i) ends at the stop מסוף אלוף שדה.*
+
+<sub>Data: [formula_day](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code e6427a0ef3fc</sub>
+
+On sections 2 and 3 the afternoon jam is far outside what was predicted. Between 15:30 and 17:30 the median bus took 9.3 minutes on section 2 and 7.3 on section 3. On section 2 the predicted median was 5.8 minutes ten minutes ahead and 3.4 an hour ahead, and 23%, 31% and 35% of the buses were slower than the predicted slowest 5%, ten, sixty and 120 minutes ahead. On section 3 it was 3% ten minutes ahead, but 27% and 37% an hour and two hours ahead. Over the whole day the same limits look fine: an hour ahead 5.6% of section 2's buses and 7.8% of section 3's were slower. The good day hides the bad afternoon.
+
+> **On that afternoon, from an hour ahead, the slow limit failed in the jam though it held over the day.** ✓ holds
+
+**Was it an unusual day?** Yes, but not a rare one. Between 15:30 and 17:30 the median bus took longer than on 93% of the 54 days on section 2, and than on 96% on section 3. Yet 4 other days on section 2 and 5 on section 3 came within 15% of it. The days are very different at this hour: on section 2 the median ranges from 1.9 to 10.8 minutes.
+
+![Figure 7.15. The median travel time of the buses that started each section of the stretch of figure 2.11 between 15:30 and 17:30, on each of the 54 days (dots, spread a little up and down so that they don't hide each other), and on 15 December 2026 (red).](figures/formula-days.png)
+
+**Figure 7.15.** *The median travel time of the buses that started each section of the stretch of figure 2.11 between 15:30 and 17:30, on each of the 54 days (dots, spread a little up and down so that they don't hide each other), and on 15 December 2026 (red).*
+
+<sub>Data: [formula_day](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code e6427a0ef3fc</sub>
+
+> **The day of the example was a bad afternoon on the two sections that jam, but not a unique one.** ✓ holds
+
+**Why didn't the formula predict it?** For two different reasons, one far ahead and one close in time.
+
+An hour ahead there was nothing to see. For the buses that started section 2 between 16:00 and 16:30, which took 10.8 minutes, the last half hour seen an hour before had taken 2.6 minutes, less than the usual 4.0 of their hour. The jam grew within that hour. Nothing on the section itself could have shown it, so the formula gave about the usual, and the 200 past buses with about the usual value were mostly ordinary afternoon buses.
+
+> **An hour before, the jam on section 2 could not be seen on it.** ✓ holds
+
+Ten minutes ahead the jam was plain to see, and the formula used little of it. For the buses that started between 16:30 and 17:00, which took 13.9 minutes, the last half hour had taken 10.0 minutes, against a usual of 3.3, and the formula said 5.0. On section 2 its weight on today is 0.42 ten minutes ahead, and that is right on average there: when the last half hour was 3.6 times its usual, the buses ten minutes later were 1.7 times theirs. Most jams on this section ease within minutes. This one did not, and the formula has no way of telling the two kinds apart.
+
+**What this means.** Better weights would not fix this. Close in time we need to tell a jam that lasts from one that eases, for example by how long it has lasted and whether it is still growing, and a weight that grows with the size of the deviation (panel b) is a first step. Far ahead the knowledge is not on the section at all: it would have to come from the roads that feed it, or from past days whose afternoon began like this one. And where it can't be known, the distribution for that hour has to be wide enough to include days like this one: on section 2, one afternoon in about ten.
+
+**What this does not show.** It is one day on one stretch, chosen because figure 2.11 had shown it, not at random; the rank of the day and the failure of the limit are measured, but how often such afternoons fail on other sections is not. The classes of panel (b) are formed by the last 30 minutes, which are noisy themselves, so part of the bending may come from that noise. The local times of the day are taken as Israel winter time.

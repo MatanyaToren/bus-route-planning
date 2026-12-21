@@ -44,13 +44,13 @@ def longest(group, start, end, now):
     return out
 
 
-def buses(days, b):
+def buses(days, b, leads=LEADS):
     r = stretches.prepare(stretches.read(1, days, b, ["ride", "bin", "start_s", "t"]), len(days)).select("key", "day", "half", "bin", "ride", "start_s", "t", "x", "lx", "free", "others", "now", "level").collect()
-    r = T.before(r, days, None, LEADS)
+    r = T.before(r, days, None, leads)
     start, end = T.moments(r)
     group = r.select(pl.struct("key", "day").rle_id()).to_series().to_numpy().astype(float)
     own, out = (group, end, r["lx"].to_numpy()), {}
-    for m in LEADS:
+    for m in leads:
         then = start - 60 * m
         new, n = T.seen_before(own, group, then, 15)
         old, o = T.seen_before(own, group, then - 900, 15)
@@ -75,31 +75,49 @@ def line(z, y, at):
     return np.exp((np.column_stack([np.ones(len(at)), at]) @ m)[:, None] + np.quantile(y - a @ m, T.P, method="weibull"))
 
 
-def section(g, free):
-    """Per lead and group with enough buses: the measures of tails_ahead.judged for every way."""
-    x, lx, half, clock, out = g["x"], g["lx"], g["half"], g["bin"].astype(int), {}
-    usual = {}
+def usual_of(g):
+    """For each half h (0, 1), the usual log time of each half hour of the day, learnt on the days of the other half (the mean of all of them where a half hour has none)."""
+    lx, half, clock, usual = g["lx"], g["half"], g["bin"].astype(int), {}
     for h in (0, 1):
         learn = half != h
         n = np.bincount(clock[learn], minlength=clock.max() + 1)
         usual[h] = np.where(n > 0, np.bincount(clock[learn], lx[learn], minlength=clock.max() + 1) / np.maximum(n, 1), lx[learn].mean())
+    return usual
+
+
+def known(g, m, usual):
+    """What is known m minutes before each bus, with `usual` from usual_of: the mean log time of the last WINDOW minutes (seen; the usual then if no bus), the usual
+    of the half hour in the middle of that window (then), and the usual of the bus's own half hour (usual)."""
+    clock = g["bin"].astype(int)
+    then = np.clip(clock + np.floor((g["start_s"] % 1800 - 60 * (m + WINDOW / 2)) / 1800).astype(int), 0, None)
+    return {"seen": np.where(np.isnan(g[f"a{m}"]), usual[then], g[f"a{m}"]), "then": usual[then], "usual": usual[clock]}
+
+
+def fit(columns, lx, learn):
+    """The straight line a + columns @ w fitted to lx by least squares on the buses `learn`: its value for every bus, and (a, *w)."""
+    a = np.column_stack([np.ones(len(lx)), columns])
+    weights = np.linalg.lstsq(a[learn], lx[learn], rcond=None)[0]
+    return a @ weights, weights
+
+
+def section(g, free, leads=LEADS):
+    """Per lead and group with enough buses: the measures of tails_ahead.judged for every way."""
+    x, lx, half, clock, out = g["x"], g["lx"], g["half"], g["bin"].astype(int), {}
+    usual = usual_of(g)
     fixed = np.empty((2, len(x), len(T.P)))
     for h in (0, 1):
         learn, judge = half != h, half == h
         fixed[0, judge] = T.estimates(usual[h][clock[learn]], x[learn], usual[h][clock[judge]], T.K)
         fixed[1, judge] = T.estimates(g["others"][learn], x[learn], g["others"][judge], T.K)
-    for m in LEADS:
-        then = np.clip(clock + np.floor((g["start_s"] % 1800 - 60 * (m + WINDOW / 2)) / 1800).astype(int), 0, None)
+    for m in leads:
         near, unusual, knows = np.empty((2, len(x), len(T.P))), np.empty(len(x)), {}
         for h in (0, 1):
             learn, judge = half != h, half == h
-            seen = np.where(np.isnan(g[f"a{m}"]), usual[h][then], g[f"a{m}"])
-            unusual[judge] = np.exp(seen - usual[h][then])[judge]
-            c = {"seen": seen, "then": usual[h][then], "usual": usual[h][clock], "trend": g[f"trend{m}"], "waiting": still_on(g[f"on{m}"], lx[learn])}
+            c = known(g, m, usual[h]) | {"trend": g[f"trend{m}"], "waiting": still_on(g[f"on{m}"], lx[learn])}
+            unusual[judge] = np.exp(c["seen"] - c["then"])[judge]
             knows[h] = {k: np.column_stack([c["seen"], c["then"], c["usual"], *(c[a] for a in more)]) for k, more in ADDED.items()} | {"known": np.column_stack([c["seen"], c["then"], c["usual"], g["others"]])}
             for i, k in enumerate(("seen", "both")):
-                a = np.column_stack([np.ones(len(x)), knows[h][k]])
-                index = a @ np.linalg.lstsq(a[learn], lx[learn], rcond=None)[0]
+                index, _ = fit(knows[h][k], lx, learn)
                 near[i, judge] = T.estimates(index[learn], x[learn], index[judge], T.K)
         level = np.exp(g[f"a{m}"]) / free
         for name, (by, low, high) in GROUPS.items():

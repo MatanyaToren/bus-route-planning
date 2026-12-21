@@ -330,6 +330,18 @@ CONCLUSIONS = {
         lambda r: (v := R(r, "more_families")["by_state"]["over 2.5"]["families"]) and v["two lognormals"]["gain"] - v["two gammas"]["gain"] < 0.005 and all(heavy_off(r, "two gammas", j) <= heavy_off(r, "two lognormals", j) for j in (3, 4))),
     "fresh_now": ("Right after a jam, the buses still on the section and whether it is growing improve the forecast for the bus that enters now, on most sections", "seen over 2.5, at lead 0: with both, the quantile loss at the 95th percentile is lower than with the mean of the last 30 minutes alone on over 80% of the sections, and over 4% lower on the typical one",
         lambda r: (v := fresh(r, "jam")["against"]["both, nearest / seen, nearest"]) and v["better"][0][3] > 0.8 and v["change"][0][3][2] < -0.04),
+    "formula_mean": ("From half an hour ahead, the formula is a weighted mean, in logs, of the usual and of the last half hour moved to the bus's hour", "at leads of 30 to 180 minutes, on the typical section, all sections and those that jam: b + c is within 0.03 of 0 and d within 0.02 of 1",
+        lambda r: all(abs(formula(r)["weights"][g][str(m)][k][2] - t) < tol for g in ("all", "jams") for m in (30, 60, 90, 120, 180) for k, t, tol in (("bc", 0, 0.03), ("d", 1, 0.02)))),
+    "formula_fades": ("The weight on the last half hour falls with the lead, and an hour ahead it is small", "on the typical section that jams, b falls from each lead to the next, from 0 to 180 minutes, and is under 0.25 at 60 minutes",
+        lambda r: all(formula_b(r, "jams", a) > formula_b(r, "jams", b) for a, b in zip((0, 10, 30, 60, 90, 120), (10, 30, 60, 90, 120, 180))) and formula_b(r, "jams", 60) < 0.25),
+    "formula_bends": ("A big deviation lasts longer than a small one, more than one weight allows", "in the sections that jam, ten minutes ahead, the buses keep over 1.5 times the share of the deviation when the last 30 minutes were over 3 times the usual than when they were 1.1 to 1.25 times it",
+        lambda r: formula_kept(r, 10, -1) > 1.5 * formula_kept(r, 10, 3)),
+    "formula_rare": ("The day of the example was a bad afternoon on the two sections that jam, but not a unique one", "on sections 2 and 3, the median time between 15:30 and 17:30 was higher than on 90% of the days, and at least two other days came within 15% of it",
+        lambda r: all(formula_days(r, i)["rank"] > 0.9 and formula_days(r, i)["alike"] >= 2 for i in (2, 3))),
+    "formula_fails": ("On that afternoon, from an hour ahead, the slow limit failed in the jam though it held over the day", "on sections 2 and 3, at 60 and 120 minutes ahead: over 20% of the buses of 15:30 to 17:30 were slower than the predicted slowest 5%, and under 11% over the whole day",
+        lambda r: all(formula_beyond(r, i, m) > 0.2 and formula_beyond(r, i, m, False) < 0.11 for i in (2, 3) for m in (60, 120))),
+    "formula_unseen": ("An hour before, the jam on section 2 could not be seen on it", "for the buses that started section 2 between 16:00 and 16:30, the median of the last 30 minutes seen an hour before was below their usual",
+        lambda r: (v := formula_bus(r, 2, 60, 16.0, 16.5)) and np.median(v["seen"]) < np.median(v["usual"])),
     "fresh_ahead": ("From twenty minutes ahead, fresher news about the section adds almost nothing", "after a congestion over 2.5, of 1.8 to 2.5, and over all buses, at leads of 20, 30 and 60 minutes: on the typical section the quantile loss at the 95th percentile is less than 1% lower",
         lambda r: all(fresh(r, g)["against"]["both, nearest / seen, nearest"]["change"][i][3][2] > -0.01 for g in ("jam", "slow", "all") for i in (2, 3, 4))),
     "ahead_window": ("After a jam, the last 30 minutes say more about the slow end than a longer stretch of time", "after a congestion over 2.5, on the typical section, the quantile loss at the 95th and 99th percentile is lower for the last 30 minutes than for the last 60, and for the last 60 than for the last 120",
@@ -749,6 +761,68 @@ FRESH = {"seen": "seen, nearest", "both": "both, nearest", "known": "known", "se
 NUMBERS |= {f"fresh_{g}_{k}_{m}": percent(lambda r, g=g, w=w, i=i: 1 - fresh(r, g)["ways"][w]["loss_of_clock"][i][3][2]) for g in ("jam", "unusual", "slow", "all") for k, w in FRESH.items() for i, m in enumerate((0, 10, 20, 30, 60))}
 NUMBERS |= {f"fresh_{g}_often_{m}": percent(lambda r, g=g, i=i: fresh(r, g)["against"]["both, nearest / seen, nearest"]["better"][i][3]) for g in ("jam", "unusual") for i, m in enumerate((0, 10, 20, 30, 60))}
 NUMBERS |= {f"fresh_{g}_sections": (lambda r, g=g: f"{fresh(r, g)['sections']:,}") for g in ("jam", "unusual", "slow")} | {"fresh_jam_on": percent(lambda r: fresh(r, "jam")["on"][0])}
+
+
+def formula(r):
+    return R(r, "formula_day")
+
+
+def formula_b(r, group, lead, j=2):
+    return formula(r)["weights"][group][str(lead)]["b"][j]
+
+
+def formula_bus(r, i, lead, start, end):
+    """On the day of formula_day, for the i-th section of the stretch (from 1) and lead: per bus that started between `start` and `end` (hours), its time,
+    the formula's value, the slow limit, the usual and the last 30 minutes, in minutes; and every bus of the day's time and slow limit."""
+    m = formula(r)
+    f = m["day"][str(m["keys"][i - 1])]
+    hour, x = np.array(f["minute"]) / 60, np.array(f["seconds"]) / 60
+    g = f[str(lead)]
+    q = np.array(g["range"]) / 60
+    some = (hour >= start) & (hour < end)
+    return {"x": x[some], "formula": np.array(g["formula"])[some] / 60, "slow": q[some, 3], "middle": q[some, 2], "usual": np.array(g["usual"])[some] / 60,
+            "seen": np.array(g["seen"])[some] / 60, "x_day": x, "slow_day": q[:, 3]}
+
+
+def formula_beyond(r, i, lead, peak=True):
+    """The share of the buses slower than the predicted slowest 5%, in the afternoon jam (15:30 to 17:30) or over the whole day."""
+    v = formula_bus(r, i, lead, 15.5, 17.5)
+    return float(np.mean(v["x"] > v["slow"])) if peak else float(np.mean(v["x_day"] > v["slow_day"]))
+
+
+def formula_days(r, i):
+    """The day's median time between 15:30 and 17:30 on the i-th section, every day's, and the share of days with a lower one."""
+    m = formula(r)
+    v = m["days"][str(m["keys"][i - 1])]
+    med = np.array(v["median"]) / 60
+    here = med[v["date"].index(m["date"])]
+    return {"here": here, "all": med, "rank": float(np.mean(med < here)), "alike": int(np.sum((med >= 0.85 * here) & (med != here)))}
+
+
+def formula_kept(r, lead, k):
+    """In the sections that jam, the share of a deviation (in logs) that the buses kept, in class k of how much slower than usual the last 30 minutes were."""
+    v = formula(r)["carry"]["jams"][str(lead)]
+    return float(np.log(v["bus"][k]) / np.log(v["seen"][k]))
+
+
+NUMBERS |= {f"formula_b_{g}_{m}": (lambda r, g=g, m=m: f"{formula_b(r, g, m):.2f}") for g in ("jams", "all") for m in (0, 10, 30, 60, 120, 180)}
+NUMBERS |= {f"formula_sections_{g}": (lambda r, g=g: f"{formula(r)['weights'][g]['60']['sections']:,}") for g in ("jams", "all")}
+NUMBERS |= {f"formula_more_{m}": (lambda r, m=m: f"{2 ** formula_b(r, 'jams', m) - 1:.0%}") for m in (10, 60, 120)}
+NUMBERS |= {f"formula_top_seen": lambda r: f"{formula(r)['carry']['jams']['10']['seen'][-1]:.1f}"}
+NUMBERS |= {f"formula_top_bus_{m}": (lambda r, m=m: f"{formula(r)['carry']['jams'][str(m)]['bus'][-1]:.2f}") for m in (10, 60, 120)}
+NUMBERS |= {f"formula_line_top_{m}": (lambda r, m=m: f"{(v := formula(r)['carry']['jams'][str(m)])['seen'][-1] ** v['b']:.2f}") for m in (10, 60, 120)}
+NUMBERS |= {f"formula_kept_{n}_{m}": percent(lambda r, k=k, m=m: formula_kept(r, m, k)) for n, k in (("small", 3), ("top", -1)) for m in (10, 60)}
+NUMBERS |= {f"formula_peak_{i}_{m}": percent(lambda r, i=i, m=m: formula_beyond(r, i, m)) for i in (1, 2, 3) for m in (10, 60, 120)}
+NUMBERS |= {f"formula_whole_{i}_{m}": percent(lambda r, i=i, m=m: formula_beyond(r, i, m, False), 1) for i in (1, 2, 3) for m in (10, 60, 120)}
+NUMBERS |= {f"formula_peak_middle_{i}_{m}": (lambda r, i=i, m=m: f"{np.median(formula_bus(r, i, m, 15.5, 17.5)['middle']):.1f}") for i in (2, 3) for m in (10, 60, 120)}
+NUMBERS |= {f"formula_peak_real_{i}": (lambda r, i=i: f"{np.median(formula_bus(r, i, 10, 15.5, 17.5)['x']):.1f}") for i in (2, 3)}
+NUMBERS |= {f"formula_day_{i}_{k}": (lambda r, i=i, k=k: f"{formula_days(r, i)['here']:.1f}" if k == "here" else f"{formula_days(r, i)['rank']:.0%}" if k == "rank" else str(formula_days(r, i)["alike"])) for i in (2, 3) for k in ("here", "rank", "alike")}
+NUMBERS |= {f"formula_day_{i}_{k}": (lambda r, i=i, f=f: f"{f(formula_days(r, i)['all']):.1f}") for i in (2, 3) for k, f in (("low", np.min), ("high", np.max))}
+NUMBERS |= {"formula_days": lambda r: str(len(formula_days(r, 2)["all"]))}
+for _name, _lead, _start, _key in (("before", 60, 16.0, "seen"), ("before_usual", 60, 16.0, "usual"), ("before_took", 60, 16.0, "x"), ("near_seen", 10, 16.5, "seen"), ("near_formula", 10, 16.5, "formula"), ("near_took", 10, 16.5, "x"), ("near_usual", 10, 16.5, "usual")):
+    NUMBERS[f"formula_{_name}"] = lambda r, lead=_lead, start=_start, key=_key: f"{np.median(formula_bus(r, 2, lead, start, start + 0.5)[key]):.1f}"
+NUMBERS |= {"formula_own_b_10": lambda r: f"{formula(r)['carry']['stretch'][str(formula(r)['keys'][1])]['10']['b']:.2f}"}
+NUMBERS |= {f"formula_own_{k}": (lambda r, k=k: f"{formula(r)['carry']['stretch'][str(formula(r)['keys'][1])]['10'][k][-1]:.1f}") for k in ("seen", "bus")}
 
 
 def heavy_off(r, family, j=4, state="over 2.5"):

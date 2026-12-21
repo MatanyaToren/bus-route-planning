@@ -262,7 +262,7 @@ So what else could do better than two lognormals? We tried distributions with li
 
 > **In a heavy jam, two gammas do about as well as two lognormals.** ✓ holds
 
-**What this means.** A heavier tail is the wrong direction in a jam: it would promise very late buses that don't come, and the margin would be too large. Two groups remain the right idea. Whether the groups are lognormals or gammas matters little, and gammas look like the safer choice for the slowest 1% in a jam.
+**What this means.** A heavier tail is the wrong direction in a jam: it would promise very late buses that don't come, and the margin would be too large. Two groups remain the right idea. Whether the groups are lognormals or gammas matters little. As you pointed out, the gammas are no big improvement: over all buses they score slightly worse, and what they gain at the slowest 1% is small next to the 54 seconds by which our own days differ there. We haven't tested whether that gain is more than chance. So we stay with two lognormals.
 
 **What this does not show.** The level over 2.5 holds jams of different depth, though comparing each bus with the others of its half hour gives nearly the same shape. We measured the slowest 5%; the one-in-a-thousand bus could still behave differently, and we have too few buses to say. These fits use the congestion the bus actually met. We haven't yet tried two gammas in the forecast from the last half hour (7.4). And a good fit with rounds of a light doesn't prove that there is a light.
 

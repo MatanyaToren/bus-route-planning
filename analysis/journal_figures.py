@@ -1726,6 +1726,37 @@ def heavy_ends(m, f):
     return fig
 
 
+@figure("jam-ahead", "jam_ahead")
+def jam_ahead(m):
+    fig, axes = plt.subplots(1, 3, figsize=(12.5, 4.3))
+    groups = (("jam", "After a heavy jam"), ("unusual", "After unusual congestion"), ("slow", "After a congestion of 1.8–2.5"))
+    ways = (("known", INK, ":", "if its own half hour were known"), ("both, nearest", RED, "o-", "with the fresher news"), ("seen, nearest", MIDDLE, "o-", "average of the last 30 minutes"))
+    leads = m["leads"]
+    for ax, letter, (g, title) in zip(axes, "abc", groups):
+        for way, color, mark, label in ways:
+            gain = 100 * (1 - np.array(m["groups"][g]["ways"][way]["loss_of_clock"])[:, 3])
+            if way == "both, nearest":
+                ax.fill_between(leads, gain[:, 1], gain[:, 3], color=color, alpha=0.12, lw=0)
+            ax.plot(leads, gain[:, 2], mark, color=color, ms=5, mec=PAPER, label=label)
+        ax.axhline(0, color=GREY, lw=1), ax.set_xticks(leads)
+        panel(ax, letter, title, "", "gain over the time of day\nat the slowest 5% (%)" if letter == "a" else " ")
+    fig.supxlabel("how long before the bus starts the section the road was seen (minutes)", fontsize=9.5)
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="outside upper center", ncols=3, fontsize=8.5)
+    return fig
+
+
+@figure("still-on-drawing")
+def still_on_drawing():
+    fig, ax = plt.subplots(figsize=(9, 2.3))
+    bare(ax), ax.set_xlim(-0.3, 10.4), ax.set_ylim(-0.4, 1.3)
+    ax.set_title("What we know of a section at one moment", loc="left", fontsize=10)
+    ax.plot([0, 8], [0, 0], color=INK, lw=2.2), stop(ax, 0, 0, "first stop"), stop(ax, 8, 0, "next stop")
+    for x, y, text, color in ((8.9, 0, "came out 2 min ago:\nwe know its time", MIDDLE), (5.2, 0, "entered 6 min ago, still on it:\nit takes more than 6 min", RED)):
+        ax.add_patch(Rectangle((x - 0.4, y - 0.12), 0.8, 0.24, fc=color, ec=INK, lw=1, zorder=6)), ax.text(x, y + 0.45, text, ha="center", va="bottom", fontsize=9, color=INK)
+    ax.add_patch(Rectangle((-0.1, 0.3), 0.8, 0.24, fc=PAPER, ec=INK, lw=1, zorder=6)), ax.text(0.3, 0.75, "our bus\ncomes later", ha="center", va="bottom", fontsize=9, color=INK)
+    return fig
+
+
 @figure("luck", "luck")
 def luck(r):
     fig, (a, c) = plt.subplots(1, 2, figsize=(10, 4.1))

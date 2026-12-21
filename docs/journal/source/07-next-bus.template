@@ -142,7 +142,7 @@ This agrees with [4.3](04-neighbours.md#43-or-is-it-the-hour), where the neighbo
 
 **What this means.** From a section's own last half hour and the time of day, a simple family gives honest odds at both ends as long as the road isn't jammed: when it says 5%, it is about 5%. After a jam the odds are still about right with two lognormals ({{=ahead_jam_two_beyond_q95}}% instead of 5%), but the limit itself is uncertain by tens of seconds. And knowing the distribution well doesn't make it narrow. After a clear half hour the slowest 5% are still {{=ahead_clear_past_away_q95}} seconds or more above the median, and after a jam {{=ahead_jam_past_away_q95}}.
 
-**What this does not show.** The odds are right on average over many days, and we haven't checked them on single bad days. Buses still stuck on the section are not counted, though a bus that should have arrived and hasn't is a sign of a jam. This is one section; for a ride, the sections have to be put together, and a slow bus tends to stay slow ([2.5](02-one-section.md#25-how-much-would-it-help-to-know-the-road)). The neighbours were tried only through the mean of their last 30 minutes, in one straight line; they might still matter in the places where a queue reaches back ([chapter 5](05-queues.md)). And on a clear road the fastest 1% and the fastest 5% begin only a few seconds apart ({{=ahead_clear_took_q01}} and {{=ahead_clear_took_q05}} seconds), no more than our own errors in the stop times can be ([2.6](02-one-section.md#how-large-is-our-error-next-to-how-much-buses-differ)).
+**What this does not show.** The odds are right on average over many days, and we haven't checked them on single bad days. Buses still stuck on the section are not counted, though a bus that should have arrived and hasn't is a sign of a jam ([7.6](#76-does-fresher-news-tell-us-how-congested-it-will-be) counts them). This is one section; for a ride, the sections have to be put together, and a slow bus tends to stay slow ([2.5](02-one-section.md#25-how-much-would-it-help-to-know-the-road)). The neighbours were tried only through the mean of their last 30 minutes, in one straight line; they might still matter in the places where a queue reaches back ([chapter 5](05-queues.md)). And on a clear road the fastest 1% and the fastest 5% begin only a few seconds apart ({{=ahead_clear_took_q01}} and {{=ahead_clear_took_q05}} seconds), no more than our own errors in the stop times can be ([2.6](02-one-section.md#how-large-is-our-error-next-to-how-much-buses-differ)).
 
 ## 7.5 How long in advance do the buses help?
 
@@ -178,4 +178,38 @@ But the range doesn't become narrower. We moved both ends of each range to where
 
 **What this means.** More than an hour and a half ahead, the buses now on a section add nothing useful to the time of day. For the next hour, live buses matter on the few sections that are jammed or unusually slow. There they warn us that the usual limit is too early. They don't make the ride more certain, because most of what is left is the difference between one bus and the next in the same jam. So a plan that must arrive on time should leave a larger margin there or avoid the section.
 
-**What this does not show.** We used one number for what was seen, the mean of the buses of half an hour, and not whether the jam was growing or shrinking. That might tell more about what comes next. The neighbours added almost nothing for the next bus (7.4), but we haven't tried them further ahead. A jam seen a while ago is judged on other buses than one seen just now, so the lines compare similar moments and not the same ones. And all of this is about one section.
+**What this does not show.** We used one number for what was seen, the mean of the buses of half an hour, and not whether the jam was growing or shrinking, nor the buses still on the section; [7.6](#76-does-fresher-news-tell-us-how-congested-it-will-be) adds both. The neighbours added almost nothing for the next bus (7.4), but we haven't tried them further ahead. A jam seen a while ago is judged on other buses than one seen just now, so the lines compare similar moments and not the same ones. And all of this is about one section.
+
+## 7.6 Does fresher news tell us how congested it will be?
+
+An hour after a heavy jam, what we see now improves the forecast by about 5%, and knowing the congestion the bus will really meet would improve it by about 32% ([7.5](#75-how-long-in-advance-do-the-buses-help)). You asked how to estimate that congestion. The first thing to try was news that we have and didn't use.
+
+There are two kinds. The first is the **buses still on the section**. So far we counted a bus only once it had come out, so in a jam our news is minutes old. But a bus that entered 6 minutes ago and is still there already tells us that it takes more than 6 minutes.
+
+![[still-on-drawing]] What we know of a section at one moment. The blue bus has come out, so its time is known. The red one hasn't, so we know only the least it can take.
+
+To turn that into a number, we took the bus that had been on the section the longest, and asked how long the section's past buses took that also took at least that long. No threshold has to be chosen: a bus that has only just entered says nothing, and one that has been there for long says a lot. After a heavy jam there is a bus on the section in {{=fresh_jam_on}} of the cases.
+
+The second is whether the jam is **growing or shrinking**: the buses of the last 15 minutes against those of the 15 minutes before.
+
+We added both to what 7.5 used, and judged it the same way, on the same kind of groups and on days it wasn't learned from.
+
+![[jam-ahead]] What fresher news adds to the forecast, by how long before the bus the road was seen. The gain is how much lower the quantile loss at the slowest 5% is than with the time of day alone. *Average of the last 30 minutes*: the way of 7.5. *With the fresher news*: also the bus that has been on the section the longest, and the last 15 minutes against the 15 before. *If its own half hour were known*: the congestion that the other buses of the bus's own half hour showed, which nobody can know before. Lines are the typical (median) section, and the band is the middle half of the sections, for the fresher news. (a) After a congestion over 2.5, {{=fresh_jam_sections}} sections. (b) When the buses took over 1.6 times what is usual at that time, {{=fresh_unusual_sections}} sections. (c) After a congestion of 1.8 to 2.5, {{=fresh_slow_sections}} sections.
+
+### For the bus that enters now, yes
+
+After a heavy jam, the gain for a bus that starts the section now goes from {{=fresh_jam_seen_0}} to {{=fresh_jam_both_0}}, and it is better on {{=fresh_jam_often_0}} of the sections. Knowing the congestion of its own half hour would give {{=fresh_jam_known_0}}. After unusual congestion it goes from {{=fresh_unusual_seen_0}} to {{=fresh_unusual_both_0}}, of {{=fresh_unusual_known_0}}.
+
+{{holds:fresh_now}}
+
+Each of the two helps by itself, and together they help more. We could see that best when the weights were learned only from the section's own jams: {{=fresh_jam_seen_line_0}} without them, {{=fresh_jam_trend_line_0}} with growing or shrinking, {{=fresh_jam_waiting_line_0}} with the bus still on the section, and {{=fresh_jam_both_line_0}} with both.
+
+### Further ahead, no
+
+Ten minutes ahead little of it is left: {{=fresh_jam_both_10}} instead of {{=fresh_jam_seen_10}}. At twenty minutes it is {{=fresh_jam_both_20}} instead of {{=fresh_jam_seen_20}}, and at an hour {{=fresh_jam_both_60}} and {{=fresh_jam_seen_60}}, while the congestion the bus will really meet is still worth {{=fresh_jam_known_60}}. After unusual congestion the fresher news lasts a little longer: {{=fresh_unusual_both_20}} instead of {{=fresh_unusual_seen_20}} at twenty minutes, and {{=fresh_unusual_both_30}} instead of {{=fresh_unusual_seen_30}} at thirty.
+
+{{holds:fresh_ahead}}
+
+**What this means.** Fresher news tells us better how the road is now, not how it will be. It is worth using for a passenger at the stop, or on a bus about to enter the section. For a plan made twenty minutes ahead or more, looking harder at the section itself doesn't help. If the congestion at that time can be known better at all, it must come from somewhere else: from how such jams went on past days at the same time of day, or from the sections further along the road.
+
+**What this does not show.** We took the buses' places as known at once. In a live system the reports come late, and that would hurt the freshest news most. A bus can stay on a section because it broke down, or because our stop time is wrong, and we don't tell these from a jam. The two kinds of news enter as straight lines, one number each. And the {{=fresh_jam_known_60}} is not a promise: part of what a jam will do may not be knowable at all.

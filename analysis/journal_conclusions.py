@@ -328,6 +328,10 @@ CONCLUSIONS = {
         lambda r: all(heavy_off(r, n) > heavy_off(r, "lognormal") and heavy_off(r, n) > 2 * heavy_off(r, "two lognormals") for n in ("log Student", "log-logistic", "log-Laplace"))),
     "heavy_gammas": ("In a heavy jam, two gammas do about as well as two lognormals", "over 2.5: the average log score of a bus is less than 0.005 lower, and on the typical section the slowest 5% and 1% are not further off",
         lambda r: (v := R(r, "more_families")["by_state"]["over 2.5"]["families"]) and v["two lognormals"]["gain"] - v["two gammas"]["gain"] < 0.005 and all(heavy_off(r, "two gammas", j) <= heavy_off(r, "two lognormals", j) for j in (3, 4))),
+    "fresh_now": ("Right after a jam, the buses still on the section and whether it is growing improve the forecast for the bus that enters now, on most sections", "seen over 2.5, at lead 0: with both, the quantile loss at the 95th percentile is lower than with the mean of the last 30 minutes alone on over 80% of the sections, and over 4% lower on the typical one",
+        lambda r: (v := fresh(r, "jam")["against"]["both, nearest / seen, nearest"]) and v["better"][0][3] > 0.8 and v["change"][0][3][2] < -0.04),
+    "fresh_ahead": ("From twenty minutes ahead, fresher news about the section adds almost nothing", "after a congestion over 2.5, of 1.8 to 2.5, and over all buses, at leads of 20, 30 and 60 minutes: on the typical section the quantile loss at the 95th percentile is less than 1% lower",
+        lambda r: all(fresh(r, g)["against"]["both, nearest / seen, nearest"]["change"][i][3][2] > -0.01 for g in ("jam", "slow", "all") for i in (2, 3, 4))),
     "ahead_window": ("After a jam, the last 30 minutes say more about the slow end than a longer stretch of time", "after a congestion over 2.5, on the typical section, the quantile loss at the 95th and 99th percentile is lower for the last 30 minutes than for the last 60, and for the last 60 than for the last 120",
         lambda r: (v := just_before(r, "over 2.5")) and all(v["last 30, nearest"]["loss_of_clock"][j][2] < v["last 60, nearest"]["loss_of_clock"][j][2] < v["last 120, nearest"]["loss_of_clock"][j][2] for j in (3, 4))),
     "ahead_neighbours": ("The sections before and after add almost nothing to the ends of the distribution", "added to the section's own last 30 and 120 minutes and the time of day, they lower the quantile loss by less than 1% on the typical section, at every percentile and after every class of congestion",
@@ -735,6 +739,16 @@ NUMBERS |= {f"fits_{k}_off": seconds(lambda r, k=k: R(r, "tails_examples")["exam
 NUMBERS |= {f"fits_{k}_free": (lambda r, k=k: f"{R(r, 'tails_examples')['examples'][k]['free']:.0f}") for k in ("good", "middle", "bad")}
 NUMBERS |= {f"fits_peaks_{n}_{key}": (lambda r, level=level, key=key, d=d: f"{peaks(r, 'bad', level)[key]:.{d}f}") for n, level in (("slow", "1.8–2.2"), ("jam", "2.7–3.3")) for key, d in (("seconds", 0), ("alike", 2))}
 NUMBERS |= {f"fits_{a}_{b}_{end}_{q}": (lambda r, n=n, how=how, end=end, i=i: f"{100 * R(r, 'tails_examples')['ends'][n][how][end][i][2]:.1f}") for a, n in (("clear", "under 1"), ("jam", "over 2.5")) for b, how in (("one", "lognormal"), ("two", "two lognormals")) for end in ("early", "late") for q, i in ((1, 1), (5, 3))}
+
+
+def fresh(r, group):
+    return R(r, "jam_ahead")["groups"][group]
+
+
+FRESH = {"seen": "seen, nearest", "both": "both, nearest", "known": "known", "seen_line": "seen, own line", "trend_line": "trend, own line", "waiting_line": "waiting, own line", "both_line": "both, own line"}
+NUMBERS |= {f"fresh_{g}_{k}_{m}": percent(lambda r, g=g, w=w, i=i: 1 - fresh(r, g)["ways"][w]["loss_of_clock"][i][3][2]) for g in ("jam", "unusual", "slow", "all") for k, w in FRESH.items() for i, m in enumerate((0, 10, 20, 30, 60))}
+NUMBERS |= {f"fresh_{g}_often_{m}": percent(lambda r, g=g, i=i: fresh(r, g)["against"]["both, nearest / seen, nearest"]["better"][i][3]) for g in ("jam", "unusual") for i, m in enumerate((0, 10, 20, 30, 60))}
+NUMBERS |= {f"fresh_{g}_sections": (lambda r, g=g: f"{fresh(r, g)['sections']:,}") for g in ("jam", "unusual", "slow")} | {"fresh_jam_on": percent(lambda r: fresh(r, "jam")["on"][0])}
 
 
 def heavy_off(r, family, j=4, state="over 2.5"):

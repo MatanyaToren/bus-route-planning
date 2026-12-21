@@ -12,7 +12,7 @@ We took each section at each half hour of the day, and compared its mean travel 
 
 **Figure 3.1.** *How much the same time of day differs from one day to another. (a) The section whose days are furthest apart in its worst half hour of the day (from the 10th to the 90th percentile of the days), from the stop יוסף לישנסקי/דוד סחרוב to the stop בן גוריון/רבינוביץ. Each dot is the mean travel time of the buses in one half hour of one day. (b) The typical difference between days, in seconds, by the time of day: the standard deviation over the days of a section's mean travel time in that half hour, less what the luck of a few buses adds. The line is the typical (median) section, the shaded band holds the middle half of the sections, and a tenth of the sections are above the dashed line. (c) All the times of day at which a section is jammed on at least one day, by the share of the days on which it is. A jam is a half hour with a congestion over 1.8: the travel time of its buses divided by the section's free-road time. A half hour of a day counts when it has at least 5 buses, and a section's time of day when it has at least 20 such days. There are 3,986 sections.*
 
-<sub>Data: [same_hour](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 523ff1998880</sub>
+<sub>Data: [same_hour](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 1f2b30fc426c</sub>
 
 On most sections, not very. Even in its worst half hour of the day, the typical section differs by 16 seconds between days. But a quarter of the sections differ by more than 40 seconds then, and a tenth by more than 75. The section in (a) is the extreme case. In its worst half hour of the day, its slowest days take at least 15 minutes more than its quickest ones (the 90th percentile of the days against the 10th).
 
@@ -32,7 +32,7 @@ But that counts times of day, not jams. A single bad day puts a time of day on t
 
 **Figure 3.2.** *Of a section's jammed half hours, the share that fall at times of day that are jammed on few of the other days, and on most of them. Each section by itself; dots show the typical (median) section, thick bars the middle half of the sections and thin bars the middle 80%. Jammed is a congestion over 1.8 at the time of day on the other days. Light: all half hours over 1.8, on the 1,968 sections with at least 20 of them. Middle: the same, on only the 845 sections that have at least 20 heavy jams (over 2.5). Dark: only the heavy jams, on those same sections. A time of day counts when it has at least 20 days with at least 5 buses.*
 
-<sub>Data: [same_hour](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 523ff1998880</sub>
+<sub>Data: [same_hour](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 1f2b30fc426c</sub>
 
 Counted this way, sections differ more than anything else. Over all sections with jams, the typical one has 38% of its half hours over 1.8 at times of day that are jammed on fewer than one other day in five, and 0% at times jammed on more than half of them. On a quarter of the sections over 78% of the jams come at such unusual times, and on another quarter over 52% come at times that are usually jammed.
 
@@ -64,7 +64,7 @@ That share alone says little. A heavy jam happens in the rush hour, and an hour 
 
 **Figure 3.3.** *How often a section is jammed some hours after a jam, today and at the same time of day on other days. Each section is measured by itself; lines show the typical (median) section, and shaded bands hold the middle half of the sections. Jammed means a congestion over 1.8 in that later half hour. Dashed lines: for each jam, the share of the other days on which the same section is over 1.8 at that same later half hour (at least 10 other days), averaged over the jams of the section. (a) After a congestion over 2.5, on the 643 sections that can be measured at all four times, and after 1.8 to 2.5, on 1,436 sections. (b) After a congestion over 2.5 that was seen in the morning (7:00–10:00) or in the afternoon (14:00–19:00), on the sections seen in both: 92 after half an hour, and 86 after four hours. (c) The difference between today and the other days of panel (a), section by section, in points of percent. A level counts for a section when it has at least 20 half hours at it, on at least 10 days.*
 
-<sub>Data: [later](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code f2dc71347d38</sub>
+<sub>Data: [later](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 2a2c5aac4894</sub>
 
 On the typical section, the road is still over 1.8 half an hour after a heavy jam in 69% of the cases, after an hour in 48%, after two hours in 26%, and after four hours in 6%. At those same times of day, on the other days, the same sections are over 1.8 in 43%, 31%, 16% and 5% of the cases. So most of what looked like a jam lasting is the clock: an hour after a jam, the road would usually be busy anyway.
 

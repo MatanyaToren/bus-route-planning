@@ -12,9 +12,9 @@ Say a stretch of road is 10% slower than it is in the evening. How much of that 
 
 **Figure 4.1.** *How much of a delay on one stretch of road shows on another stretch, by how congested the first stretch is, measured with different buses on the two. A stretch is three sections in a row. The congestion of the first stretch is the travel time of other buses on it, within 10 minutes, divided by its median time in the evening (21:00 to midnight). The value is a slope: a slope of 0.5 means that when the first stretch is 10% slower than in the evening, the other is about 5% slower, so 1 means all of the delay shows and 0 none. *The next stretch* starts where the first one ends, and *the stretch before* ends where it starts. *A stretch over 8 km away* is picked at random among the stretches that far away; it can share only the city's daily rhythm. Small dots are single days (54 days); big dots and lines are the median day.*
 
-<sub>Data: [foundations](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code b941dd83c9a4</sub>
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 801752cbc5b0</sub>
 
-Quite a lot: on a clear road, 81% of it shows on the next stretch. But 62% of it also shows on a road 8 km away. Those two roads have nothing to do with each other, except that the whole city fills up in the morning and empties at night. So whatever we find for neighbours, we have to compare it with roads that are far apart.
+Quite a lot: on a clear road, 81% of it shows on the next stretch. But 60% of it also shows on a road 8 km away. Those two roads have nothing to do with each other, except that the whole city fills up in the morning and empties at night. So whatever we find for neighbours, we have to compare it with roads that are far apart.
 
 (The lines go down to the right, which looks like traffic makes roads less connected. It doesn't mean that. Here a stretch can be slow on a congested road and still be close to its usual evening time. The next figure sorts both roads by how congested they really were.)
 
@@ -76,7 +76,7 @@ This is the other half of part A: the traffic ties roads together, and not the t
 
 **Figure 4.4.** *What the time of day adds once the congestion is known. Both panels are by the congestion of the first of two sections in a row. (a) The next section's median congestion around noon and in the afternoon, divided by its median congestion in the morning at the same congestion of the first section, on the pairs that were seen at that level in both parts of the day. At 1 the part of the day makes no difference. Lines show the typical pair, and shaded bands hold the middle half of the pairs. The last points rest on few pairs: over 2.5, 43 for noon and 108 for the afternoon. (b) How well a forecast of a bus's travel time on a section does, from what is known before it, on days the forecast was not learnt on: from the half hour before of *the neighbour* (the section before it on a line), of *itself*, of *itself and the neighbour*, or from *the usual time* of that half hour of the day. Each is a straight line learnt per section on the other half of the days. The share is how much of the error above the floor it removes, against knowing nothing; the floor is the differences between buses of the same half hour, which no forecast of the half hour can remove. The buses are split by the congestion of the section's own half hour before: *clear* under 1.25, *slow* 1.25 to 1.8, *jammed* over 1.8. Dots are the typical (median) section, bars the middle half of the sections.*
 
-<sub>Data: [next_section](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 80f74dcedafa · [hour_or_before](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 65b0569a52f5</sub>
+<sub>Data: [next_section](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 80f74dcedafa · [hour_or_before](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 10b16d67d29c</sub>
 
 On the typical pair that's so. With the same congestion on the first section, the next one is within 6% of its morning value at every level. Single pairs differ more than that, in both directions. Some of it is chance, and some is real: in (b), the neighbour's half hour before removes 9% of the avoidable error on the typical section, and the usual time of the half hour 39%. So each section also has a daily pattern of its own, which its neighbour doesn't show.
 
@@ -132,7 +132,7 @@ So far we used different buses on the two sections. Now we follow one bus: if it
 
 **Figure 4.7.** *Whether a bus that is slower than the buses around it on one stretch is also slower on a later stretch, by how the road was on each. Each stretch is three sections in a row, and there is one section between the two stretches, so that they share no estimated stop time. The road on a stretch is judged from the other buses that drove it within 15 minutes: *clear* when their median time was under 0.85 of the stretch's median that day, *slow* when it was over 1.15, and *usual* in between. Each bus's log travel time is compared with that of the other buses on the same pair of stretches in the same road states that day, and the correlation is between these differences on the two stretches. Small dots are single days (54 days); the bar is the median day.*
 
-<sub>Data: [foundations](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code b941dd83c9a4</sub>
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 801752cbc5b0</sub>
 
 A little. The correlation is 0.25 when both stretches are clear and 0.14 when both are slow. So we can't tell much about a bus from how it did before, but it isn't nothing.
 
@@ -148,7 +148,7 @@ We pair each bus on a section with a different bus on the next section of the li
 
 **Figure 4.8.** *How much the deviation of one bus on a section goes together with that of a different bus on the next section, at given congestion of both. (a), (b) The pair of sections with the most bus pairs when both are jammed: from תיכון חדש רבין/דרך נמיר through דרך נמיר/ז'בוטינסקי to ת. רכבת תל אביב - סבידור/דרך נמיר. Each dot is a bus on the first section (across) and the last bus that started the next section at most 5 minutes before it (up), each in seconds longer than the average of its section in its class; at most 3,000 bus pairs are shown, drawn at random, and each panel shows the middle 99% of its buses on each axis. (c)–(e) The correlation on the typical pair of sections (the median over pairs), by the class of the first section (rows) and of the second (columns). (c) Neighbours, each bus taken off the average of its section in its class. (d) Neighbours, each bus taken off the road around it instead (the geometric mean of the other buses of its section in its window). (e) The same as (d) for sections 8 to 16 km apart with no common line. A pair of sections counts at a pair of classes when it has at least 50 bus pairs there; pairs of classes with fewer than 10 such pairs of sections are left out. Congestion is the road around each bus, from the other buses of its section within 15 minutes before or after it.*
 
-<sub>Data: [within_levels](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code c120e70702c0</sub>
+<sub>Data: [within_levels](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code ee96be4982f3</sub>
 
 When both sections are clear, or both slow, the two buses have almost nothing to do with each other: the typical correlation is 0.04 and 0.04. When both are jammed it's 0.20, against 0.01 for sections far apart. So the tie between neighbours does grow with congestion, as we guessed.
 
@@ -174,7 +174,7 @@ A typical pair can hide pairs that go up and pairs that go down. So we also look
 
 **Figure 4.9.** *Whether the tie between two neighbours' buses, at the same congestion, depends on the part of the day. Same bus pairs and deviations as Figure 4.7(c), with both sections in the same class. (a) The correlation in the morning (7:00–10:00), around noon (10:00–14:00) and in the afternoon (14:00–19:00), on the pairs of sections with at least 50 bus pairs in each part: the dot is the typical (median) pair and the bar holds the middle half of the pairs. (b) For each pair, the afternoon's correlation less the morning's, divided by its chance error (the square root of 1/n + 1/n, with n the bus pairs of each part); the bar is the standard deviation of that over pairs (1982, 1780 and 197 pairs). Grey: the same between the two halves of the days, within the morning and within the afternoon. The dotted line is 1, what chance alone would give.*
 
-<sub>Data: [within_levels](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code c120e70702c0</sub>
+<sub>Data: [within_levels](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code ee96be4982f3</sub>
 
 > **Pair by pair, the tie differs between morning and afternoon a little more than chance and other days give.** ✓ holds
 

@@ -1,9 +1,9 @@
 {
  "made": {
   "script": "analysis/bends.py",
-  "at": "2026-12-19 12:19",
-  "commit": "4a05daa",
-  "code": "8577b54f281b",
+  "at": "2026-12-21 02:47",
+  "commit": "6895599",
+  "code": "9b7ea3768ad7",
   "days": [
    "2026-09-02",
    "2026-09-03",
@@ -80,7 +80,8 @@
     1.25,
     1.8
    ],
-   "least_same_hour": 10
+   "least_same_hour": 10,
+   "least_shown": 3
   }
  },
  "result": {

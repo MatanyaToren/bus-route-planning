@@ -12,7 +12,7 @@ For each section by itself, we took all half hours in which the road had the sam
 
 **Figure 7.1.** *How long the buses take half an hour after the road had a given congestion. (a) The section with the most buses after a congestion over 2.5, from the stop תיכון חדש רבין/דרך נמיר to the stop דרך נמיר/ז'בוטינסקי: the distribution of the travel times of all buses half an hour later, by the congestion now, with the number of buses in brackets. Each distribution is scaled to the same height. (b) All sections, each measured by itself: the time that 5%, 50%, 95% and 99% of its buses stay under half an hour later, divided by the section's free-road time. Lines show the typical (median) section, and shaded bands hold the middle half of the sections. A section counts at a level when at least 200 buses came after it, on at least 10 days: 3,526 sections under 1.1, and 688 over 2.5. The congestion now is the mean time of all buses in that half hour, at least 5, divided by the free-road time.*
 
-<sub>Data: [later](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code f2dc71347d38</sub>
+<sub>Data: [later](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 2a2c5aac4894</sub>
 
 On a clear road, the typical bus half an hour later takes 1.1 times the free-road time, and one bus in twenty takes over 1.9 times. When the road is over 2.5 now, the typical one takes 2.3 times, and one in twenty over 5.4 times. In seconds, the slowest 5% are at least 213 seconds above the median on the typical section, against 55 on a clear road.
 
@@ -32,7 +32,7 @@ Both sides matter. If the bus is slow, you arrive late. If it's faster than you 
 
 **Figure 7.2.** *How two kinds of limits hold up on days they haven't seen, by the congestion half an hour before. (a) The share of buses that are later than the upper limit. (b) The share that are earlier than the lower one. If a limit is right, both are 5%. *The same margin always*: the median at that congestion, plus or minus a margin in seconds that is the same for the section at every congestion. *Limits learnt at that congestion*: the times that 5% and 95% of the section's buses stayed under, half an hour after the same congestion. Lines show the typical (median) section, and shaded bands hold the middle half of the sections.*
 
-<sub>Data: [later](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code f2dc71347d38</sub>
+<sub>Data: [later](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 2a2c5aac4894</sub>
 
 Over all buses it's right, as it must be. But half an hour after a congestion over 2.5, 16% of the buses are later than it allows, and 24% are earlier. On a clear road it's the other way: the margin is wider than it needs to be. Limits learnt at each congestion are passed by about 5% at every level. That is no finding: both halves of the days are sorted by the same congestion, known in advance, so it only shows that the two halves are alike. It is the yardstick for the fixed margin.
 
@@ -50,7 +50,7 @@ Here we ask about the bus, not the road. Two buses drive the same section a few 
 
 **Figure 7.3.** *How much two buses that follow each other on a section differ, and whether that changes with traffic. A pair is two buses on the same section in the same half hour, 2 to 10 minutes apart. The half hour must have at least 4 other buses, and these, never the two, tell how congested it is. How much two buses differ is the standard deviation of a single bus, worked out from half of the squared difference of the two. (a) By the congestion of the half hour: the other buses' time divided by the section's free-road time, the time of its quickest half hours. *As % of the free-road time*: the difference of the two times, in units of the free-road time. *As % of their own time*: the difference of their logs, which is about a share of their own time. (b) Each section that has at least 200 pairs in a jam (congestion over 1.8) and 200 on a clear road (under 1.25): how much two buses differ in a jam, divided by how much they differ on a clear road, both in logs. There are 1,265 such sections, and their *median* is 1.05. Left of 1 (*no change*), they differ less in a jam. Values beyond 0.4 and 2 are drawn at the edges.*
 
-<sub>Data: [luck](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 8f2bc76348d6</sub>
+<sub>Data: [luck](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 273a5e04d13f</sub>
 
 As a percentage it hardly changes. Two such buses differ by about 32% on a clear road and by about 35% when it takes three times as long. But a third of ten minutes is more than a third of three, so in minutes it does grow with the traffic.
 

@@ -342,6 +342,14 @@ CONCLUSIONS = {
         lambda r: all(formula_beyond(r, i, m) > 0.2 and formula_beyond(r, i, m, False) < 0.11 for i in (2, 3) for m in (60, 120))),
     "formula_unseen": ("An hour before, the jam on section 2 could not be seen on it", "for the buses that started section 2 between 16:00 and 16:30, the median of the last 30 minutes seen an hour before was below their usual",
         lambda r: (v := formula_bus(r, 2, 60, 16.0, 16.5)) and np.median(v["seen"]) < np.median(v["usual"])),
+    "length_short": ("On the typical section, most jams are over within an hour, however they are counted", "on the typical section, under half of the jams are still going 60 minutes after they started, counted with blocks of 2 buses and with blocks of 4",
+        lambda r: all(lasting_at(r, k, 60) < 0.5 for k in RULES)),
+    "length_noise": ("Counted from few buses, jams look shorter", "on the same sections, the share of jams still going after 30 minutes is at least 10 points higher with blocks of 4 buses than with blocks of 2",
+        lambda r: lasting_at(r, "four", 30) > lasting_at(r, "two", 30) + 0.1),
+    "length_mix": ("Within a section, a jam that has lasted long is only a little more likely to go on; most of the rise over all sections is the mix of sections", "on the typical section, the chance of 30 more minutes after lasting 30 or 60 minutes is less than 10 points above the section's own chance at the start, with both counts; and over all sections, the median chance after 60 minutes is more than twice that far above the median at the start",
+        lambda r: all(length_more(r, k, d, "rise") < 0.1 for k in RULES for d in (30, 60)) and length_more(r, "all", 60) - length_more(r, "all", 0) > 2 * length_more(r, "all", 60, "rise")),
+    "length_sections": ("Sections differ in how long their jams last far more than a jam's length so far changes it", "the middle half of the sections spans more than 20 points in the share of jams still going after 30 minutes, with both counts, more than twice the typical section's rise after 60 minutes",
+        lambda r: all((w := lasting_at(r, k, 30, 3) - lasting_at(r, k, 30, 1)) > 0.2 and w > 2 * length_more(r, k, 60, "rise") for k in ("two", "four"))),
     "fresh_ahead": ("From twenty minutes ahead, fresher news about the section adds almost nothing", "after a congestion over 2.5, of 1.8 to 2.5, and over all buses, at leads of 20, 30 and 60 minutes: on the typical section the quantile loss at the 95th percentile is less than 1% lower",
         lambda r: all(fresh(r, g)["against"]["both, nearest / seen, nearest"]["change"][i][3][2] > -0.01 for g in ("jam", "slow", "all") for i in (2, 3, 4))),
     "ahead_window": ("After a jam, the last 30 minutes say more about the slow end than a longer stretch of time", "after a congestion over 2.5, on the typical section, the quantile loss at the 95th and 99th percentile is lower for the last 30 minutes than for the last 60, and for the last 60 than for the last 120",
@@ -823,6 +831,47 @@ for _name, _lead, _start, _key in (("before", 60, 16.0, "seen"), ("before_usual"
     NUMBERS[f"formula_{_name}"] = lambda r, lead=_lead, start=_start, key=_key: f"{np.median(formula_bus(r, 2, lead, start, start + 0.5)[key]):.1f}"
 NUMBERS |= {"formula_own_b_10": lambda r: f"{formula(r)['carry']['stretch'][str(formula(r)['keys'][1])]['10']['b']:.2f}"}
 NUMBERS |= {f"formula_own_{k}": (lambda r, k=k: f"{formula(r)['carry']['stretch'][str(formula(r)['keys'][1])]['10'][k][-1]:.1f}") for k in ("seen", "bus")}
+
+
+def length(r, rule):
+    """jam_length, counted with blocks of 2 buses or more on all sections (all), on the sections of the check (two), or with blocks of 4 or more (four)."""
+    m = R(r, "jam_length")
+    return {"all": m, "two": m["check_same"], "four": m["check"]}[rule]
+
+
+def lasting_at(r, rule, minutes, j=2):
+    return np.array(length(r, rule)["lasting"])[j, minutes // 10]
+
+
+def length_more(r, rule, d, key="more", j=2):
+    return np.array(length(r, rule)[key]["30"])[j, R(r, "jam_length")["lasted"].index(d)]
+
+
+def length_example(r, i):
+    m = R(r, "jam_length")
+    return m["examples"][str(m["examples_order"][i - 1])]
+
+
+RULES = ("all", "two", "four")
+NUMBERS |= {f"length_sections_{k}": (lambda r, k=k: f"{length(r, k)['sections']:,}") for k in RULES}
+NUMBERS |= {f"length_jams_{k}": (lambda r, k=k: f"{length(r, k)['all_jams']:,}") for k in RULES}
+NUMBERS |= {f"length_still_{k}_{t}": percent(lambda r, k=k, t=t: lasting_at(r, k, t)) for k in RULES for t in (10, 30, 60, 120)}
+NUMBERS |= {f"length_still_{k}_30_q{q}": percent(lambda r, k=k, j=j: lasting_at(r, k, 30, j)) for k in RULES for q, j in ((1, 1), (3, 3))}
+NUMBERS |= {f"length_ended_{k}": percent(lambda r, k=k: length(r, k)["ended"][2]) for k in RULES}
+NUMBERS |= {f"length_median_{k}": (lambda r, k=k: f"{length(r, k)['median'][2]:.0f}") for k in RULES}
+NUMBERS |= {f"length_more_{k}_{d}": percent(lambda r, k=k, d=d: length_more(r, k, d)) for k in RULES for d in (0, 30, 60, 120)}
+NUMBERS |= {f"length_more_sections_{k}_{d}": (lambda r, k=k, d=d: f"{length(r, k)['more_sections']['30'][R(r, 'jam_length')['lasted'].index(d)]:,}") for k in RULES for d in (0, 30, 60, 120)}
+points = lambda v: f"{int(round(100 * v))}".replace("-", "−")
+NUMBERS |= {f"length_rise_{k}_{d}": (lambda r, k=k, d=d: points(length_more(r, k, d, "rise"))) for k in RULES for d in (30, 60, 120)}
+NUMBERS |= {f"length_rise_{k}_60_q{q}": (lambda r, k=k, j=j: points(length_more(r, k, 60, "rise", j))) for k in RULES for q, j in ((1, 1), (3, 3))}
+NUMBERS |= {f"length_rise_positive_{k}_60": percent(lambda r, k=k: length(r, k)["rise_positive"]["30"][R(r, "jam_length")["lasted"].index(60)]) for k in RULES}
+NUMBERS |= {f"length_k_{k}": (lambda r, k=k: f"{length(r, k)['k'][2]:.2f}") for k in RULES}
+NUMBERS |= {f"length_k_under_{k}": percent(lambda r, k=k: length(r, k)["k_under_1"]) for k in RULES}
+NUMBERS |= {f"length_parts_sections_{k}": (lambda r, k=k: f"{length(r, k)['parts_sections']:,}") for k in RULES}
+NUMBERS |= {f"length_{n}_{k}_{t}": percent(lambda r, k=k, n=n, t=t: np.array(length(r, k)["parts"][n])[2, t // 10]) for k in RULES for n in ("morning", "afternoon") for t in (30, 60, 120)}
+NUMBERS |= {f"length_example_{i}_{t}": percent(lambda r, i=i, t=t: length_example(r, i)["lasting"][t // 10]) for i in (1, 2, 3) for t in (30, 60)}
+NUMBERS |= {f"length_example_{i}_jams": (lambda r, i=i: str(length_example(r, i)["jams"])) for i in (1, 2, 3)}
+NUMBERS |= {f"length_example_{i}_median": (lambda r, i=i: f"{length_example(r, i)['median']:.0f}") for i in (1, 2, 3)}
 
 
 def heavy_off(r, family, j=4, state="over 2.5"):

@@ -1807,6 +1807,30 @@ def formula_days(m):
     return fig
 
 
+@figure("jam-length", "jam_length")
+def jam_length(m):
+    fig, (a, b, c) = plt.subplots(1, 3, figsize=(14, 4.2))
+    t, lasted = np.array(m["times"]), np.array(m["lasted"])
+    shown = t <= 180
+    rules = ((m["check_same"], JAM, "blocks of 2 buses or more"), (m["check"], RED, "blocks of 4 buses or more"))
+    for o, color, label in rules:
+        q = np.array(o["lasting"])
+        a.fill_between(t[shown], q[1, shown], q[3, shown], color=color, alpha=0.15, lw=0), a.plot(t[shown], q[2, shown], "-", color=color, lw=1.8, label=label)
+        r = np.array(o["rise"]["30"])
+        b.fill_between(lasted, 100 * r[1], 100 * r[3], color=color, alpha=0.15, lw=0), b.plot(lasted, 100 * r[2], "o-", color=color, ms=5, mec=PAPER, label=label)
+    a.set_ylim(0, 1), a.set_xlim(0, 180), a.set_xticks(range(0, 181, 30)), a.legend(loc="upper right", fontsize=8.5)
+    panel(a, "a", "How long jams last", "minutes since the jam started", "share of jams still going")
+    b.axhline(0, color=INK, lw=0.7), b.set_xticks(lasted), b.legend(loc="upper left", fontsize=8.5)
+    panel(b, "b", "Does a long jam go on longer?", "minutes the jam has lasted", "chance of 30 more minutes,\nagainst the start of the jam (points)")
+    for i, (key, color) in enumerate(zip(m["examples_order"], (GREY, MIDDLE, JAM))):
+        v = m["examples"].get(str(key))
+        if v is not None:
+            c.plot(t[shown], np.array(v["lasting"])[shown], "-", color=color, lw=1.8, label=f"section {i + 1} ({v['jams']} jams)")
+    c.set_ylim(0, 1), c.set_xlim(0, 180), c.set_xticks(range(0, 181, 30)), c.legend(loc="upper right", fontsize=8.5)
+    panel(c, "c", "Three sections of one street", "minutes since the jam started", "share of jams still going")
+    return fig
+
+
 @figure("still-on-drawing")
 def still_on_drawing():
     fig, ax = plt.subplots(figsize=(9, 2.3))

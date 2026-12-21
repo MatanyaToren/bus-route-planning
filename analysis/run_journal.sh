@@ -19,6 +19,7 @@ LIMIT=14G bash analysis/run.sh tails_examples
 LIMIT=16G bash analysis/run.sh lead_time
 LIMIT=16G bash analysis/run.sh jam_ahead
 LIMIT=16G bash analysis/run.sh formula_day
+LIMIT=16G bash analysis/run.sh jam_length
 LIMIT=12G bash analysis/run.sh tail_shape
 LIMIT=16G bash analysis/run.sh more_families
 bash analysis/run.sh journal

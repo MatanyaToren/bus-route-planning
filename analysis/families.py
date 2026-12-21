@@ -164,7 +164,7 @@ def tasks(k, days):
     good = good.filter(pl.len().over("key") >= 2)
     picked = good["key"].unique().sort()
     picked = picked.sample(min(len(picked), MOST_STRETCHES), seed=2)
-    r = r.join(good.filter(pl.col("key").is_in(picked.implode())), on=["key", "hour"], how="semi").sort("key", "hour", "day")
+    r = r.join(good.filter(pl.col("key").is_in(picked.implode())), on=["key", "hour"], how="semi").sort("key", "hour", "day", "minute", "t")
     for (key, hour), g in r.group_by("key", "hour", maintain_order=True):
         t, half, now = g["t"].to_numpy().astype(float), g["half"].to_numpy(), float(g["now"].median())
         a, b = t[half == 0], t[half == 1]

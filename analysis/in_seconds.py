@@ -72,7 +72,7 @@ def main():
             r = piece(k, p, days)
             in_seconds = r.with_columns(x=pl.col("seconds"))
             about.append(r.group_by("key").agg(metres=pl.col("metres").median().cast(pl.Float64), median_s=pl.col("t").median().cast(pl.Float64)))
-            seconds.append(r.sample(fraction=0.02, seed=0)["t"])
+            seconds.append(r.filter(pl.col("ride").hash(0) % 50 == 0)["t"])  # one ride in fifty, the same ones in every run
             for i in range(BLOCKS + 1):
                 take = lambda v: v if i == 0 else v.filter(pl.col("day") % BLOCKS != i - 1)
                 log = parts(take(r))
@@ -84,7 +84,7 @@ def main():
         for unit, s in slots.items():
             s = [pl.concat(v) for v in s]
             each = [by_key(v) for v in s]
-            each = with_error(each[0], each[1:], "bus").join(pl.concat(about), on="key")
+            each = with_error(each[0], each[1:], "bus").join(pl.concat(about), on="key").sort("key")
             known = each.filter(pl.col("bus_error") <= KNOWN)
             row = out[str(k)][unit] = {"all": with_errors(s), "by_usual": {name: with_errors(s, lambda t: t.filter(pl.col("usual").is_between(a, b, closed="left"))) for name, a, b in zip(USUAL_NAMES, [0, *USUAL], [*USUAL, 99])}}
             print(f"{k} sections, {unit}: " + ", ".join(f"{n} {row['all'][f'{n}_share'][0]:.1%} ±{row['all'][f'{n}_share'][1]:.1%}" for n in ("hour", "day", "within", "bus")) + f"; spread of a bus {row['all']['bus'][0] ** 0.5:.3g}, of all {row['all']['total'][0] ** 0.5:.3g}")
@@ -94,13 +94,13 @@ def main():
             row["quantiles"] = {c: np.quantile(known[c], (0.05, 0.25, 0.5, 0.75, 0.95)) for c in NAMES}
             print(f"  {len(known):,} of {len(each):,} sections known; each by itself, 5% 25% 50% 75% 95%: " + "; ".join(f"{c} " + " ".join(f"{q:.0%}" for q in row["quantiles"][c]) for c in NAMES), flush=True)
             both = [road_today(v, False).join(road_today(v, True), on="key") for v in s]
-            both = with_error(both[0], both[1:], "clear", "jam")
+            both = with_error(both[0], both[1:], "clear", "jam").sort("key")
             sure = both.filter(pl.col("clear_error") <= 2 * KNOWN, pl.col("jam_error") <= 2 * KNOWN)
             row["same_section"] = {"sections": len(both), **{c: sure[c].to_numpy().round(3) for c in ("clear", "jam", "clear_error", "jam_error")}}
             print(f"  the road today on the same {len(sure)} of {len(both)} sections: clear {sure['clear'].median():.0%}, jammed {sure['jam'].median():.0%}; larger when jammed on {(sure['jam'] > sure['clear']).mean():.0%}", flush=True)
             if unit == "seconds":
                 grow = [slopes(v, pl.concat(m)) for v, m in zip(s, means)]
-                grow = with_error(grow[0], grow[1:], "slope")
+                grow = with_error(grow[0], grow[1:], "slope").sort("key")
                 sure = grow.filter(pl.col("slope_error") <= 0.2)
                 row["slopes"] = {"sections": len(grow), "known": len(sure), "slope": sure["slope"].to_numpy().round(3), "error": sure["slope_error"].to_numpy().round(3), "quantiles": np.quantile(sure["slope"], (0.05, 0.25, 0.5, 0.75, 0.95))}
                 points, row["examples"] = s[0].join(pl.concat(means[0]), on=["key", "bin"]).filter(pl.col("pairs") >= LEAST_PAIRS), []

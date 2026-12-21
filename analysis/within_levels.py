@@ -40,15 +40,16 @@ def buses(days):
         r = stretches.prepare(stretches.read(1, days, b, ["ride", "start_s", "bin", "t"]), len(days)).collect()
         r = stretches.around(r).filter(pl.col("road_now").is_not_null())
         r = r.with_columns(c=pl.col("road_now").cut(CLASSES).to_physical().cast(pl.Int8), part=part_of_day(pl.col("bin")))
-        out.append(r.select("key", "day", "half", "start_s", "c", "part", s=(pl.col("x") - pl.col("x").mean().over("key", "c")).cast(pl.Float32), l=(pl.col("lx") - pl.col("lx").mean().over("key", "c")).cast(pl.Float32),
+        out.append(r.select("key", "ride", "day", "half", "start_s", "c", "part", s=(pl.col("x") - pl.col("x").mean().over("key", "c")).cast(pl.Float32), l=(pl.col("lx") - pl.col("lx").mean().over("key", "c")).cast(pl.Float32),
                           ls=(pl.col("x") - (pl.col("road_now").log() + pl.col("free")).exp()).cast(pl.Float32)))
     return pl.concat(out)
 
 
 def bus_pairs(every, pairs):
-    """Each bus on the first section with the last bus that started the second one at most WINDOW minutes before it."""
-    first = every.join(pairs.select("a", "b"), left_on="key", right_on="a").sort("start_s")
-    second = every.select(b="key", day="day", start_s="start_s", cb="c", sb="s", lb="l", lsb="ls").sort("start_s")
+    """Each bus on the first section with the last bus that started the second one at most WINDOW minutes before it. Buses that start in the
+    same second are put in the order of their ride numbers, so that every run picks the same one."""
+    first = every.join(pairs.select("a", "b"), left_on="key", right_on="a").sort("start_s", "ride", "key", "b")
+    second = every.sort("start_s", "ride", "key").select(b="key", day="day", start_s="start_s", cb="c", sb="s", lb="l", lsb="ls")
     j = first.join_asof(second, on="start_s", by=["b", "day"], strategy="backward", tolerance=60.0 * WINDOW)
     return j.filter(pl.col("cb").is_not_null()).select(a="key", b="b", ca="c", cb="cb", half="half", part="part", s="s", sb="sb", l="l", lb="lb", ls="ls", lsb="lsb")
 

@@ -37,8 +37,8 @@ def compare(rng, stretch, pairs):
 
 
 def measure(day):
-    rng = np.random.default_rng(1)
-    rides = stretches(day).with_columns(evening=pl.col("h").is_in([21, 22, 23]))
+    rng = np.random.default_rng(1)  # draws the far stretches from the list of stretches, so that list must have a fixed order
+    rides = stretches(day).sort("key").with_columns(evening=pl.col("h").is_in([21, 22, 23]))
     rides = rides.filter(pl.len().over("key") >= 150, pl.col("evening").sum().over("key") >= 12)
     rides = rides.with_columns(c=pl.col("x") - pl.col("x").filter(pl.col("evening")).median().over("key"), group=pl.col("ride").hash(7) % 4)
     stretch, starting = {}, {}

@@ -16,7 +16,7 @@ A single line doesn't run often enough to tell us much about a road at a given t
 
 **Figure 2.2.** *How many bus lines drive each section in a day. *Sections*: the share of all sections that have that many lines. *Buses*: the share of all buses that drove those sections, counting a bus once for each section it drove. Sections with 10 lines or more are counted together. Each share is the average over the 54 days.*
 
-<sub>Data: [foundations](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 801752cbc5b0</sub>
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code cec2731afbb4</sub>
 
 64% of the sections have two lines or more, and 91% of the buses drive on those.
 
@@ -32,19 +32,19 @@ To compare them, we need to know how congested the road was when a bus drove it.
 
 **Figure 2.3.** *Travel times of the buses on one section, sorted in three different ways. The section runs from the stop יגאל אלון/דרך השלום to the stop יגאל אלון/קרמנצקי, on Aluf Sade Street, and is 453 m long. It had 30,115 buses in half hours with at least 4 buses. Each ridge is a histogram of the travel times of the buses in one row, all drawn to the same scale; the slowest 1.5% of the buses are beyond the right edge. The black mark on each ridge is its median, and the grey number is how many buses it has. (a) Rows by hour of the day, in two-hour steps. (b) Rows by the typical travel time of the other buses on the section in the same half hour of the same day, in six rows with equal numbers of buses; darker means slower other buses. (c) Rows by line, for the six lines with the most buses, at all hours together.*
 
-<sub>Data: [one_section](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 869df508d758</sub>
+<sub>Data: [one_section](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 613365946fab</sub>
 
 ![Figure 2.4. The travel time of a bus, as a multiple of its section's free-road time, by hour of the day and by congestion, with the buses of all sections together](figures/hour-and-state.png)
 
 **Figure 2.4.** *The travel time of a bus, as a multiple of its section's free-road time, by hour of the day and by congestion, with the buses of all sections together. The line is the median bus; the dark band holds the *middle half of the buses* (25th to 75th percentile), and the light band *90% of the buses* (5th to 95th percentile). The dotted line at 1 is the free-road time. The free-road time of a section is its typical travel time in its quickest tenth of the half hours of the day. Congestion is the typical travel time of the other buses on the same section in the same half hour of the same day, divided by the section's free-road time. (a) By the hour in which the bus drove the section. (b) By congestion, in seven classes (under 1, 1 to 1.1, 1.1 to 1.25, 1.25 to 1.5, 1.5 to 1.8, 1.8 to 2.5, over 2.5), each placed at the average congestion of its buses. *As slow as the other buses*: on this dashed line a bus takes exactly as long as the other buses of its half hour.*
 
-<sub>Data: [one_section](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 869df508d758</sub>
+<sub>Data: [one_section](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 613365946fab</sub>
 
 ![Figure 2.5. The travel time of a bus by congestion and time of day at once, with the buses of all sections together](figures/hour-or-state.png)
 
 **Figure 2.5.** *The travel time of a bus by congestion and time of day at once, with the buses of all sections together. Each colour is one part of the day. Only half hours with at least 8 other buses count, so that the congestion is well known, and a part of the day at one class of congestion is shown only when it has at least 3,000 buses. Congestion is the typical travel time of the other buses on the same section in the same half hour of the same day, divided by the section's free-road time. The free-road time of a section is its typical travel time in its quickest tenth of the half hours of the day. (a) The dot is the median travel time, as a multiple of the free-road time, and the vertical line holds 90% of the buses (5th to 95th percentile). The colours are set slightly apart so that they don't hide each other. (b) How wide the range in (a) is: its 95th percentile divided by its 5th. A value of 3 means that the slow end of the range takes three times as long as the fast end.*
 
-<sub>Data: [one_section](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 869df508d758</sub>
+<sub>Data: [one_section](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 613365946fab</sub>
 
 The median changes by 41% between the fastest and the slowest hour. But once we compare roads that are equally congested, morning, midday and afternoon are within 3% of each other.
 
@@ -110,13 +110,13 @@ That is all this comparison can show. The half hours were picked because they we
 
 **Figure 2.8.** *How much of the bus traffic meets each level of congestion, through the day. For every half hour of the day, the bands give the share of the buses on all sections whose congestion was in each class, stacked; darker is more congested. Here the congestion of a section in a half hour of a day is the typical travel time of all its buses then, divided by the section's free-road time, and it is counted only where at least 3 buses drove the section in that half hour. The free-road time of a section is its typical travel time in its quickest tenth of the half hours of the day. The shares are taken over all 54 days together.*
 
-<sub>Data: [foundations](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 801752cbc5b0</sub>
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code cec2731afbb4</sub>
 
 ![Figure 2.9. The usual congestion on each section at three times of the day: (a) the half hour from 6:30, (b) from 8:30, (c) from 17:00](figures/map.png)
 
 **Figure 2.9.** *The usual congestion on each section at three times of the day: (a) the half hour from 6:30, (b) from 8:30, (c) from 17:00. Each line is a section, drawn along its road, with north up. The usual congestion of a section in a half hour is its typical travel time in that half hour, averaged over the days with each day counting the same, divided by its free-road time. The free-road time of a section is its typical travel time in its quickest tenth of the half hours of the day. Sections with 2 or more are drawn in the darkest colour. Only sections with at least 2 buses in the half hour on an average day are drawn.*
 
-<sub>Data: [foundations](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 801752cbc5b0</sub>
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code cec2731afbb4</sub>
 
 ### Does a road stay the same for a while?
 
@@ -126,7 +126,7 @@ It would make life easier if a road were simply "jammed" from three to five and 
 
 **Figure 2.10.** *How much two buses on the same stretch of road on the same day differ in travel time, by how far apart in time they drove it. A stretch here is three sections in a row, from 1.2 to 5 km of road, on days when at least 100 buses drove it; the first stop of a line is left out, because waiting there is not driving. For every pair of buses on the same stretch and day, we took the difference of the logarithms of their travel times, and averaged half its square within classes of time between the two buses (0–5, 5–10, 10–20, 20–30, 30–45, 45–60, 60–90, 90–120 and 120–180 minutes), first on each stretch, skipping classes with fewer than 20 pairs there, and then over the stretches. The square root of that average, written as a percentage, is the *typical difference*: if two buses each scatter by 20% around the same value, it is 20%. Each point is placed at the middle of its class. *One day*: each of the 54 days. *Median day*: the median over those days.*
 
-<sub>Data: [foundations](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 801752cbc5b0</sub>
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code cec2731afbb4</sub>
 
 That's not what happens. Buses less than five minutes apart typically differ by 20%. The longer the time between them, the more they differ, up to 29% for buses almost two hours apart. The road keeps changing all the time.
 
@@ -134,7 +134,7 @@ That's not what happens. Buses less than five minutes apart typically differ by 
 
 **Figure 2.11.** *The travel time of every bus that drove one stretch of road on 15 December 2026, by the time it started the stretch. The stretch is three sections in a row on Aluf Sade Street, from the stop אלוף שדה/כורזין to the stop מסוף אלוף שדה, and is 1,925 m long. Each dot is one bus.*
 
-<sub>Data: [foundations](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 801752cbc5b0</sub>
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code cec2731afbb4</sub>
 
 If you put all the buses from 15:00 to 19:00 in one histogram you get two peaks, and it looks like there are two kinds of buses. Plotted in order, you can see it's one road that jams and then clears.
 
@@ -142,21 +142,21 @@ If you put all the buses from 15:00 to 19:00 in one histogram you get two peaks,
 
 We put all the lines on a section together. That's only fair if they take about the same time. But a line can be full in one direction in the morning and nearly empty in the afternoon, so it may be slow on a section at one hour and quick at another. So we compare a line with the other buses on the same section in the same half hour of the same day, and keep its difference for every half hour of the day separately.
 
-A line will always look a little slower or faster just by chance. To see what's real, we work it out twice, on two halves of the days (every other day), and compare the same line on the same section at the same half hour. Chance in one half has nothing to do with chance in the other, so whatever the two halves have in common is real. (Precisely: the covariance of the two halves is the variance of the true differences.) We do this for each section by itself. A line counts at a half hour when it has at least 5 buses there in each half of the days, and a section counts when it has at least 10 such lines and half hours. That leaves 4,704 sections.
+A line will always look a little slower or faster just by chance. To see what's real, we work it out twice, on two halves of the days (every other day), and compare the same line on the same section at the same half hour. Chance in one half has nothing to do with chance in the other, so whatever the two halves have in common is real. (Precisely: the covariance of the two halves is the variance of the true differences.) We do this for each section by itself, and only in half hours with buses of at least two lines: where a line drives alone, there is no other line to compare it with. A line counts at a half hour when it has at least 5 buses there in each half of the days, and a section counts when it has at least 10 such lines and half hours. That leaves 4,493 sections.
 
 ![Figure 2.12. How much slower than the other buses one line is on one section, by half hour of the day, measured separately on two halves of the days](figures/line-example.png)
 
 **Figure 2.12.** *How much slower than the other buses one line is on one section, by half hour of the day, measured separately on two halves of the days. It is line 5 from the stop הרכבת/המסגר to the stop הרכבת/סלומון, the line and section where the two halves agree most clearly. Each point is the average, over the days of one half, of how many seconds longer the line's buses took than the other buses of the same section in the same half hour of the same day. The days are numbered in date order: *days 1, 3, 5, …* are one half, and *days 2, 4, 6, …* the other. A half hour is shown when the line has at least 5 buses there in each half.*
 
-<sub>Data: [lines](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 0052b2b762bb</sub>
+<sub>Data: [lines](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code c290836ca96d</sub>
 
 In that example the line is much slower than the others until about two in the afternoon, and a little quicker after that. Both halves of the days show it. One average over the whole day would hide the change.
 
 ![Figure 2.13. How much the lines on a section differ from each other, measured on each section by itself](figures/lines.png)
 
-**Figure 2.13.** *How much the lines on a section differ from each other, measured on each section by itself. A line's difference is how many seconds longer its buses take than the other buses of the same section in the same half hour of the same day, averaged over the days. The days are numbered in date order; the odd-numbered days form one half and the even-numbered days the other. A line counts at a half hour of the day when it has at least 5 buses there in each half, and a section counts when it has at least 10 such lines and half hours. (a) Each dot is one line on one section at one half hour of the day, with its difference on one half of the days against its difference on the other half. The dots are 4,000 drawn at random from the 622,672 there are, and those beyond 60 s are outside the frame. Chance makes the two halves disagree, so whatever they have in common is real. (b) For each of the 4,704 sections, the typical size of the real differences between its lines: the square root of the covariance of the two halves. *At one half hour*: a line's difference at one half hour of the day; median over the sections 6 s. *Averaged over the day*: each line's differences averaged over all its half hours; median 4 s. *Added by the half hour*: how far a line's difference at one half hour is from its own average over the day; median 4 s. Where the two halves disagree more than they agree, no real difference is seen, and the size is drawn below 0. Sizes below −4 s or above 40 s are counted in the first or the last bar.*
+**Figure 2.13.** *How much the lines on a section differ from each other, measured on each section by itself. A line's difference is how many seconds longer its buses take than the other buses of the same section in the same half hour of the same day, averaged over the days. The days are numbered in date order; the odd-numbered days form one half and the even-numbered days the other. A line counts at a half hour of the day when it has at least 5 buses there in each half, and a section counts when it has at least 10 such lines and half hours. (a) Each dot is one line on one section at one half hour of the day, with its difference on one half of the days against its difference on the other half. The dots are 4,000 drawn at random from the 618,327 there are, and those beyond 60 s are outside the frame. Chance makes the two halves disagree, so whatever they have in common is real. (b) For each of the 4,493 sections, the typical size of the real differences between its lines: the square root of the covariance of the two halves. *At one half hour*: a line's difference at one half hour of the day; median over the sections 6 s. *Averaged over the day*: each line's differences averaged over all its half hours; median 4 s. *Added by the half hour*: how far a line's difference at one half hour is from its own average over the day; median 4 s. Where the two halves disagree more than they agree, no real difference is seen, and the size is drawn below 0. Sizes below −4 s or above 40 s are counted in the first or the last bar.*
 
-<sub>Data: [lines](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 0052b2b762bb</sub>
+<sub>Data: [lines](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code c290836ca96d</sub>
 
 On the typical section, lines differ by about 6 seconds at the same half hour (8%). Averaged over the day it's only 4 seconds, because a line that is slow at one hour is often quick at another. What the half hour adds to a line's average is 4 seconds on the typical section. Sections differ here too: on a quarter of them lines differ by less than 4 seconds at the same half hour, and on another quarter by more than 9.
 
@@ -164,7 +164,7 @@ On the typical section, lines differ by about 6 seconds at the same half hour (8
 
 > **How a line differs depends on the time of day.** ✓ holds
 
-It's still small next to how much single buses differ. On the typical section, the line at that half hour accounts for 4.2% of the variance between buses, and on three quarters of the sections for less than 7.6%. So we keep putting lines together, but a forecast for one bus should know its line and the hour ([2.8](#28-what-makes-one-bus-slower-than-the-next)).
+It's still small next to how much single buses differ. On the typical section, the line at that half hour accounts for 4.4% of the variance between buses, and on three quarters of the sections for less than 7.9%. So we keep putting lines together, but a forecast for one bus should know its line and the hour ([2.8](#28-what-makes-one-bus-slower-than-the-next)).
 
 We don't know why some lines are slower. How full they are is the obvious guess, and it would explain why it changes with the hour, but we haven't checked.
 
@@ -178,7 +178,7 @@ We tried eleven kinds of distributions on 700 busy sections. A section can be cl
 
 **Figure 2.14.** *Travel times on two sections, each at three levels of congestion, with three distributions fitted to them. (a)–(c) A typical section, 198 m long, at a congestion of under 1.1, 1.25–1.5 and 1.8–2.5, with 4,693, 5,506 and 638 buses. (d)–(f) The busiest section, 356 m long, at a congestion of under 1.1, 1.5–1.8 and over 2.5, with 14,993, 7,982 and 1,962 buses. The typical section is the one where a single lognormal falls short of a smoothed histogram by the median amount among all sections. Each title gives the congestion. Bars are a histogram of the travel times of all buses that met that congestion on the section, over all days and times of day, in 4-second bins. Lines are distributions fitted to the buses of every other day: *one lognormal*, a mixture of *two lognormals*, and the *normal* distribution. Each panel ends a little beyond the slowest 1% of its buses. The congestion a bus meets is how slow the other buses of the same half hour of that day were: their typical travel time divided by the section's free-road time, the time of its quickest half hours.*
 
-<sub>Data: [families](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code d3b32d4d8336</sub>
+<sub>Data: [families](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 934624e272f1</sub>
 
 You can see the problem right away. A single lognormal has one peak with a smooth slow side, and some of these histograms have a sharp peak of quick buses and then a long shoulder of slower ones. A mix of two lognormals follows them much better.
 
@@ -188,7 +188,7 @@ How well does each one do overall? We take the share of buses that took less tha
 
 **Figure 2.15.** *How far each distribution is from the buses of the days it was not fitted to, by congestion. A case is one section, or one stretch of sections, at one level of congestion, over all days and times of day: (a) 2,745 cases on 700 single sections, (b) 1,858 cases on 538 stretches of three sections in a row. Each distribution is fitted to the buses of every other day. Its error is the largest difference, over all travel times, between the share of the other days' buses that took less than that time and the share that the distribution gives, in percentage points; 0 would be perfect. Each dot is the median case at that congestion, from light (clear) to dark (jammed). The *smoothed histogram* uses no distribution at all, only the smoothed histogram of the fitting days (the text calls it "no family"); it shows how close the two halves of the days can come to each other. Rows are sorted by their error in (a), the best at the top. A case needs at least 250 buses on each half of the days. The congestion a bus meets is how slow the other buses of the same half hour of that day were: their typical travel time divided by the section's free-road time, the time of its quickest half hours.*
 
-<sub>Data: [families](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code d3b32d4d8336</sub>
+<sub>Data: [families](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 934624e272f1</sub>
 
 | Largest error, in points of % | Clear road (under 1.1) | Heavy jam (over 2.5) |
 |---|--:|--:|
@@ -202,7 +202,7 @@ That score looks for the largest gap between the two curves, and that is almost 
 
 **Figure 2.16.** *How many seconds off each distribution puts the start of the fastest 1% and 5% and of the slowest 5% and 1% of the buses, on the days it wasn't fitted to, on single sections, by congestion. Each point is the typical (median) case at that congestion; a case is one section at one level of congestion, as in the figure above. *The fitting days' own*: the percentile of the fitting days' buses themselves, against that of the other days.*
 
-<sub>Data: [families](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code d3b32d4d8336</sub>
+<sub>Data: [families](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 934624e272f1</sub>
 
 Two lognormals stay close to that yardstick at every level and at both ends. In a heavy jam they put the start of the slowest 5% 22 seconds off on the typical section, against 18 for the fitting days' own buses, and the slowest 1% 67 against 66. One lognormal is 44 and 97 seconds off there. At the fast end in a jam it's 4 seconds for two lognormals, 8 for one, and 5 for the days' own.
 
@@ -214,7 +214,7 @@ Note how large the yardstick itself is in a jam: where the slowest 1% begin diff
 
 So at every level of congestion, two lognormals do about as well as the data allow, in the middle and at the ends. One lognormal is a rough description, and in a jam it gets the slow end wrong.
 
-Every distribution is further off in a jam, and so is the histogram. That's mostly because we have fewer buses there. When we take exactly 250 buses to fit and 250 to judge in every case, the histogram's error only goes from 6.5 on a clear road to 7.8 in a heavy jam.
+Every distribution is further off in a jam, and so is the histogram. That's mostly because we have fewer buses there. When we take exactly 250 buses to fit and 250 to judge in every case, the histogram's error only goes from 6.5 on a clear road to 8.2 in a heavy jam.
 
 > **Two lognormals mixed together describe the travel times about as well as anything could, at every level of congestion, in the middle and at both ends.** ✓ holds
 
@@ -230,9 +230,9 @@ It's not fair to compare the two directly. One hour of the day has fewer buses t
 
 **Figure 2.17.** *How often the buses on one section form two groups rather than one, by level of congestion. Each point is the share of cases where a mixture of two lognormal distributions fits the travel times clearly better than a single lognormal. *By hour of the day*: each hour taken by itself, over all days, placed at the typical congestion of that hour, with 250 buses for fitting and as many for judging. *By congestion, any hour*: all the half hours at one level of congestion taken together, whatever their hour, with the same numbers of buses. *By congestion, all buses*: each level of congestion with all of its buses, as in the rest of this section. If the first line were much lower than the second, taking one hour at a time would remove the second group.*
 
-<sub>Data: [families](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code d3b32d4d8336 · [families_hour_250](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code d3b32d4d8336 · [families_state_250](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code d3b32d4d8336</sub>
+<sub>Data: [families](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 934624e272f1 · [families_hour_250](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 934624e272f1 · [families_state_250](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 934624e272f1</sub>
 
-Taking one hour at a time doesn't get rid of the second group. With as many buses both ways, it's clearly there in 23% of the hours on a nearly free road and in 30% at a congestion of 1.8 to 2.5. Split by congestion it's 18% and 24%, so if anything a little less often. With all the buses at a level of congestion we see it in about half of the cases or more, because more buses show a second group more easily.
+Taking one hour at a time doesn't get rid of the second group. With as many buses both ways, it's clearly there in 22% of the hours on a nearly free road and in 28% at a congestion of 1.8 to 2.5. Split by congestion it's 18% and 20%, so if anything a little less often. With all the buses at a level of congestion we see it in about half of the cases or more, because more buses show a second group more easily.
 
 > **Taking one hour of the day at a time doesn't remove the second group of buses.** ✓ holds
 
@@ -246,7 +246,7 @@ If a distribution says that only 1% of the buses are faster than some time, is t
 
 **Figure 2.18.** *How many buses are really beyond the limits that a distribution gives, on the days it was not fitted to, on single sections, by congestion. (a) The share of buses faster than the distribution's limit for the fastest 5%; (b) the share slower than its limit for the slowest 5%; (c), (d) the same for the fastest and the slowest 1%. A perfect distribution gives the dashed line (*where it should be*). *One lognormal*, a mixture of *two lognormals* and the *normal* distribution are fitted to the buses of every other day and judged on the days between. A case is one section at one level of congestion, over all days and times of day. Each dot is the share over all cases at that congestion, each case weighted by its number of buses. Each vertical line holds 80% of the cases, from the 10th to the 90th percentile; lines that reach the top of a panel go on beyond it. The congestion a bus meets is how slow the other buses of the same half hour of that day were: their typical travel time divided by the section's free-road time, the time of its quickest half hours.*
 
-<sub>Data: [families](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code d3b32d4d8336</sub>
+<sub>Data: [families](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 934624e272f1</sub>
 
 At the slow end, one lognormal isn't bad on average: 3.2 to 5.2% of the buses are slower than its limit for the slowest 5%. But in a heavy jam that limit itself is typically 44 seconds off, against 22 for two lognormals.
 
@@ -268,7 +268,7 @@ The median goes up with traffic, of course. What happens to the rest of the shap
 
 **Figure 2.19.** *How the shape of the distribution of travel times changes with congestion, on single sections and on three sections in a row. All three measures are of the logarithm of the travel time, leaving out the rare buses that are extremely far from the median. (a) The spread: the standard deviation of the log travel time, shown as the percentage it means, that is how much slower than the median a bus one standard deviation above it is. On the typical single section it goes from 0.32 in logs, or 38%, at a congestion under 1.1 to 0.45 in logs, or 57%, over 2.5. (b) The skewness: above 0, the slow side is longer than the fast side. (c) The excess kurtosis: above 0, the ends are heavier than those of a normal distribution. For a single lognormal, both the skewness and the excess kurtosis of the log would be 0 (black line). Lines with dots show the median case; shaded bands hold the middle half of the cases. A case is one section, or one stretch of three, at one level of congestion, over all days and times of day. The congestion a bus meets is how slow the other buses of the same half hour of that day were: their typical travel time divided by the section's free-road time, the time of its quickest half hours.*
 
-<sub>Data: [families](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code d3b32d4d8336</sub>
+<sub>Data: [families](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 934624e272f1</sub>
 
 It gets wider, from 0.32 on a clear road to 0.45 in a heavy jam (this is the standard deviation of the log). So in a jam it's not only slower, it's also harder to say how long a bus will take, even relative to the longer time. ([7.3](07-next-bus.md#73-are-buses-less-predictable-in-traffic) looks at whether that's the buses or the road.) The shape also tilts: in logs, on a clear road the odd ones out are more often slow buses, and in a heavy jam more often fast ones. In seconds the slow side stays the longer one; in a jam the fast side is only longer than one lognormal expects ([2.9](#are-those-the-tails-of-one-jam-or-of-jams-of-many-kinds)).
 
@@ -292,7 +292,7 @@ We do this for every section by itself, from its own buses only, and in seconds,
 
 **Figure 2.20.** *How the variance of the travel time on a section splits into parts, with every section measured by itself and counting once. (a) The part between buses close in time: the share of a section's variance that is left between buses at most 5 minutes apart on the same day. It is measured once on the *travel time in seconds* (2,500 sections) and once on the *log of travel time*, which counts percentages (3,630 sections). Dotted lines mark the medians. (b) All four parts, in seconds: how much of the variance the *half hour of the day* explains; how much the day explains beyond that (*day to day*); how much buses of the same day and half hour differ when they are further apart than 5 minutes (*road changes within the half hour*); and what is left between buses close in time (*bus to bus*). The four parts of a section add up to 100%. Stretches of 3 and 8 sections in a row are measured in the same way. The white dot is the typical (median) section, the thick bar holds the middle half of the sections, and the thin line 90% of them. Only sections whose bus-to-bus part has a standard error of at most 5 percentage points are counted.*
 
-<sub>Data: [in_seconds](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 9d6e0ab4d017</sub>
+<sub>Data: [in_seconds](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code b1fe8a0c16c0</sub>
 
 On the typical section, 67% of the variance is how buses differ, and the road explains the other 33%. But sections are very different. On a quarter of them the bus is less than 42% of the variance, and on another quarter more than 85%. So there's no single answer for "a section", and a model will need each section's own.
 
@@ -382,7 +382,7 @@ We checked that on each section by itself. For every half hour of the day we too
 
 **Figure 2.23.** *Whether buses differ by a fixed percentage of the travel time or by a fixed number of seconds. (a) Three sections, each dot one half hour of the day: the mean travel time in that half hour, and the spread between buses close in time, that is the standard deviation of the travel time between buses at most 5 minutes apart, both in seconds on log scales. The *fitted line* is a straight line on these log scales, weighted by the number of pairs of buses close in time, and the legend gives its slope. The dotted line, *fixed percentage*, has slope 1. The three sections stand at about the 10th, 50th and 90th percentile of all slopes. They run from the stop מרכז אליאב/אחוזה to the stop עיריית רעננה/אחוזה (green), from the stop מחלף לה גווארדייה to the stop המסגר/ריב''ל (blue), and from the stop ז'בוטינסקי/ אורלוב to the stop ת.רק''ל דנקנר/דרך ז'בוטינסקי (purple). (b) The slope of every section whose slope is known to within 0.2 (one standard error): 1,551 single sections, 907 stretches of 3 sections in a row and 130 of 8. A slope of 1 means that buses differ by a fixed percentage of the travel time (*fixed percentage*), and a slope of 0 that they differ by a fixed number of seconds (*fixed seconds*). Slopes beyond the ends of the axis are counted in the end bins. A half hour counts when it has at least 100 pairs of buses close in time, and a section when its slowest half hour takes at least 1.4 times as long as its quickest.*
 
-<sub>Data: [in_seconds](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 9d6e0ab4d017</sub>
+<sub>Data: [in_seconds](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code b1fe8a0c16c0</sub>
 
 On one section, a fixed percentage is nearly right. The slope on the typical section is 0.89: when the section takes twice as long, buses differ by 85% more seconds, where a fixed percentage would make it 100%. The sections differ here as well. Half of them are between 0.68 and 1.12, so there are many on both sides of 1.
 
@@ -414,7 +414,7 @@ It could also go the other way. We assume a steady speed between reports, so if 
 
 **Figure 2.24.** *Whether errors in our stop times make buses look more different than they are. (a) How much a bus differs from the other buses of its section and half hour, by how far apart its reports are around the stops: for each end of its trip, the time between the report just before and the report just after it came to that stop, and the longer of the two. The spread is the standard deviation of the bus's log travel time minus the mean of the others, shown as the percentage it means (how much slower a bus one standard deviation above the others is). Buses are put into classes by the time between reports, and each dot sits at the mean time of its class. (b) For a bus on two sections, how its delays on them go together: the square root of their covariance, with its sign, in seconds (below 0: slow on one, fast on the other), by the time between its reports around the stop that ends the first section: with the *next section*, which starts at that stop, and with the *section after next*, which does not. A delay is how many seconds longer the bus took than the mean of the other buses on that section in the same half hour. (c) The correlation between a bus's delays, in logs, on one section and on a section 1 to 8 sections further on; the red bar is the next section, which shares a stop with the first. Vertical bars in (a) and (b) are one standard error, mostly smaller than the dots.*
 
-<sub>Data: [one_section](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 869df508d758</sub>
+<sub>Data: [one_section](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 613365946fab</sub>
 
 The section after the next one doesn't share a stop with the first, so it shows what we'd get without timing errors. Both stories turn out to be true, depending on how often the bus reports.
 
@@ -472,7 +472,7 @@ So we did it again without any stop times. All we really know is that a bus came
 
 **Figure 2.26.** *Travel times on two sections, worked out in two ways. *From our stop times*: a histogram of the travel times that our stop times give, in 5-second bins. *Without stop times*: the distribution of the travel times worked out only from knowing that each bus came to each stop at some moment between two of its reports, without assuming any kind of distribution. (a) A typical section, all lines together, in the hour from 12:00, with 1,969 buses: both ways show one group with a long slow side. (b) The busiest section, in the hour from 9:00, only the line whose travel times vary most among the section's largest lines in that hour, with 207 buses: without stop times there is one large group, a smaller one on its quick side and another on its slow side, which the bars only hint at. Both use all days.*
 
-<sub>Data: [two_groups](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 397837fc2d2e</sub>
+<sub>Data: [two_groups](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 38bd87116252</sub>
 
 We did this on 197 sections picked at random. As a check, we also made simulated buses that follow one lognormal and have the same kind of reports.
 
@@ -480,7 +480,7 @@ We did this on 197 sections picked at random. As a check, we also made simulated
 
 **Figure 2.27.** *How often the travel times on a section form two groups, and what the two groups look like, on 197 sections picked at random among those with at least 200 buses a day. A case is one section at one level of congestion, with the buses of all half hours at that level taken together, over all days; it needs at least 250 buses on each half of the days. (a) The share of cases in which a mixture of two lognormals fits the buses of the days not used for fitting better than a single lognormal, by more than 2 standard errors: with the travel times *from our stop times*, *without stop times* (as in the figure above), and for *simulated* buses whose travel times follow *one lognormal* and that report in the same way as the real ones. (b) Each dot is one of the 306 cases where two groups are clearly there without stop times: how many seconds the median of the slow group is above the median of the fast group, and what share of the buses is in the slow group. The 2% of cases furthest apart are beyond the right edge. Congestion of a half hour is the typical travel time of the other buses on the section in that half hour, divided by the section's free-road time.*
 
-<sub>Data: [two_groups](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 397837fc2d2e</sub>
+<sub>Data: [two_groups](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 38bd87116252</sub>
 
 From our stop times, two lognormals are clearly better in 54% of the cases. Without them it's 37%, and for the simulated buses 1%. So our stop times add some false groups, but most are real. Their medians are usually 39 to 67 seconds apart. The true number is probably higher, because without stop times we need a lot of buses to see a second group.
 
@@ -506,7 +506,7 @@ The hour of the day does matter in another way, on at least one line:
 
 **Figure 2.28.** *Travel times of one line on the busiest section at five hours of the day, from (a) to (e), spread evenly over the hours in which the line has enough buses. It is the line of (b) in the first figure of this section. *From our stop times*: a histogram of the travel times that our stop times give, in 5-second bins. *Without stop times*: the distribution worked out only from knowing that each bus came to each stop between two of its reports. All days are used. From (a) to (e), the typical congestion of the half hour was 0.94, 1.29, 1.25, 1.34 and 1.02, and the numbers of buses were 157, 285, 246, 259 and 152. The congestion of an hour here is the median, over the line's buses in that hour, of the typical travel time of the other buses in their half hour divided by the section's free-road time.*
 
-<sub>Data: [two_groups](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 397837fc2d2e</sub>
+<sub>Data: [two_groups](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 38bd87116252</sub>
 
 Early in the morning and late in the evening nearly all the buses are in one group. From mid-morning to the afternoon there are two, and the quick one stays about where it was. This is one line on one section, and we haven't measured how general it is.
 

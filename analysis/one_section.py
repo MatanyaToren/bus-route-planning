@@ -110,7 +110,7 @@ def line_result(found, n_days):
     w = sum(f[1] for f in found)
     same, other = days["same"].to_numpy() / w, days["other"].to_numpy() / w
     drop = np.array([((other.sum() - other[i]) - (same.sum() - same[i])) * n_days / (n_days - 1) for i in range(len(same))])
-    per = pl.concat([f[2] for f in found])
+    per = pl.concat([f[2] for f in found]).sort("key", "line")
     a, b = per["m_0"].to_numpy(), per["m_1"].to_numpy()
     chance = float(np.sqrt(np.mean((per["v_0"] / per["k_0"] + per["v_1"] / per["k_1"]).to_numpy() / 4)))
     return {"g_same": float(same.sum()), "g_other": float(other.sum()), "line": [float(other.sum() - same.sum()), float(jackknife(drop))],
@@ -215,7 +215,8 @@ def main():
             r = piece(k, p, days)
             for i in range(BLOCKS + 1):
                 slots[i].append(parts(r if i == 0 else r.filter(block(i - 1))))
-            metres.append(r.sample(fraction=0.02, seed=0)["metres"]), seconds.append(r.sample(fraction=0.02, seed=0)["t"])
+            some = r.filter(pl.col("ride").hash(0) % 50 == 0)  # one ride in fifty, the same ones in every run
+            metres.append(some["metres"]), seconds.append(some["t"])
             buses += len(r)
             if k == 1:
                 found.append(line_parts(r))

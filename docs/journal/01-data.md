@@ -10,7 +10,7 @@ We don't, exactly. Buses report where they are about once a minute, not when the
 
 **Figure 1.1.** *One bus ride of line 64 on 15 December 2026, with the stop times worked out from its reports. (a) The whole ride. Each blue dot is a position the bus reported, given as the distance along its route; the grey line joins the reports. Each red diamond is a stop of the ride, placed at the time we estimated for it from the report before the stop and the report after it, assuming the bus drove at a steady speed in between. The shaded strip is the part shown in (b). (b) Five stops of the same ride, enlarged. The thin horizontal lines mark where the stops are along the route.*
 
-<sub>Data: [foundations](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 801752cbc5b0</sub>
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code cec2731afbb4</sub>
 
 ## 1.2 How far off are these times?
 
@@ -20,7 +20,7 @@ To find out, we play a trick. We hide one report, work out from its two neighbou
 
 **Figure 1.2.** *How far off a time worked out between two reports is, tested on reports whose real time we know. We hid one report at a time, estimated from the report before it and the report after it when the bus was at that place, assuming a steady speed, and compared the estimate with the real time of the hidden report. The test used 94,606,714 hidden reports on the days we kept. (a) How the hidden reports divide by the time between the two reports around them. (b) The error of the estimate, in seconds on a log scale, by the same time between the two reports. *Median*: half of the errors are smaller than this. *90th percentile*: nine errors in ten are smaller than this. Each point is the median over the days of that day's value. The numbers next to two of the points are the ones quoted in the text.*
 
-<sub>Data: [foundations](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 801752cbc5b0</sub>
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code cec2731afbb4</sub>
 
 Around a real stop, the two reports are about a minute apart. In that case (45–75 s) we are off by less than 7 seconds half of the time, and by less than 21 seconds nine times out of ten.
 
@@ -166,12 +166,12 @@ We collected 7 more days and dropped them. One is in Hanukkah, when traffic is d
 
 **Figure 1.9.** *How much data each day we collected has, and which days we used. (a) The number of bus rides in the data. (b) The share of the planned stops of those rides that got a stop time. *Used*: the 54 days used in all the measurements. *Left out*: the 7 days we dropped; the table above gives the reason for each.*
 
-<sub>Data: [foundations](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 801752cbc5b0</sub>
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code cec2731afbb4</sub>
 
 ![Figure 1.10. The same data by hour of the day, on the 54 days we used](figures/timed-by-hour.png)
 
 **Figure 1.10.** *The same data by hour of the day, on the 54 days we used. Each ride counts in the hour it starts. (a) The number of bus rides that start in each hour. (b) The share of the planned stops of those rides that got a stop time. The line is the median day, and the band holds 80% of the days, from the 10th to the 90th percentile. In (a) the days are so alike that the band is hidden behind the line.*
 
-<sub>Data: [foundations](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 801752cbc5b0</sub>
+<sub>Data: [foundations](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code cec2731afbb4</sub>
 
 Keep in mind that this is all autumn and early winter, with no Fridays, Saturdays or holidays. We didn't collect the days around the autumn holidays, so there is a gap there. All the days are listed in the [appendix](10-days.md).

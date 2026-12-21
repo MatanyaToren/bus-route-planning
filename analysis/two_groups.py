@@ -204,7 +204,7 @@ def free_shape(v, rounds=400):
 def tasks(r, sections):
     rng = np.random.default_rng(0)
     columns = ["a1", "b0", "b", "b1", "a"]
-    for (section, state), g in r.filter(pl.col("section_id").is_in(sections)).sort("section_id", "state", "day", "bin", "line", "a1", "b").group_by("section_id", "state", maintain_order=True):
+    for (section, state), g in r.filter(pl.col("section_id").is_in(sections)).sort("section_id", "state", "day", "bin", "line", "a1", "b", "a", "b0", "b1").group_by("section_id", "state", maintain_order=True):
         halves = lambda g: [rng.permutation(g.filter(pl.col("half") == h).select(columns).to_numpy().astype(float))[:MOST] for h in (0, 1)]
         whole = halves(g)
         if min(map(len, whole)) < LEAST:
@@ -242,7 +242,7 @@ def busiest_hour(r, section):
 
 def picture(r, section, hour, line=None):
     g = r.filter(pl.col("section_id") == section, pl.col("hour") == hour, pl.lit(True) if line is None else pl.col("line") == line)
-    v = g.sample(min(len(g), 6000), seed=1).select("a1", "b0", "b", "b1", "a").to_numpy().astype(float)
+    v = g.select("a1", "b0", "b", "b1", "a").sort(pl.all()).sample(min(len(g), 6000), seed=1).to_numpy().astype(float)
     at_stop = g.select((pl.col("b") >= pl.col("b1") - 0.01).alias("there"), "t")
     count = lambda t: np.bincount((t.to_numpy() // STEP).astype(int).clip(max=len(TIMES) - 1), minlength=len(TIMES))
     return {"buses": len(g), "step": STEP, "times": count(g["t"]), "at_stop": count(at_stop.filter("there")["t"]), "elsewhere": count(at_stop.filter(~pl.col("there"))["t"]), "intervals": free_shape(v)}

@@ -50,7 +50,7 @@ def half_hours(days, least=None, take=None):
         r = stretches.prepare(stretches.read(1, days, b, ["ride", "bin", "t"]), len(days)).with_columns(side=(pl.col("ride") % 2).cast(pl.Int8))
         group = ["key", "bin", "day", "half", "side"]
         if take:
-            r = r.filter(pl.len().over(group) >= least).filter(pl.int_range(pl.len()).shuffle(seed=1).over(group) < take)
+            r = r.filter(pl.len().over(group) >= least).filter(pl.col("ride").hash(1).rank("ordinal").over(group) <= take)
         c = r.group_by(group).agg(now=(pl.col("lx").mean() - pl.col("free").first()).exp(), seconds=pl.col("x").mean(), n=pl.len())
         if take:
             c = c.with_columns(n=pl.lit(least))  # it had that many

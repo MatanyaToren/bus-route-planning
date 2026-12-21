@@ -37,6 +37,7 @@ def offsets(buckets, days):
     r = stretches.with_others(stretches.read(1, days, buckets, ["line", "bin", "t"])).filter(pl.col("n_cell") >= LEAST_CELL).collect()
     others = (pl.col("x").sum().over("key", "bin", "day") - pl.col("x")) / (pl.col("n_cell") - 1)
     spread = r.group_by("key", "bin", "day").agg(pl.len(), v_log=pl.col("lx").var(), v_s=pl.col("x").var()).group_by("key").agg(**{c: (pl.col(c) * pl.col("len")).sum() / pl.col("len").sum() for c in ("v_log", "v_s")})
+    r = r.filter(pl.col("line").n_unique().over("key", "bin", "day") >= 2)  # alone in its half hour, a line would be compared with itself: always zero
     return r.select("key", "line", "bin", "half", log=pl.col("off"), s=pl.col("x") - others), spread
 
 
@@ -80,7 +81,7 @@ def main():
         if sections is not None:
             found.append(sections)
             pairs.append(two)
-    v, two = pl.concat(found), pl.concat(pairs)
+    v, two = pl.concat(found).sort("key"), pl.concat(pairs)
     out: dict = {"sections": len(v), "places": int(v["places"].sum()), "lines": int(v["lines"].sum())}
     for c, unit in (("s", "seconds"), ("log", "log")):
         row = out[unit] = {name: signed_root(v[f"{name}_{c}"].to_numpy()) for name in ("hour", "day", "part")}
@@ -92,7 +93,7 @@ def main():
         for k in ("hour", "day", "part", "error", "bus", "share"):
             row[k] = row[k].round(4)
     out["correlation"] = np.quantile(v["corr_s"].drop_nans().drop_nulls(), Q)
-    sample = two.sample(min(len(two), 4000), seed=0)
+    sample = two.sort("key", "line", "bin").sample(min(len(two), 4000), seed=0)
     out["halves"] = np.column_stack([sample["s_0"], sample["s_1"]]).round(1)
     out["example"] = example(two, days)
     print(f"correlation of the halves in a section, 10-90%: {out['correlation'].round(2)}; example: line {out['example']['line']}, {out['example']['stops']}")

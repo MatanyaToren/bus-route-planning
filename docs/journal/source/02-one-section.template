@@ -569,7 +569,7 @@ Over all buses, all three limits keep their promise, and they are about equally 
 
 So after a jam, the clock alone is too optimistic about the slow end, and the road half an hour earlier puts the limit where it belongs. A passenger who plans from the timetable alone will be late more often than promised exactly on those days.
 
-**What this does not show.** We haven't tried the last few buses instead of the whole half hour before, and a limit that uses them may do better. Nor have we checked the limits for the fastest buses, which decide whether you miss a bus.
+**What this does not show.** This is only the limit for the slowest 5%. The fastest buses, the 1% ends, and the actual last 30 minutes instead of the half hour of the clock are in [7.4](07-next-bus.md#74-how-well-do-we-know-the-whole-distribution-from-the-congestion-just-before).
 
 **A correction.** An earlier version of this section sorted the buses by the congestion of their own half hour and found the hour's limit passed by 19% in heavy jams. That number was bound to be high: it counted the misses of a limit on the half hours that turned out worst.
 

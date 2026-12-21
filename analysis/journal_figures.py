@@ -1176,7 +1176,7 @@ def bad_days(m):
     for some, color, face, label in (([d for d in used if not d["stands_out"]], MIDDLE, MIDDLE, "days we use"), ([d for d in used if d["stands_out"]], JAM, JAM, "stands out"), (dropped, MUTED, PAPER, "days we left out")):
         a.plot([when(d) for d in some], [100 * d["bad"] for d in some], "o", color=color, mfc=face, ms=6, label=label)
     a.axhline(100 * m["limit"], color=INK, lw=1, ls="--", label="limit for standing out"), a.axhline(100 * m["chance"][2], color=ORANGE, lw=1.2, ls=":", label="by chance")
-    for day, text, dx in (("2026-10-07", "protest on\nthe Ayalon", 0), ("2026-10-27", "election", 5), ("2026-12-02", "storm", 0)):
+    for day, text, dx in (("2026-10-07", "protest on\nthe Ayalon", 0), ("2026-10-27", "election", 5), ("2026-12-02", "storm", -4), ("2026-12-06", "flood", 3)):
         d = next(d for d in m["days"] if d["date"] == day)
         a.annotate(text, (when(d), 100 * d["bad"]), (when(d) + timedelta(days=dx), 7.2), ha="center", fontsize=8.5, color=INK, arrowprops={"arrowstyle": "-", "color": MUTED, "lw": 0.8})
     a.set_ylim(0, 11), a.xaxis.set_major_locator(mdates.DayLocator((1, 15))), a.xaxis.set_major_formatter(mdates.DateFormatter("%-d %b")), a.legend(loc="upper left", fontsize=8, ncols=2)
@@ -1556,6 +1556,148 @@ def margin(m):
         by_first(ax, m["margin"], m["levels"], "fixed_" + what, ORANGE, "the same margin always", 100), by_first(ax, m["margin"], m["levels"], "own_" + what, JAM, "limits learnt at that congestion", 100)
         ax.axhline(5, color=RED, lw=1.2, ls="--", label="should be 5%"), ax.set_ylim(0, 35), ax.legend(loc="upper left")
         panel(ax, letter, title, "congestion now", "% of the buses half an hour later")
+    return fig
+
+
+@figure("tails-ahead", "tails_ahead")
+def tails_ahead(m):
+    fig, axes = plt.subplots(1, 4, figsize=(12.5, 4.1))
+    names = list(m["by_before"])
+    ways = (("clock, nearest", GREY, "o-", "only the time of day"), ("both, lognormal", ORANGE, "o-", "one lognormal"), ("both, two lognormals", RED, "o-", "two lognormals"), ("both, nearest", MIDDLE, "o-", "the past buses themselves"), ("chance, nearest", INK, ":", "chance alone"))
+    for ax, j, letter, title in zip(axes, (0, 1, 3, 4), "abcd", ("Fastest 1%", "Fastest 5%", "Slowest 5%", "Slowest 1%")):
+        for way, color, mark, label in ways:
+            ax.plot(range(len(names)), [m["by_before"][n]["ways"][way]["off"][j][2] for n in names], mark, color=color, ms=5, mec=PAPER, label=label)
+        ax.set_xticks(range(len(names)), names, rotation=35, ha="right"), ax.set_ylim(0, None)
+        panel(ax, letter, title, "", "typical error (s)")
+    fig.supxlabel("congestion in the 30 minutes before (1 = free road)", fontsize=9.5)
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="outside upper center", ncols=5, fontsize=8.5)
+    return fig
+
+
+FITS = (("lognormal", ORANGE, "one lognormal"), ("two lognormals", RED, "two lognormals"))
+
+
+def _example_panels(m, draw, sharey, xlabel, ylabel):
+    """A row a section and a column a level of congestion; draw(ax, section, level). Below in free-road times, above in seconds."""
+    fig, axes = plt.subplots(3, 4, figsize=(12.5, 9), sharey=sharey)
+    for i, (line, e) in enumerate(zip(axes, m["examples"].values())):
+        for j, (ax, (level, v)) in enumerate(zip(line, e["levels"].items())):
+            draw(ax, e, v)
+            ax.set_xlim(0.4, np.quantile(v["times"], 0.995) / e["free"] * 1.12)
+            top = ax.secondary_xaxis("top", functions=(lambda x, f=e["free"]: x * f, lambda x, f=e["free"]: x / f))
+            top.tick_params(labelsize=7.5, colors=MUTED, length=2, pad=1), top.xaxis.set_major_locator(plt.MaxNLocator(5, integer=True)), top.spines["top"].set_visible(False)
+            panel(ax, "abcdefghijkl"[4 * i + j], f"Section {'ABC'[i]}, {level}", "", "")
+    fig.supxlabel(xlabel, fontsize=9.5), fig.supylabel(ylabel, fontsize=9.5)
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside upper center", ncols=4, fontsize=8.5)
+    return fig
+
+
+@figure("fits-ahead", "tails_examples")
+def fits_ahead(m):
+    width = 0.1
+
+    def draw(ax, e, v):
+        x, grid = np.array(v["times"]) / e["free"], np.array(v["grid"]) / e["free"]
+        n, edges = np.histogram(x, np.arange(0, x[-1] + width, width))
+        ax.bar(edges[:-1], 100 * n / len(x), width=width, align="edge", color=BLUES[0], edgecolor=PAPER, lw=0.3, label="actual travel times")
+        for how, color, name in FITS:
+            ax.plot((grid[1:] + grid[:-1]) / 2, 100 * width * np.diff(v[how]) / np.diff(grid), color=color, lw=1.6, label=f"{name}, from the last 30 min")
+        ax.set_ylim(0, None), ax.grid(axis="y", visible=False)
+
+    return _example_panels(m, draw, False, "travel time ÷ free-road time (above each panel: seconds)", "% of the buses per 0.1 of the free-road time")
+
+
+@figure("fits-ahead-ends", "tails_examples")
+def fits_ahead_ends(m):
+    def draw(ax, e, v):
+        x, grid = np.array(v["times"]) / e["free"], np.array(v["grid"]) / e["free"]
+        under = np.arange(1, len(x) + 1) / (len(x) + 1)
+        ax.plot(x, 100 * np.minimum(under, 1 - under), ".", ms=4, color=MIDDLE, label="actual travel times")
+        for how, color, name in FITS:
+            u = np.array(v[how])
+            ax.plot(grid, 100 * np.minimum(u, 1 - u), color=color, lw=1.5, label=f"{name}, from the last 30 min")
+        ax.set_yscale("log"), ax.set_ylim(0.2, 60), ax.set_yticks([0.5, 1, 5, 20, 50], ["0.5", "1", "5", "20", "50"]), ax.minorticks_off()
+
+    return _example_panels(m, draw, True, "travel time ÷ free-road time (above each panel: seconds)", "% of the buses still faster (left of the peak) or still slower (right of it)")
+
+
+@figure("fits-ahead-all", "tails_examples")
+def fits_ahead_all(m):
+    fig, axes = plt.subplots(1, 4, figsize=(12.5, 3.9), sharex=True, sharey=True)
+    p = 100 * np.array(m["shares"])
+    cases = (("under 1", "early", "Clear, fastest"), ("under 1", "late", "Clear, slowest"), ("over 2.5", "early", "Jam, fastest"), ("over 2.5", "late", "Jam, slowest"))
+    for ax, letter, (level, end, title) in zip(axes, "abcd", cases):
+        ax.plot([0.4, 60], [0.4, 60], color=INK, lw=0.9, ls="--", label="exactly right")
+        for how, color, name in FITS:
+            q = 100 * np.array(m["ends"][level][how][end])
+            ax.fill_between(p, np.maximum(q[:, 1], 0.01), q[:, 3], color=color, alpha=0.15, lw=0), ax.plot(p, np.maximum(q[:, 2], 0.01), "o-", color=color, ms=4, mec=PAPER, label=name)
+        ax.set_xscale("log"), ax.set_yscale("log"), ax.set_xlim(0.45, 55), ax.set_ylim(0.1, 60)
+        ticks = [0.5, 1, 5, 20, 50]
+        ax.set_xticks(ticks, [f"{t:g}" for t in ticks]), ax.set_yticks([0.1, *ticks], [f"{t:g}" for t in (0.1, *ticks)]), ax.minorticks_off()
+        panel(ax, letter, title, "", "% of the buses really beyond it" if letter == "a" else " ")
+    fig.supxlabel("% of the buses that should be beyond the limit", fontsize=9.5)
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="outside upper center", ncols=3, fontsize=8.5)
+    return fig
+
+
+@figure("slowest-ahead", "tails_ahead")
+def slowest_ahead(m):
+    fig, (a, b) = plt.subplots(1, 2, figsize=(10, 4.1))
+    names = list(m["by_before"])
+    x = np.arange(len(names))
+    off = lambda way: np.array([m["by_before"][n]["ways"][way]["off"][4] for n in names])
+    limit = np.array([m["by_before"][n]["actual"][4][2] for n in names])
+    two = off("both, two lognormals")
+    a.fill_between(x, two[:, 1], two[:, 3], color=RED, alpha=0.15, lw=0, label="two lognormals, middle half of the sections")
+    for way, color, label in (("both, lognormal", ORANGE, "one lognormal"), ("both, two lognormals", RED, "two lognormals"), ("both, nearest", MIDDLE, "the past buses themselves")):
+        a.plot(x, off(way)[:, 2], "o-", color=color, ms=5, mec=PAPER, label=label), b.plot(x, 100 * off(way)[:, 2] / limit, "o-", color=color, ms=5, mec=PAPER)
+    for ax, letter, title, y in ((a, "a", "In seconds", "error at the slowest 1% (s)"), (b, "b", "As a part of the travel time", "error at the slowest 1%\n(% of the travel time there)")):
+        ax.set_xticks(x, names, rotation=35, ha="right"), ax.set_ylim(0, None)
+        panel(ax, letter, title, "", y)
+    fig.supxlabel("congestion in the 30 minutes before (1 = free road)", fontsize=9.5)
+    fig.legend(*a.get_legend_handles_labels(), loc="outside upper center", ncols=4, fontsize=8.5)
+    return fig
+
+
+@figure("what-helps-ahead", "tails_ahead")
+def what_helps_ahead(m):
+    fig, axes = plt.subplots(1, 3, figsize=(11.5, 4.1), sharey=True)
+    names = list(m["by_before"])
+    ways = (("last 15", CLEAR, "o-", "last 15 min"), ("last 30", MIDDLE, "o-", "last 30 min"), ("last 60", GREEN, "o-", "last 60 min"), ("last 120", ORANGE, "o-", "last 120 min"), ("both", RED, "o-", "30, 120 min and the time of day"), ("both+neighbours", PURPLE, "o--", "the same and the neighbours"), ("known", INK, ":", "the bus's own half hour"))
+    for ax, j, letter, title in zip(axes, (1, 3, 4), "abc", ("Fastest 5%", "Slowest 5%", "Slowest 1%")):
+        for way, color, mark, label in ways:
+            ax.plot(range(len(names)), [100 * (m["by_before"][n]["ways"][f"{way}, nearest"]["loss_of_clock"][j][2] - 1) for n in names], mark, color=color, ms=4.5, mec=PAPER, lw=1.6, label=label)
+        ax.axhline(0, color=GREY, lw=1.4), ax.set_xticks(range(len(names)), names, rotation=35, ha="right")
+        panel(ax, letter, title, "", "score against the time of day alone (%)")
+    fig.supxlabel("congestion in the 30 minutes before (1 = free road)", fontsize=9.5)
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="outside upper center", ncols=4, fontsize=8.5)
+    return fig
+
+
+@figure("lead-time", "lead_time")
+def lead_time(m):
+    fig, (a, b, c) = plt.subplots(1, 3, figsize=(12.5, 4.3))
+    leads = np.array(m["leads"])
+    groups = (("unusual", "over 1.6", RED, "over 1.6 times the usual"), ("seen", "over 2.5", JAM, "heavy jam (over 2.5)"), ("unusual", "under 0.8", GREEN, "under 0.8 of the usual"), ("all", "all", GREY, "all buses"))
+    for kind, name, color, label in groups:
+        gain = 100 * (1 - np.array(m[kind][name]["loss_seen"])[:, 3])
+        a.fill_between(leads, gain[:, 1], gain[:, 3], color=color, alpha=0.13, lw=0), a.plot(leads, gain[:, 2], "o-", color=color, ms=4.5, mec=PAPER, label=label)
+    a.axhline(0, color=INK, lw=0.8), a.legend(loc="upper right", title="what the buses showed", title_fontsize=8.5)
+    panel(a, "a", "Gain over the time of day", "", "better score at the slowest 5% (%)")
+    jam = m["seen"]["over 2.5"]
+    given, actual, beyond = np.array(jam["given"])[..., 2], np.array(jam["actual"])[..., 2], 100 * np.array(jam["beyond"])[..., 3, 2]
+    x = np.arange(len(leads))
+    for off, q, color, label in ((-0.25, given[:, 0], GREY, "time of day alone"), (0, given[:, 2], MIDDLE, "with the buses seen"), (0.25, actual, INK, "the buses that came")):
+        b.vlines(x + off, q[:, 1], q[:, 3], color=color, lw=4.5, label=label), b.plot(x + off, q[:, 2], "o", color=PAPER, mec=color, ms=5, mew=1.4)
+    b.set_xticks(x, leads), b.set_ylim(0, None), b.grid(axis="x", visible=False), b.legend(loc="upper right")
+    panel(b, "b", "The range after a heavy jam", "", "travel time (s): fastest 5% to slowest 5%")
+    for way, color, label in ((0, GREY, "time of day alone"), (2, MIDDLE, "with the buses seen")):
+        c.plot(leads, beyond[:, way], "o-", color=color, ms=4.5, mec=PAPER, label=label)
+    c.axhline(5, color=INK, lw=0.9, ls="--", label="right"), c.set_ylim(0, None), c.legend(loc="upper right")
+    panel(c, "c", "Late buses after a heavy jam", "", "% of the buses later than the 5% limit")
+    for ax in (a, c):
+        ax.set_xticks([0, 30, 60, 90, 120, 180])
+    fig.supxlabel("how long before the bus starts the section the road was seen (minutes)", fontsize=9.5)
     return fig
 
 

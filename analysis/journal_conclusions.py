@@ -302,6 +302,30 @@ CONCLUSIONS = {
         lambda r: (v := R(r, "spread_by_congestion")) and 0.75 < v["1"]["congestion"]["quantiles"][2] < 1.05 and v["3"]["congestion"]["quantiles"][2] < 0.75 and all(abs(v[k]["same"]["congestion"][2] - v[k]["same"]["time of day"][2]) < 0.1 for k in "13")),
     "slowest_few_days": ("In a heavy jam, the slowest 1% on one section come from only a few days", "on the typical section over 2.5, at least a third of its slowest 1% come from one single day, and under 1.1 less than a fifth",
         lambda r: tail(r, 1, "over 2.5", "one_day") >= 1 / 3 and tail(r, 1, "under 1.1", "one_day") < 0.2),
+    "ahead_clear": ("When the road was clear in the half hour before, one lognormal gives both ends of the distribution to within a few seconds", "after a congestion under 1, on the typical section: the fastest 5% begin within 3 s and the slowest 5% within 6 s of where one lognormal puts them, on days it was not fitted to",
+        lambda r: (v := just_before(r, "under 1")["both, lognormal"]["off"]) and v[1][2] < 3 and v[3][2] < 6),
+    "ahead_jam": ("After a heavy jam, one lognormal puts the slow end far off", "after a congestion over 2.5, on the typical section: the slowest 5% begin over 20 s and the slowest 1% over 40 s from where one lognormal puts them",
+        lambda r: (v := just_before(r, "over 2.5")["both, lognormal"]["off"]) and v[3][2] > 20 and v[4][2] > 40),
+    "ahead_two": ("Two lognormals give both ends better than one, at every congestion", "at the 1st, 5th, 95th and 99th percentile and after every class of congestion, the quantile loss of two lognormals is lower on over 60% of the sections",
+        lambda r: all(v["against"]["both, two lognormals / both, lognormal"]["better"][j] > 0.6 for v in R(r, "tails_ahead")["by_before"].values() for j in (0, 1, 3, 4))),
+    "ahead_flat": ("Up to a congestion of 1.8 the error of two lognormals at the slowest 1% hardly changes, and above it, it grows much faster than the travel time", "on the typical section the error is under 10 s after every congestion under 1.8 and over 25 s above; as a part of the 99th percentile it is under 5% below 1.8 and over 8% above",
+        lambda r: all((just_before(r, n)["both, two lognormals"]["off"][4][2] < 10 and part_of_limit(r, n, "both, two lognormals") < 0.05) if i < 3 else (just_before(r, n)["both, two lognormals"]["off"][4][2] > 25 and part_of_limit(r, n, "both, two lognormals") > 0.08) for i, n in enumerate(NAMES_AHEAD))),
+    "fits_all": ("On the typical section two lognormals from the last 30 minutes give the right share of slow buses, on a clear road and after a jam", "after a congestion under 1 and over 2.5, on the typical section: 4 to 6% of the buses are later than the 5% limit and 9 to 11% later than the 10% limit",
+        lambda r: all(0.04 <= v["late"][3][2] <= 0.06 and 0.09 <= v["late"][4][2] <= 0.11 for n in ("under 1", "over 2.5") for v in [R(r, "tails_examples")["ends"][n]["two lognormals"]])),
+    "fits_peaks": ("On one of the three sections, buses in slow traffic come in groups two minutes apart", "on section C, at both levels over 1.8: the distance at which the histogram is most like itself is 110 to 130 s, with a correlation over 0.4; on sections A and B the correlation is under 0.25 at every level",
+        lambda r: all(110 <= peaks(r, "bad", n)["seconds"] <= 130 and peaks(r, "bad", n)["alike"] > 0.4 for n in ("1.8–2.2", "2.7–3.3")) and all(v["spacing"]["alike"] < 0.25 for k in ("good", "middle") for v in R(r, "tails_examples")["examples"][k]["levels"].values())),
+    "lead_all": ("Over all buses, what the buses on the section show adds almost nothing to the time of day, however fresh it is", "on the typical section the quantile loss at the 95th percentile is less than 2% lower than for the time of day alone, at every lead",
+        lambda r: all(lead_gain(r, "all", m) < 0.02 for m in R(r, "lead_time")["leads"])),
+    "lead_jam": ("After a heavy jam, the buses say more than the time of day for about an hour and a half, but more than half of the gain is gone after 20 minutes", "seen over 2.5, on the typical section: the quantile loss at the 95th percentile is over 2% lower up to 90 minutes ahead and less than 2% lower from 120; at 20 minutes the gain is under half of that at 0",
+        lambda r: all(lead_gain(r, "jam", m) > 0.02 for m in (0, 10, 20, 30, 45, 60, 90)) and all(lead_gain(r, "jam", m) < 0.02 for m in (120, 180)) and lead_gain(r, "jam", 20) < lead_gain(r, "jam", 0) / 2),
+    "lead_range": ("After a heavy jam the buses put the range in the right place, but do not make it narrower", "seen over 2.5, on the typical section, up to an hour ahead: the range that holds 90% of the buses is less than 5% narrower than with the time of day alone, while over 8% of the buses are later than the 5% limit of the time of day and under 7.5% later than that with the buses",
+        lambda r: all(abs(v["narrower_part"][i][2]) < 0.05 and v["beyond"][i][0][3][2] > 0.08 and v["beyond"][i][2][3][2] < 0.075 for v in [lead(r, "jam")] for i in range(6))),
+    "ahead_window": ("After a jam, the last 30 minutes say more about the slow end than a longer stretch of time", "after a congestion over 2.5, on the typical section, the quantile loss at the 95th and 99th percentile is lower for the last 30 minutes than for the last 60, and for the last 60 than for the last 120",
+        lambda r: (v := just_before(r, "over 2.5")) and all(v["last 30, nearest"]["loss_of_clock"][j][2] < v["last 60, nearest"]["loss_of_clock"][j][2] < v["last 120, nearest"]["loss_of_clock"][j][2] for j in (3, 4))),
+    "ahead_neighbours": ("The sections before and after add almost nothing to the ends of the distribution", "added to the section's own last 30 and 120 minutes and the time of day, they lower the quantile loss by less than 1% on the typical section, at every percentile and after every class of congestion",
+        lambda r: all(abs(q[2]) < 0.01 for v in R(r, "tails_ahead")["by_before"].values() for q in v["against"]["both+neighbours, nearest / both, nearest"]["change"])),
+    "ahead_clock": ("Unless the road was slow, the last half hour adds almost nothing to the time of day", "after a congestion under 1.8, the last 30 and 120 minutes with the time of day lower the quantile loss by less than 2% against the time of day alone at the 5th and 95th percentile, on the typical section",
+        lambda r: all(just_before(r, n)["both, nearest"]["loss_of_clock"][j][2] > 0.98 for n in ("under 1", "1–1.25", "1.25–1.8") for j in (1, 3))),
     "lights_clear": ("On a clear road, sections with a traffic light have a longer slow end", "of the sections with a light, compared with sections close by, about as long, without one: over 80% have the 95th percentile further above the median, by over 15 s on the typical one",
         lambda r: (v := R(r, "why_sections_differ")["measures"]["clear"]["close_by"])["often"] > 0.8 and v["more"][2] > 15),
     "lights_jam": ("In a jam, the lights make no difference to the slow end that we can see", "the same comparison in half hours over 1.8: between 40% and 60% of the sections with a light have the longer slow end",
@@ -640,7 +664,7 @@ def bad_day(r, day):
 
 
 NUMBERS |= {
-    **{f"bad_{name}": percent(lambda r, day=day: bad_day(r, day)["bad"], 1) for name, day in (("eve", "2026-10-26"), ("oct29", "2026-10-29"), ("sep8", "2026-09-08"), ("protest", "2026-10-07"), ("storm", "2026-12-02"), ("storm_after", "2026-12-03"), ("election", "2026-10-27"))},
+    **{f"bad_{name}": percent(lambda r, day=day: bad_day(r, day)["bad"], 1) for name, day in (("eve", "2026-10-26"), ("oct29", "2026-10-29"), ("sep8", "2026-09-08"), ("protest", "2026-10-07"), ("storm", "2026-12-02"), ("storm_after", "2026-12-03"), ("flood", "2026-12-06"), ("hanukkah", "2026-12-10"), ("election", "2026-10-27"))},
     **{f"bad_eve_{name}": percent(lambda r, f=f: f(np.array(R(r, "disrupted_days")["map"]["sections"], float))) for name, f in (
         ("centre_share", lambda s: central(s)[s[:, 2] >= 0.15].mean()), ("centre_sections", lambda s: central(s).mean()), ("centre", lambda s: (s[central(s), 2] >= 0.15).mean()), ("rest", lambda s: (s[~central(s), 2] >= 0.15).mean()))},
     "bad_stand_out": lambda r: str(len(R(r, "disrupted_days")["stand_out"])),
@@ -671,3 +695,59 @@ NUMBERS |= {
     f"least_{name}{end}": (lambda r, state=state, family=family: f"{100 * R(r, 'families')['1']['by_state'][state]['families'][family]['off'][2]:.1f}")
     for name, state in (("clear", "under 1.1"), ("jam", "over 2.5")) for end, family in (("", "lognormal from a least time"), ("_plain", "lognormal"))
 } | {"least_clear_share": percent(lambda r: R(r, "families")["1"]["by_state"]["under 1.1"]["families"]["lognormal from a least time"]["parameters"]["least time"][1])}
+
+
+def just_before(r, name="all"):
+    v = R(r, "tails_ahead")
+    return (v["all"] if name == "all" else {**v["by_usual"], **v["by_hour"], **v["by_before"]}[name])["ways"]
+
+
+def peaks(r, kind, level):
+    return R(r, "tails_examples")["examples"][kind]["levels"][level]["spacing"]
+
+
+LEAD = {"all": ("all", "all"), "jam": ("seen", "over 2.5"), "odd": ("unusual", "over 1.6"), "quick": ("unusual", "under 0.8")}
+
+
+def lead(r, group):
+    kind, name = LEAD[group]
+    return R(r, "lead_time")[kind][name]
+
+
+def lead_gain(r, group, minutes, way="seen", j=3):
+    return 1 - lead(r, group)[f"loss_{way}"][R(r, "lead_time")["leads"].index(minutes)][j][2]
+
+
+NUMBERS |= {f"lead_{g}_{way}_{m}": percent(lambda r, g=g, m=m, way=way: lead_gain(r, g, m, way)) for g in LEAD for m in (0, 10, 20, 30, 60, 90, 120, 180) for way in ("seen", "known")}
+for _name, _at in {"late": lambda v, i, w: 100 * v["beyond"][i][w][3][2], "miss": lambda v, i, w: v["middle"][i][w][2], "range": lambda v, i, w: v["range"][i][w][2], "limit": lambda v, i, w: v["given"][i][w][3][2]}.items():
+    NUMBERS |= {f"lead_{g}_{_name}_{way}_{m}": (lambda r, g=g, m=m, w=w, at=_at, d=1 if _name in ("late", "miss") else 0: f"{at(lead(r, g), R(r, 'lead_time')['leads'].index(m), w):.{d}f}") for g in LEAD for m in (0, 30, 60, 120) for w, way in enumerate(("clock", "known", "seen"))}
+NUMBERS |= {f"lead_{g}_share": percent(lambda r, g=g: lead(r, g)["buses"][0] / lead(r, "all")["buses"][0], 1) for g in LEAD}
+NUMBERS |= {f"lead_{g}_sections": (lambda r, g=g: f"{lead(r, g)['sections']:,}") for g in LEAD}
+NUMBERS |= {f"fits_{k}_off": seconds(lambda r, k=k: R(r, "tails_examples")["examples"][k]["off"], 0) for k in ("good", "middle", "bad")}
+NUMBERS |= {f"fits_{k}_free": (lambda r, k=k: f"{R(r, 'tails_examples')['examples'][k]['free']:.0f}") for k in ("good", "middle", "bad")}
+NUMBERS |= {f"fits_peaks_{n}_{key}": (lambda r, level=level, key=key, d=d: f"{peaks(r, 'bad', level)[key]:.{d}f}") for n, level in (("slow", "1.8–2.2"), ("jam", "2.7–3.3")) for key, d in (("seconds", 0), ("alike", 2))}
+NUMBERS |= {f"fits_{a}_{b}_{end}_{q}": (lambda r, n=n, how=how, end=end, i=i: f"{100 * R(r, 'tails_examples')['ends'][n][how][end][i][2]:.1f}") for a, n in (("clear", "under 1"), ("jam", "over 2.5")) for b, how in (("one", "lognormal"), ("two", "two lognormals")) for end in ("early", "late") for q, i in ((1, 1), (5, 3))}
+
+
+NAMES_AHEAD = ("under 1", "1–1.25", "1.25–1.8", "1.8–2.5", "over 2.5")
+
+
+def part_of_limit(r, name, way, j=4):
+    """The typical error of a percentile as a part of the typical value of that percentile."""
+    return just_before(r, name)[way]["off"][j][2] / R(r, "tails_ahead")["by_before"][name]["actual"][j][2]
+
+
+AHEAD = {"clear": "under 1", "jam": "over 2.5", "all": "all", "six": "6:00–7:00", "late": "21:00–23:00", "below_usual": "under 0.8", "to_125": "1–1.25", "to_18": "1.25–1.8", "to_25": "1.8–2.5"}
+ENDS_AHEAD = {"q01": 0, "q05": 1, "q50": 2, "q95": 3, "q99": 4}
+NUMBERS |= {
+    f"ahead_{a}_{b}_{c}_{q}": (lambda r, n=n, way=way, kind=kind, j=j, d=d: f"{(100 if kind == 'beyond' else 1) * just_before(r, n)[way][kind][j][2]:.{d}f}")
+    for a, n in AHEAD.items()
+    for b, way in {"clock": "clock, nearest", "one": "both, lognormal", "two": "both, two lognormals", "past": "both, nearest", "chance": "chance, nearest", "thirty": "last 30, nearest"}.items()
+    for c, kind, d in (("off", "off", 0), ("beyond", "beyond", 1), ("away", "away", 0))
+    for q, j in ENDS_AHEAD.items()
+}
+NUMBERS |= {f"ahead_{a}_took_{q}": (lambda r, n=n, j=j: f"{(R(r, 'tails_ahead')['all'] if n == 'all' else {**R(r, 'tails_ahead')['by_usual'], **R(r, 'tails_ahead')['by_hour'], **R(r, 'tails_ahead')['by_before']}[n])['actual'][j][2]:.0f}") for a, n in AHEAD.items() for q, j in ENDS_AHEAD.items()}
+NUMBERS |= {f"ahead_{a}_gain_{w}_{q}": (lambda r, n=n, way=way, j=j: f"{100 * (1 - just_before(r, n)[way]['loss_of_clock'][j][2]):.0f}%") for a, n in AHEAD.items() for w, way in {"15": "last 15, nearest", "30": "last 30, nearest", "60": "last 60, nearest", "120": "last 120, nearest", "both": "both, nearest", "known": "known, nearest"}.items() for q, j in ENDS_AHEAD.items()}
+NUMBERS |= {f"ahead_{a}_two_{name}_q99": (lambda r, n=n, at=at: f"{just_before(r, n)['both, two lognormals']['off'][4][at]:.0f}") for a, n in AHEAD.items() for name, at in (("quarter", 3), ("tenth", 4))}
+NUMBERS |= {f"ahead_{a}_two_part_q99": percent(lambda r, n=n: part_of_limit(r, n, "both, two lognormals")) for a, n in AHEAD.items() if n in NAMES_AHEAD}
+NUMBERS |= {"ahead_share": percent(lambda r: R(r, "tails_ahead")["share_of_buses"])}

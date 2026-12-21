@@ -80,7 +80,7 @@ The morning and the afternoon look different at first. On the 95 sections that h
 
 **What this means.** For the next hour or two, the time of day already tells most of how congested a section will be. Knowing that there is a jam now adds about ten points to the chance of a jam an hour later, and less after that. That is real and on nearly every section, but it is smaller than the share we used to quote. Most of why an afternoon jam seems to last longer than a morning one is that the afternoon is busy for longer on all days; what is left is a few points, and on a quarter of the sections it goes the other way.
 
-**What this does not show.** We count a half hour as jammed by its mean congestion, and a road that hovers around 1.8 goes in and out of that. The comparison is between shares of half hours over 1.8, not seconds of travel time; 2.2 asks the same question in seconds, for the half hour right after, and finds the same thing: after a jam, the half hour before tells more than the usual time of day, and knowing both is best. Over longer times we have not measured it in seconds.
+**What this does not show.** We count a half hour as jammed by its mean congestion, and a road that hovers around 1.8 goes in and out of that. The comparison is between shares of half hours over 1.8, not seconds of travel time; 2.2 asks the same question in seconds, for the half hour right after, and finds the same thing: after a jam, the half hour before tells more than the usual time of day, and knowing both is best. For longer times, in seconds, see [7.5](07-next-bus.md#75-how-long-in-advance-do-the-buses-help).
 
 ## 3.5 What happened to the pairs of buses?
 
@@ -122,7 +122,7 @@ On the median day, 2.0% of the sections had a bad day. By chance it would be 0.8
 
 > **None of our days was bad on most of the network.** ✓ holds
 
-The rule that picks these days uses only travel times. We compared its days with the news, and they match badly. We found no report that explains 26 October. On 7 October a [protest stopped the Ayalon highway](https://hadnews.com/protesters-shut-down-tel-aviv-highway-exactly-three-years-after-october-7-attack/), and that is one of our calmest days (1.1%); the report doesn't say for how long it was closed. In the storm of 2 to 6 December, [Wednesday the 2nd had the most reports of hazards on the intercity roads](https://www.ynetnews.com/environment/article/s1oqhpge7x), and here it is an ordinary day (2.1%; 3.8% on the 3rd). The flooding of the Tel Aviv area on Sunday the 6th fell in Hanukkah, and we don't have that day.
+The rule that picks these days uses only travel times. We compared its days with the news, and they match badly. We found no report that explains 26 October. On 7 October a [protest stopped the Ayalon highway](https://hadnews.com/protesters-shut-down-tel-aviv-highway-exactly-three-years-after-october-7-attack/), and that is one of our calmest days (1.1%); the report doesn't say for how long it was closed. In the storm of 2 to 6 December, [Wednesday the 2nd had the most reports of hazards on the intercity roads](https://www.ynetnews.com/environment/article/s1oqhpge7x), and here it is an ordinary day (2.1%; 3.8% on the 3rd). On Sunday the 6th the Tel Aviv area was flooded. That day is in Hanukkah, so we don't use it, but we downloaded it to judge it here: 6.3% of the sections had a bad day. That is more than on all but one of the days we use, and still far from the whole network. Our other day in Hanukkah, without a flood, had 4.8%, so not all of it is the flood.
 
 ### Do these days make the slow end?
 
@@ -132,4 +132,4 @@ We took the 3 days that stand out away and measured the slow end again. On the t
 
 **What this means.** On most sections, being late is a risk of every day and not of a few bad ones. A plan can't avoid it by watching the news, and a forecast can learn the slow end from ordinary days. The exceptions are single places on single days.
 
-**What this does not show.** We have no day of severe disruption, such as a strike or a flooded city, so we can't say what happens then, and we can't yet test a forecast on such days. A day's share also hides short events: a road closed for an hour makes few of a day's buses late. A bus that was cancelled is not late here, it is missing. And that a day had an event doesn't show that the event caused its delays.
+**What this does not show.** The flooded Sunday is the only day we know to be badly disrupted, and it is one day, in a holiday. So we can't say what a strike or a closed city would do. A day's share also hides short events: a road closed for an hour makes few of a day's buses late. A bus that was cancelled is not late here, it is missing. And that a day had an event doesn't show that the event caused its delays.

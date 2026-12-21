@@ -14,4 +14,7 @@ echo "with the tighter cap of four times the median, for comparison"
 for step in neighbours bends; do CAP=4 LOG=${step}_cap4 bash analysis/run.sh $step; done
 uv run python analysis/traffic_signals.py  # the positions of the traffic lights, downloaded once
 bash analysis/run.sh why_sections_differ
+LIMIT=16G bash analysis/run.sh tails_ahead
+LIMIT=14G bash analysis/run.sh tails_examples
+LIMIT=16G bash analysis/run.sh lead_time
 bash analysis/run.sh journal

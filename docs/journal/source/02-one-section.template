@@ -615,15 +615,35 @@ Lights stand on busier roads, so the lights could just be a sign of something el
 
 {{holds:lights_clear}}
 
-**In a jam we can't see the lights any more.** The same comparison gives {{=why_jam_often}}, no better than a coin. The slow end is much longer there with or without a light: {{=why_jam_0}} seconds without lights and {{=why_jam_1}} with one, on the same lengths. Over all lengths, sections with more lights still have a slightly longer slow end (the rank correlation among sections of about the same length is {{why_sections_differ:measures/jam/alone/lights/same_length|.2f}}, against {{why_sections_differ:measures/clear/alone/lights/same_length|.2f}} on a clear road), so with several lights they may still add a little.
+**In a jam we can't see the lights any more.** The same comparison gives {{=why_jam_often}}, no better than a coin. The slow end is much longer there with or without a light: {{=why_jam_0}} seconds without lights and {{=why_jam_1}} with one, on the same lengths. Over all lengths, sections with more lights still have a slightly longer slow end (the rank correlation among sections of about the same length is {{why_sections_differ:measures/jam/alone/lights/same_length|.2f}}, against {{why_sections_differ:measures/clear/alone/lights/same_length|.2f}} on a clear road), so with several lights they may still add a little. And this doesn't show that lights delay nobody in a jam. A wait at a light that comes on top of a slow end this long would move it by only a few seconds, less than such sections differ anyway.
 
 {{holds:lights_jam}}
+
+**Is it the light on the next section?** A jam on a section without a light could be the queue from a light further on. So we took only the sections without a light, and compared those where the next section has one with those where it doesn't, again close by and about as long. In a jam, the slow end is longer in {{why_sections_differ:next_light/jam/often|.0%}} of {{why_sections_differ:next_light/jam/sections|d}} cases, and they are jammed more often in {{why_sections_differ:next_light/jammed/often|.0%}} of {{why_sections_differ:next_light/jammed/sections|d}}. So we see no sign of it, but there are few such sections in a jam, and we didn't check how far the light is from the end of the section.
 
 **How much can we tell from the map?** On a clear road, length and lights explain {{=why_clear_length_and_lights}} of the differences between sections, on parts of the area the fit had not seen, and all the properties {{=why_clear_without_speed}}. With the speed on a free road as well it's {{=why_clear_all}}. But that speed needs buses to measure, and it already holds the usual wait at the lights, so it is not a separate cause. In a jam, the properties explain only {{=why_jam_without_speed}}: guessing a section's slow end from them is typically {{=why_jam_miss}} seconds off, against {{=why_jam_miss_plain}} when we guess the same for all.
 
 The map says almost nothing about how often a section is jammed ({{=why_jammed_all}} explained). Yet that is a lasting property of the section: comparing the two halves of the days, {{=why_jammed_real}} of the differences between sections are real and not chance.
 
 {{holds:map_not_enough}}
+
+### Do buses differ as much with a light as without one?
+
+You asked whether, in jams, sections with a light have a similar variance to those without. The slow end above is not the variance, so we measured it: how much the buses of the same half hour differ from each other, in seconds and as the variance of the log travel time. We compared the sections in the same way, each section with a light against those without one that are close by and about as long.
+
+![[lights-spread]] How much buses of the same half hour differ, on sections with a traffic light and on sections without one that are close by and about as long. (a) The standard deviation in seconds. (b) The variance of the log travel time. (c) The median travel time. Clear is a half hour with a congestion under {{why_sections_differ:settings/clear|.2f}}, and jam one over {{why_sections_differ:settings/jam|.1f}}. Dots show the typical (median) section, thick bars the middle half of the sections and thin bars the middle 80%. There are {{why_sections_differ:spread/log_clear/sections|,}} sections with a light on a clear road and {{why_sections_differ:spread/log_jam/sections|d}} in a jam, each with at least {{why_sections_differ:settings/least_buses|d}} buses.
+
+In seconds, yes: in a jam, the standard deviation is {{why_sections_differ:spread/spread_jam/with/2|.0f}} seconds on the typical section with a light and {{why_sections_differ:spread/spread_jam/without/2|.0f}} without. In logs, no: the variance is lower with a light, {{why_sections_differ:spread/log_jam/with/2|.2f}} against {{why_sections_differ:spread/log_jam/without/2|.2f}}, and it is lower in {{=lights_log_lower}} of the comparisons.
+
+The two agree once we look at the travel time. In a jam, a section with a light typically takes {{why_sections_differ:spread/time_jam/with/2|.0f}} seconds and one without {{why_sections_differ:spread/time_jam/without/2|.0f}}. The buses differ by about as many seconds, but on a longer time, so by a smaller percentage.
+
+On a clear road it is the other way round, and both measures agree: with a light the variance of the log is {{why_sections_differ:spread/log_clear/with/2|.2f}} against {{why_sections_differ:spread/log_clear/without/2|.2f}}, and higher in {{why_sections_differ:spread/log_clear/often|.0%}} of the comparisons.
+
+{{holds:lights_log}}
+
+So a light makes buses differ more on a clear road, but in a jam it doesn't add to the difference that is already there. One caution: we call a road jammed when it takes over {{why_sections_differ:settings/jam|.1f}} times its free-road time, and with a light that time already holds the usual wait. So a jam on a section with a light is more seconds of delay than a jam on one without.
+
+### What follows from this
 
 **What this means.** There are two different kinds of slow end. On a clear road the traffic lights are the largest part of it that we can see, and for a section with few buses its lights and length give a fair first guess. In a jam it comes from something we don't have on the map, so it has to be learned from the buses of that section, and so does how often it jams. The sections that matter most for being late are the ones we can't guess.
 

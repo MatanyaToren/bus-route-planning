@@ -304,6 +304,8 @@ CONCLUSIONS = {
         lambda r: (v := R(r, "why_sections_differ")["measures"]["clear"]["close_by"])["often"] > 0.8 and v["more"][2] > 15),
     "lights_jam": ("In a jam, the lights make no difference to the slow end that we can see", "the same comparison in half hours over 1.8: between 40% and 60% of the sections with a light have the longer slow end",
         lambda r: 0.4 < R(r, "why_sections_differ")["measures"]["jam"]["close_by"]["often"] < 0.6),
+    "lights_log": ("With a traffic light, buses differ by a larger percentage on a clear road, and by a smaller one in a jam", "the variance of the log travel time between buses of the same half hour is higher on the section with a light in over 75% of the comparisons on a clear road, and lower in over 65% of them in a jam; in seconds, the jam gives between 40% and 60%",
+        lambda r: (v := R(r, "why_sections_differ")["spread"]) and v["log_clear"]["often"] > 0.75 and v["log_jam"]["often"] < 0.35 and 0.4 < v["spread_jam"]["often"] < 0.6),
     "map_not_enough": ("How often a section is jammed can't be told from what it looks like on a map, though it is a lasting property of the section", "all properties together explain under 15% of the differences between sections on parts of the area they were not fitted on, while over 90% of the differences are the same on both halves of the days",
         lambda r: (v := R(r, "why_sections_differ")["measures"]["jammed"])["together"]["all"]["share"] < 0.15 and v["most"] > 0.9),
     "hour_days": ("At the same time of day, the road differs a lot from one day to the next on some sections, and little on most", "in the worst half hour of the day of each section, days typically differ by under 25 s on half of the sections, and by over 60 s on a tenth of them",
@@ -654,6 +656,7 @@ def why(r, name):
 NUMBERS |= {
     **{f"why_{n}_{k.replace(' ', '_')}": percent(lambda r, n=n, k=k: why(r, n)["together"][k]["share"]) for n in ("clear", "jam", "jammed") for k in ("length", "length and lights", "without speed", "all")},
     **{f"why_clear_{w}": (lambda r, at=at: f"{next(g for g in why(r, 'clear')['by_lights'] if g['length'] == at and g['lights'] == 0)['q'][2]:.0f}") for w, at in (("short", 0), ("long", 4))},
+    "lights_log_lower": percent(lambda r: 1 - R(r, "why_sections_differ")["spread"]["log_jam"]["often"]),
     **{f"why_{n}_real": percent(lambda r, n=n: why(r, n)["most"]) for n in ("clear", "jam", "jammed")},
     **{f"why_{n}_more": (lambda r, n=n: f"{why(r, n)['close_by']['more'][2]:.0f}") for n in ("clear", "jam")},
     **{f"why_{n}_often": percent(lambda r, n=n: why(r, n)["close_by"]["often"]) for n in ("clear", "jam", "jammed")},

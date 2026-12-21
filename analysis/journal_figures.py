@@ -967,6 +967,21 @@ def why_sections_differ(m):
     return fig
 
 
+@figure("lights-spread", "why_sections_differ")
+def lights_spread(m):
+    fig, axes = plt.subplots(1, 3, figsize=(11, 3.6))
+    for ax, key, letter, title, y in zip(axes, ("spread", "log", "time"), "abc", ("Spread in seconds", "Spread in logs", "Travel time"), ("standard deviation between buses (s)", "variance of the log travel time", "median travel time (s)")):
+        for i, level in enumerate(("clear", "jam")):
+            v = m["spread"][f"{key}_{level}"]
+            for j, (which, color, label) in enumerate((("without", GREY, "no light"), ("with", MIDDLE, "with a light"))):
+                x, q = i + (j - 0.5) * 0.28, v[which]
+                ax.vlines(x, q[1], q[3], color=color, lw=8, alpha=0.4), ax.vlines(x, q[0], q[4], color=color, lw=1.3), ax.plot(x, q[2], "o", color=color, mec=PAPER, ms=8, label=label if i == 0 else None)
+        ax.set_xticks((0, 1), ("clear", "jam")), ax.set_xlim(-0.5, 1.5), ax.set_ylim(0, None), ax.grid(axis="x", visible=False)
+        panel(ax, letter, title, "the half hour", y)
+    axes[0].legend(loc="upper left", fontsize=8.5)
+    return fig
+
+
 # --- 3. days differ ---------------------------------------------------------------------------------------------------------------
 
 @figure("same-hour", "same_hour", settings=True)

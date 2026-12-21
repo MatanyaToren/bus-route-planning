@@ -15,6 +15,8 @@ the speed on a free road, how many lines drive it and how many buses a day, and 
              (squares of SQUARE_M); and how much of the differences between sections is real, from the two halves of the days: the most a guess could give
              The speed on a free road already holds the waits at the lights, so the fit is also done without it.
   close by   sections with a light against sections without one in the same square and about as long, because lights stand on busier roads
+  spread     the same comparison for the differences between the buses of one half hour (standard deviation in seconds, variance of the log), and for the median travel time, in clear and in jammed half hours
+  next light sections without a light, by whether the next section (the one most lines drive after it) has one: a jam can be the queue from there
   lights     the slow end by the number of lights, at each of a few lengths
 
 uv run python analysis/why_sections_differ.py        (reads the stretches of stretches.py; traffic_signals.py must have run)
@@ -55,6 +57,11 @@ def measures(r, n_days):
         out = out.join(end(b.filter(where), name, LEAST, LEAST_DAYS), on="key", how="left")
         for h in (0, 1):
             out = out.join(end(b.filter(where, pl.col("half") == h), f"{name}_{h}", LEAST // 2, LEAST_DAYS // 2), on="key", how="left")
+    # how much the buses of one half hour differ from each other (standard deviation in s, and variance of the log), so that shallow and deep jams are not mixed
+    inside = r.filter(pl.col("cell_now").is_not_null()).select("key", "bin", "day", "x", "cell_now", "n_cell", d=pl.col("x") - pl.col("x").mean().over("key", "bin", "day"), dl=pl.col("lx") - pl.col("lx").mean().over("key", "bin", "day")).collect()
+    for name, where in (("clear", pl.col("cell_now") < CLEAR), ("jam", pl.col("cell_now") > JAM)):
+        s = inside.filter(where).group_by("key").agg(pl.len(), days=pl.col("day").n_unique(), v=(pl.col("d").pow(2).sum() / (1 - 1 / pl.col("n_cell")).sum()).sqrt(), log=pl.col("dl").pow(2).sum() / (1 - 1 / pl.col("n_cell")).sum(), time=pl.col("x").median())
+        out = out.join(s.filter(pl.col("len") >= LEAST, pl.col("days") >= LEAST_DAYS).select("key", pl.col("v").alias(f"spread_{name}"), pl.col("log").alias(f"log_{name}"), pl.col("time").alias(f"time_{name}")), on="key", how="left")
     cells = r.filter(pl.col("cell_now").is_not_null()).group_by("key", "bin", "day", "half").agg(jam=pl.col("cell_now").first() > JAM).collect()
     share = lambda some, name, least: some.group_by("key").agg(pl.len(), v=pl.col("jam").mean()).filter(pl.col("len") >= least).select("key", pl.col("v").alias(name))
     out = out.join(share(cells, "jammed", LEAST_CELLS), on="key", how="left")
@@ -69,6 +76,9 @@ def with_properties(m):
     found = stretches.sections().join(place, on=["pattern_id", "from_sequence"]).join(place.with_columns(pl.col("from_sequence") - 1), on=["pattern_id", "from_sequence"], suffix="_next")
     found = found.filter(pl.col("inside") & pl.col("inside_next")).drop("inside", "inside_next").with_columns(key=pl.col("section_id").cast(pl.UInt64)).join(m.select("key"), on="key", how="semi")
     of = traffic_signals.on_sections(found.drop("key"), read_table(RoutePoint, ROADS_PATH)).with_columns(key=pl.col("section_id").cast(pl.UInt64)).drop("section_id")
+    follows = found.join(found.select("pattern_id", pl.col("from_sequence") - 1, after="key"), on=["pattern_id", "from_sequence"]).group_by("key", "after").len()
+    follows = follows.sort("key", "len", "after", descending=[False, True, False]).unique("key", keep="first", maintain_order=True)  # the section most patterns drive next
+    of = of.join(follows.select("key", "after"), on="key", how="left").join(of.select(after="key", next_lights="lights"), on="after", how="left").drop("after")
     first = found.sort("section_id", "pattern_id").unique("section_id", keep="first", maintain_order=True)
     first = first.join(stretches.patterns().select("pattern_id", "stop_lat", "stop_lon", from_sequence="stop_sequence"), on=["pattern_id", "from_sequence"])
     at = to_metres(first["stop_lat"].to_numpy(), first["stop_lon"].to_numpy())
@@ -100,13 +110,14 @@ def together(t, name, properties):
     return {"share": 1 - ((y - guess) ** 2).sum() / ((y - plain) ** 2).sum(), "miss": np.median(np.abs(back(guess) - v)), "miss_plain": np.median(np.abs(back(plain) - v))}
 
 
-def close_by(t, name):
-    """Sections with a light against those without one that start in the same square and are about as long (within ALIKE): for each
+def close_by(t, name, lights="lights"):
+    """Sections with a light (`lights`: on them, or on the next one) against those without one that start in the same square and are about as long (within ALIKE): for each
     section with a light, its measure less the mean of its partners', and how often it is more."""
-    s = t.select("key", "lights", "length", v=pl.col(name), square=(pl.col("east") // SQUARE_M).cast(pl.Int64) * 1000 + (pl.col("north") // SQUARE_M).cast(pl.Int64))
+    s = t.filter(pl.col(name).is_not_null(), pl.col(lights).is_not_null()).select("key", "length", lights=pl.col(lights), v=pl.col(name), square=(pl.col("east") // SQUARE_M).cast(pl.Int64) * 1000 + (pl.col("north") // SQUARE_M).cast(pl.Int64))
     p = s.filter(pl.col("lights") > 0).join(s.filter(pl.col("lights") == 0), on="square", suffix="_0").filter((pl.col("length") / pl.col("length_0")).log().abs() < np.log(ALIKE))
     d = p.group_by("key").agg(d=pl.col("v").first() - pl.col("v_0").mean())["d"]
-    return {"sections": len(d), "more": np.quantile(d, Q), "often": (d > 0).mean()}
+    without = p.group_by("key").agg(v=pl.col("v").first(), v_0=pl.col("v_0").mean())
+    return {"sections": len(d), "more": np.quantile(d, Q), "often": (d > 0).mean(), "with": np.quantile(without["v"], Q), "without": np.quantile(without["v_0"], Q)}
 
 
 def main():
@@ -137,6 +148,12 @@ def main():
         print(f"   a light against none, close by and as long: {row['close_by']['sections']} sections, {np.round(row['close_by']['more'], 3).tolist()}, more on {row['close_by']['often']:.0%}")
         for g in row["by_lights"]:
             print(f"   {EDGES[g['length']]}-{EDGES[g['length'] + 1]} m, {g['lights']} lights: {g['sections']:4d} sections, {np.round(g['q'], 3).tolist()}")
+    none = t.filter(pl.col("lights") == 0)
+    out["spread"] = {name: close_by(t, name) for name in ("spread_clear", "spread_jam", "log_clear", "log_jam", "time_clear", "time_jam")}
+    out["next_light"] = {name: close_by(none, name, "next_lights") for name in (*MEASURES, "spread_clear", "spread_jam", "log_clear", "log_jam")}
+    for what in ("spread", "next_light"):
+        for name, v in out[what].items():
+            print(f"{what} {name}: {v['sections']} sections; with a light {np.round(v['with'], 3).tolist()}, without {np.round(v['without'], 3).tolist()}, difference {np.round(v['more'], 3).tolist()}, more on {v['often']:.0%}")
     out["edges"] = EDGES
     save("why_sections_differ", out, __file__, days, LEFT_OUT, cap=CAP, clear=CLEAR, jam=JAM, least_buses=LEAST, least_days=LEAST_DAYS, least_half_hours=LEAST_CELLS, near_m=traffic_signals.NEAR_M,
          same_junction_m=traffic_signals.SAME_JUNCTION_M, length_groups=LENGTHS, square_m=SQUARE_M, least_group=LEAST_GROUP, alike=ALIKE, map_of=out["map_of"])  # fmt: skip

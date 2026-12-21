@@ -785,7 +785,7 @@ We measured three things on each section, by itself and over all days. The first
 
 **Figure 2.44.** *The slow end of a section and what the section is like. (a) On a clear road, and (b) in a jam: how far the 95th percentile of a section's buses lies above their median, by the length of the section and the number of traffic lights on it. Each section is measured by itself. Dots show the typical (median) section and bars the middle half of the sections; a group is shown when it has at least 20 sections. There are 4,031 sections in (a) and 1,934 in (b), each with at least 200 buses on 10 days. A light belongs to a section when it is within 25 m of its road; lights less than 60 m apart count as one. (c) How much of the differences between sections their properties explain, on parts of the area that the fit had not seen (a linear fit on logs; the slow end is also in logs there). Grey: how much of the differences is real and not chance, from comparing the two halves of the days. No forecast can explain more than that.*
 
-<sub>Data: [why_sections_differ](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code b51ef23ee654</sub>
+<sub>Data: [why_sections_differ](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code e309113290ab</sub>
 
 **On a clear road, the lights matter most.** Take sections of 250 to 350 meters. Without a light, the typical one has its 95th percentile 31 seconds above the median. With one light it's 57, and with two 68. Length matters less: without lights, it goes from 26 seconds on sections under 250 meters to 49 on sections over 800.
 
@@ -793,15 +793,39 @@ Lights stand on busier roads, so the lights could just be a sign of something el
 
 > **On a clear road, sections with a traffic light have a longer slow end.** ✓ holds
 
-**In a jam we can't see the lights any more.** The same comparison gives 46%, no better than a coin. The slow end is much longer there with or without a light: 144 seconds without lights and 132 with one, on the same lengths. Over all lengths, sections with more lights still have a slightly longer slow end (the rank correlation among sections of about the same length is 0.11, against 0.61 on a clear road), so with several lights they may still add a little.
+**In a jam we can't see the lights any more.** The same comparison gives 46%, no better than a coin. The slow end is much longer there with or without a light: 144 seconds without lights and 132 with one, on the same lengths. Over all lengths, sections with more lights still have a slightly longer slow end (the rank correlation among sections of about the same length is 0.11, against 0.61 on a clear road), so with several lights they may still add a little. And this doesn't show that lights delay nobody in a jam. A wait at a light that comes on top of a slow end this long would move it by only a few seconds, less than such sections differ anyway.
 
 > **In a jam, the lights make no difference to the slow end that we can see.** ✓ holds
+
+**Is it the light on the next section?** A jam on a section without a light could be the queue from a light further on. So we took only the sections without a light, and compared those where the next section has one with those where it doesn't, again close by and about as long. In a jam, the slow end is longer in 49% of 117 cases, and they are jammed more often in 49% of 313. So we see no sign of it, but there are few such sections in a jam, and we didn't check how far the light is from the end of the section.
 
 **How much can we tell from the map?** On a clear road, length and lights explain 48% of the differences between sections, on parts of the area the fit had not seen, and all the properties 52%. With the speed on a free road as well it's 75%. But that speed needs buses to measure, and it already holds the usual wait at the lights, so it is not a separate cause. In a jam, the properties explain only 27%: guessing a section's slow end from them is typically 47 seconds off, against 55 when we guess the same for all.
 
 The map says almost nothing about how often a section is jammed (6% explained). Yet that is a lasting property of the section: comparing the two halves of the days, 99% of the differences between sections are real and not chance.
 
 > **How often a section is jammed can't be told from what it looks like on a map, though it is a lasting property of the section.** ✓ holds
+
+### Do buses differ as much with a light as without one?
+
+You asked whether, in jams, sections with a light have a similar variance to those without. The slow end above is not the variance, so we measured it: how much the buses of the same half hour differ from each other, in seconds and as the variance of the log travel time. We compared the sections in the same way, each section with a light against those without one that are close by and about as long.
+
+![Figure 2.45. How much buses of the same half hour differ, on sections with a traffic light and on sections without one that are close by and about as long](figures/lights-spread.png)
+
+**Figure 2.45.** *How much buses of the same half hour differ, on sections with a traffic light and on sections without one that are close by and about as long. (a) The standard deviation in seconds. (b) The variance of the log travel time. (c) The median travel time. Clear is a half hour with a congestion under 1.25, and jam one over 1.8. Dots show the typical (median) section, thick bars the middle half of the sections and thin bars the middle 80%. There are 1,933 sections with a light on a clear road and 811 in a jam, each with at least 200 buses.*
+
+<sub>Data: [why_sections_differ](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code e309113290ab</sub>
+
+In seconds, yes: in a jam, the standard deviation is 70 seconds on the typical section with a light and 73 without. In logs, no: the variance is lower with a light, 0.17 against 0.22, and it is lower in 73% of the comparisons.
+
+The two agree once we look at the travel time. In a jam, a section with a light typically takes 154 seconds and one without 120. The buses differ by about as many seconds, but on a longer time, so by a smaller percentage.
+
+On a clear road it is the other way round, and both measures agree: with a light the variance of the log is 0.12 against 0.08, and higher in 84% of the comparisons.
+
+> **With a traffic light, buses differ by a larger percentage on a clear road, and by a smaller one in a jam.** ✓ holds
+
+So a light makes buses differ more on a clear road, but in a jam it doesn't add to the difference that is already there. One caution: we call a road jammed when it takes over 1.8 times its free-road time, and with a light that time already holds the usual wait. So a jam on a section with a light is more seconds of delay than a jam on one without.
+
+### What follows from this
 
 **What this means.** There are two different kinds of slow end. On a clear road the traffic lights are the largest part of it that we can see, and for a section with few buses its lights and length give a fair first guess. In a jam it comes from something we don't have on the map, so it has to be learned from the buses of that section, and so does how often it jams. The sections that matter most for being late are the ones we can't guess.
 

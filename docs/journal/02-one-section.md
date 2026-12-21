@@ -218,6 +218,16 @@ Every distribution is further off in a jam, and so is the histogram. That's most
 
 > **A single lognormal is a rough description.** ✓ holds
 
+### Is it the travel time that is lognormal, or the delay?
+
+You said that the variance of the log matters only because the delay behaves like a lognormal. That is the reason to use logs: if a time is lognormal, the variance of its log says how wide it is, whatever its middle. But it makes a difference which time. If a bus needs a fixed time and only the delay beyond it is lognormal, then the log should be taken of the delay, and a section with a longer fixed time would look less variable in the log of the whole travel time only because of that.
+
+One of the distributions we tried is exactly this, a lognormal that starts from a least time ("lognormal from a least time" in the figure above), with the least time fitted for each case. In a jam it is no better than a lognormal of the whole travel time: over 2.5, its largest error on the typical case is 7.9 points against 7.9, and the fitted least time is practically zero. On a clear road (under 1.1) it is a little better, 3.8 against 4.4, with a least time of about 39% of the quickest buses' time.
+
+> **In a jam, it is the whole travel time that is roughly lognormal, not only the delay beyond a least time.** ✓ holds
+
+So logs of the whole travel time are the right ones to take in a jam. But one lognormal remains a rough description there, so the variance of the log alone doesn't give the slow end; two lognormals do. And for a passenger the seconds count, whatever the shape.
+
 ### Is one lognormal enough if we take one hour at a time?
 
 You suggested that splitting by hour would get rid of the second peak, since a section is clear at some hours and jammed at others. Above we split by the congestion itself, which should separate clear from jammed better than the hour does. But maybe the hour adds something that the congestion misses. So we tried it both ways.

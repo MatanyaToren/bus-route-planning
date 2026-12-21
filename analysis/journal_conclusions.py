@@ -296,6 +296,8 @@ CONCLUSIONS = {
         lambda r: all(h["two_better"] >= 0.15 and h["two_better"] >= 0.8 * c["two_better"] for h, c in zip(list(R(r, "families_hour_250")["1"]["by_state"].values())[:4], list(R(r, "families_state_250")["1"]["by_state"].values())[:4]))),
     "percent": ("On one section, buses differ by close to a fixed percentage of the travel time; over several sections in a row, by clearly less than that", "when a section takes longer, the differences between buses in seconds grow with a typical slope (on a log scale) between 0.8 and 1.05; on 3 sections it is under 0.7, and on 8 lower still",
         lambda r: 0.8 < slope(r, 1) < 1.05 and 0.7 > slope(r, 3) > slope(r, 8)),
+    "whole_time": ("In a jam, it is the whole travel time that is roughly lognormal, not only the delay beyond a least time", "over 2.5, on the typical case: a lognormal from a fitted least time is less than 0.5 points closer than a plain lognormal, and the fitted least time is under 5% of the quickest buses' time",
+        lambda r: (f := R(r, "families")["1"]["by_state"]["over 2.5"]["families"]) and f["lognormal"]["off"][2] - f["lognormal from a least time"]["off"][2] < 0.005 and f["lognormal from a least time"]["parameters"]["least time"][1] < 0.05),
     "percent_congestion": ("The same holds when half hours are compared by their actual congestion", "over the classes of congestion, the typical slope is between 0.75 and 1.05 on one section and under 0.75 on 3; on the stretches measured both ways, it is within 0.1 of the slope over the half hours of the day",
         lambda r: (v := R(r, "spread_by_congestion")) and 0.75 < v["1"]["congestion"]["quantiles"][2] < 1.05 and v["3"]["congestion"]["quantiles"][2] < 0.75 and all(abs(v[k]["same"]["congestion"][2] - v[k]["same"]["time of day"][2]) < 0.1 for k in "13")),
     "slowest_few_days": ("In a heavy jam, the slowest 1% on one section come from only a few days", "on the typical section over 2.5, at least a third of its slowest 1% come from one single day, and under 1.1 less than a fifth",
@@ -663,3 +665,9 @@ NUMBERS |= {
     **{f"why_{n}_{c}": (lambda r, n=n, c=c: f"{why(r, n)['together']['without speed'][c]:.0f}") for n in ("clear", "jam") for c in ("miss", "miss_plain")},
     **{f"why_{n}_{lights}": (lambda r, n=n, lights=lights: f"{next(g for g in why(r, n)['by_lights'] if g['length'] == 1 and g['lights'] == lights)['q'][2]:.0f}") for n in ("clear", "jam") for lights in (0, 1, 2)},
 }
+
+
+NUMBERS |= {
+    f"least_{name}{end}": (lambda r, state=state, family=family: f"{100 * R(r, 'families')['1']['by_state'][state]['families'][family]['off'][2]:.1f}")
+    for name, state in (("clear", "under 1.1"), ("jam", "over 2.5")) for end, family in (("", "lognormal from a least time"), ("_plain", "lognormal"))
+} | {"least_clear_share": percent(lambda r: R(r, "families")["1"]["by_state"]["under 1.1"]["families"]["lognormal from a least time"]["parameters"]["least time"][1])}

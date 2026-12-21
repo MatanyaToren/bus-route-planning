@@ -1701,6 +1701,31 @@ def lead_time(m):
     return fig
 
 
+@figure("heavy-ends", "tail_shape", "more_families")
+def heavy_ends(m, f):
+    fig, (a, b) = plt.subplots(1, 2, figsize=(11.5, 5.4), gridspec_kw={"width_ratios": [1, 1.15]})
+    rows = m["0.05"]
+    x = np.arange(len(rows))
+    for key, color, label in (("log", MIDDLE, "the buses"), ("normal", ORANGE, "as many from a lognormal")):
+        q = np.array([v[key] for v in rows.values()])
+        a.fill_between(x, q[:, 1], q[:, 3], color=color, alpha=0.15, lw=0), a.plot(x, q[:, 2], "o-", color=color, ms=5, mec=PAPER, label=label)
+    a.axhline(0, color=INK, lw=1, ls="--", label="power law (Pareto)")
+    a.text(0.02, 0.97, "heavier: log-Pareto, log Student", transform=a.transAxes, va="top", fontsize=8.5, color=MUTED), a.text(0.02, 0.03, "lighter", transform=a.transAxes, fontsize=8.5, color=MUTED)
+    a.set_ylim(-0.42, 0.28), a.set_xticks(x, list(rows), rotation=30, ha="right")
+    a.legend(loc="upper center", bbox_to_anchor=(0.5, -0.25), ncols=2, fontsize=8.5)
+    panel(a, "a", "How heavy the slow end is", "congestion (time ÷ free-road time)", "shape of the slowest 5%")
+    jam = f["by_state"]["over 2.5"]
+    plain = {"no family (smoothed)": "smoothed histogram", "lognormal": "one lognormal"}
+    order = sorted((n for n in jam["families"] if n not in ("normal", "Weibull", "inverse Gaussian", "lognormal from a least time")), key=lambda n: -jam["families"][n]["seconds_off"][1][4])
+    y = np.arange(len(order))
+    for j, color, label in ((3, MIDDLE, "slowest 5%"), (4, JAM, "slowest 1%")):
+        b.plot([jam["families"][n]["seconds_off"][1][j] for n in order], y, "o", ms=6.5, color=color, mec=PAPER, label=label), b.axvline(jam["raw_off"][1][j], color=color, lw=1, ls=":", label=f"{label}, the other days themselves")
+    b.set_yticks(y, [plain.get(n, n) for n in order], fontsize=8.5), b.set_xlim(0, None)
+    b.legend(loc="upper center", bbox_to_anchor=(0.4, -0.13), ncols=2, fontsize=8.5)
+    panel(b, "b", "In a heavy jam (over 2.5)", "typical error of where they begin (s)", "distribution")
+    return fig
+
+
 @figure("luck", "luck")
 def luck(r):
     fig, (a, c) = plt.subplots(1, 2, figsize=(10, 4.1))

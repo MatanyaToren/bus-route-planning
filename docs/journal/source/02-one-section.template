@@ -162,6 +162,40 @@ One of the distributions we tried is exactly this, a lognormal that starts from 
 
 So logs of the whole travel time are the right ones to take in a jam. But one lognormal remains a rough description there, so the variance of the log alone doesn't give the slow end; two lognormals do. And for a passenger the seconds count, whatever the shape.
 
+### Would a distribution with a heavier end do better in a jam?
+
+You asked whether a log-Pareto, a log Student or another distribution with a heavy tail would describe heavy congestion better, and that we suggest others. A tail is heavy when extreme values stay likely: with a power law (Pareto), twice as late is always the same factor less likely, however late you already are. A lognormal's end falls off faster than that. A log-Pareto's or a log Student's falls off slower still.
+
+So before fitting anything, we can ask the buses themselves which kind of end they have. We took the slowest 5% of the buses of each section at each level of congestion, and looked at how far beyond the start of that 5% they are, in the log of the time. One number, the shape, says how these distances are spread: 0 is a power law, above 0 is heavier, below 0 lighter. The estimate isn't perfect with few buses, so we did the same with as many made-up buses from a lognormal.
+
+![[heavy-ends]] How heavy the slow end of the travel times is, and how well distributions with heavier and lighter ends give it. (a) The shape of the slowest 5% of the buses, each section by itself, by the congestion they met; dots are the typical (median) section, bands the middle half of the sections. (b) On the {{=heavy_sections_jam}} sections with at least {{more_families:settings/least_buses_per_half|d}} buses over 2.5 on each half of the days: by how many seconds each distribution, fitted to every other day, puts off the start of the slowest 5% and 1% of the buses of the days between, on the typical section. Dotted: how far the fitting days' own buses are off, which is what chance and the differences between days allow. Left out are four distributions whose score over all buses is no better than one lognormal's: the normal, the Weibull, the inverse Gaussian and the lognormal from a least time.
+
+In a heavy jam the shape is {{=heavy_shape_jam_log}} on the typical section, and a lognormal gives {{=heavy_shape_jam_normal}}. So the end isn't heavy there.
+
+{{holds:heavy_jam}}
+
+It is on the clear road that the slowest buses are spread about as a power law: {{=heavy_shape_clear_log}}, where a lognormal gives {{=heavy_shape_clear_normal}}. A likely reason, which we haven't checked: on a clear road a few buses are held up by something the others don't meet. In a jam nearly all are held up, and the median has already moved.
+
+{{holds:heavy_clear}}
+
+The fits say the same. (They are on more jammed sections than the comparison at the start of 2.4, so the seconds differ a little from there.) In a heavy jam, the log Student puts the start of the slowest 1% {{=heavy_student_q99}} seconds off, the log-logistic {{=heavy_logistic_q99}} and the log-Laplace {{=heavy_laplace_q99}}. One lognormal is {{=heavy_one_q99}} off, and two lognormals {{=heavy_two_q99}}. The buses of the fitting days themselves are {{=heavy_raw_q99}} off, and nothing can be shown to do better than that.
+
+{{holds:heavy_families}}
+
+We tried the Pareto and the log-Pareto in the way that gives them the best chance, as an end put on a lognormal, since neither can describe the quick buses. When a lognormal is given a Pareto end, the fit makes that end so steep (a power of {{=heavy_power}}, the most we allowed) that it plays no part. When it is given a log-Pareto end, the fit pushes it to the lightest one allowed. When the shape is free, it comes out at {{=heavy_fitted_shape}}, lighter than any power law.
+
+So what else could do better than two lognormals? We tried distributions with lighter ends, and some made from how a bus is held up:
+
+- **Two gammas.** Like two lognormals, but each group has a lighter end. In a heavy jam they put the slowest 1% {{=heavy_gammas_q99}} seconds off instead of {{=heavy_two_q99}}. Over all buses their score is a little lower, and they fit better than two lognormals on {{=heavy_gammas_beats_two}} of the sections.
+- **Generalised gamma.** One peak and three numbers instead of five: {{=heavy_general_q99}} seconds off at the slowest 1% and {{=heavy_general_q95}} at the slowest 5%. It is less good at the shape as a whole.
+- **Driving and rounds of a light.** A lognormal driving time, plus a whole number of rounds of a traffic light of one length. It is {{=heavy_rounds_q99}} seconds off, and it is the best of all nineteen distributions on {{=heavy_rounds_best}} of the sections. It is the only one whose numbers mean something on the road, and could follow the separate groups of [7.4](07-next-bus.md#what-the-distributions-look-like).
+
+{{holds:heavy_gammas}}
+
+**What this means.** A heavier tail is the wrong direction in a jam: it would promise very late buses that don't come, and the margin would be too large. Two groups remain the right idea. Whether the groups are lognormals or gammas matters little, and gammas look like the safer choice for the slowest 1% in a jam.
+
+**What this does not show.** The level over 2.5 holds jams of different depth, though comparing each bus with the others of its half hour gives nearly the same shape. We measured the slowest 5%; the one-in-a-thousand bus could still behave differently, and we have too few buses to say. These fits use the congestion the bus actually met. We haven't yet tried two gammas in the forecast from the last half hour (7.4). And a good fit with rounds of a light doesn't prove that there is a light.
+
 ### Is one lognormal enough if we take one hour at a time?
 
 You suggested that splitting by hour would get rid of the second peak, since a section is clear at some hours and jammed at others. Above we split by the congestion itself, which should separate clear from jammed better than the hour does. But maybe the hour adds something that the congestion misses. So we tried it both ways.

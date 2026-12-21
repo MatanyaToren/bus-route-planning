@@ -320,6 +320,14 @@ CONCLUSIONS = {
         lambda r: all(lead_gain(r, "jam", m) > 0.02 for m in (0, 10, 20, 30, 45, 60, 90)) and all(lead_gain(r, "jam", m) < 0.02 for m in (120, 180)) and lead_gain(r, "jam", 20) < lead_gain(r, "jam", 0) / 2),
     "lead_range": ("After a heavy jam the buses put the range in the right place, but do not make it narrower", "seen over 2.5, on the typical section, up to an hour ahead: the range that holds 90% of the buses is less than 5% narrower than with the time of day alone, while over 8% of the buses are later than the 5% limit of the time of day and under 7.5% later than that with the buses",
         lambda r: all(abs(v["narrower_part"][i][2]) < 0.05 and v["beyond"][i][0][3][2] > 0.08 and v["beyond"][i][2][3][2] < 0.075 for v in [lead(r, "jam")] for i in range(6))),
+    "heavy_jam": ("In a heavy jam, the slow end is no heavier than that of a lognormal", "over 2.5, on the typical section, the shape of the excesses of the slowest 5% and of the slowest 10% in the log is under -0.08 (0 is a power law) and within 0.05 of that of as many buses from a lognormal",
+        lambda r: all(v["log"][2] < -0.08 and abs(v["log"][2] - v["normal"][2]) < 0.05 for t in ("0.05", "0.1") for v in [R(r, "tail_shape")[t]["over 2.5"]])),
+    "heavy_clear": ("On a clear road, the slowest buses are spread about as a power law, heavier than a lognormal", "under 1.1, on the typical section, the shape of the excesses of the slowest 5% in the log is within 0.05 of 0, and at least 0.08 above that of as many buses from a lognormal",
+        lambda r: (v := R(r, "tail_shape")["0.05"]["under 1.1"]) and abs(v["log"][2]) < 0.05 and v["log"][2] - v["normal"][2] > 0.08),
+    "heavy_families": ("Heavy-tailed distributions put the slowest 1% in a heavy jam further off than one lognormal does, and more than twice as far as two", "over 2.5, on the typical section, on days they were not fitted to: the start of the slowest 1% by the log Student, the log-logistic and the log-Laplace",
+        lambda r: all(heavy_off(r, n) > heavy_off(r, "lognormal") and heavy_off(r, n) > 2 * heavy_off(r, "two lognormals") for n in ("log Student", "log-logistic", "log-Laplace"))),
+    "heavy_gammas": ("In a heavy jam, two gammas do about as well as two lognormals", "over 2.5: the average log score of a bus is less than 0.005 lower, and on the typical section the slowest 5% and 1% are not further off",
+        lambda r: (v := R(r, "more_families")["by_state"]["over 2.5"]["families"]) and v["two lognormals"]["gain"] - v["two gammas"]["gain"] < 0.005 and all(heavy_off(r, "two gammas", j) <= heavy_off(r, "two lognormals", j) for j in (3, 4))),
     "ahead_window": ("After a jam, the last 30 minutes say more about the slow end than a longer stretch of time", "after a congestion over 2.5, on the typical section, the quantile loss at the 95th and 99th percentile is lower for the last 30 minutes than for the last 60, and for the last 60 than for the last 120",
         lambda r: (v := just_before(r, "over 2.5")) and all(v["last 30, nearest"]["loss_of_clock"][j][2] < v["last 60, nearest"]["loss_of_clock"][j][2] < v["last 120, nearest"]["loss_of_clock"][j][2] for j in (3, 4))),
     "ahead_neighbours": ("The sections before and after add almost nothing to the ends of the distribution", "added to the section's own last 30 and 120 minutes and the time of day, they lower the quantile loss by less than 1% on the typical section, at every percentile and after every class of congestion",
@@ -727,6 +735,21 @@ NUMBERS |= {f"fits_{k}_off": seconds(lambda r, k=k: R(r, "tails_examples")["exam
 NUMBERS |= {f"fits_{k}_free": (lambda r, k=k: f"{R(r, 'tails_examples')['examples'][k]['free']:.0f}") for k in ("good", "middle", "bad")}
 NUMBERS |= {f"fits_peaks_{n}_{key}": (lambda r, level=level, key=key, d=d: f"{peaks(r, 'bad', level)[key]:.{d}f}") for n, level in (("slow", "1.8–2.2"), ("jam", "2.7–3.3")) for key, d in (("seconds", 0), ("alike", 2))}
 NUMBERS |= {f"fits_{a}_{b}_{end}_{q}": (lambda r, n=n, how=how, end=end, i=i: f"{100 * R(r, 'tails_examples')['ends'][n][how][end][i][2]:.1f}") for a, n in (("clear", "under 1"), ("jam", "over 2.5")) for b, how in (("one", "lognormal"), ("two", "two lognormals")) for end in ("early", "late") for q, i in ((1, 1), (5, 3))}
+
+
+def heavy_off(r, family, j=4, state="over 2.5"):
+    """By how many seconds a family puts a percentile off on the typical section."""
+    return R(r, "more_families")["by_state"][state]["families"][family]["seconds_off"][1][j]
+
+
+HEAVY = {"student": "log Student", "logistic": "log-logistic", "laplace": "log-Laplace", "one": "lognormal", "two": "two lognormals", "gammas": "two gammas", "general": "generalised gamma", "burr": "Burr", "pareto": "lognormal with a Pareto end", "logpareto": "lognormal with a log-Pareto end", "fitted": "lognormal with a fitted end", "rounds": "driving and rounds of a light"}
+NUMBERS |= {f"heavy_{k}_q{q}": (lambda r, n=n, j=j: f"{heavy_off(r, n, j):.0f}") for k, n in HEAVY.items() for q, j in ((95, 3), (99, 4))}
+NUMBERS |= {f"heavy_{k}_{what}": percent(lambda r, n=n, what=what: R(r, "more_families")["by_state"]["over 2.5"]["families"][n][what]) for k, n in HEAVY.items() for what in ("best", "beats_two")}
+NUMBERS |= {f"heavy_raw_q{q}": (lambda r, j=j: f"{R(r, 'more_families')['by_state']['over 2.5']['raw_off'][1][j]:.0f}") for q, j in ((95, 3), (99, 4))}
+NUMBERS |= {f"heavy_shape_{k}_{what}": (lambda r, s=s, what=what: f"{R(r, 'tail_shape')['0.05'][s][what][2]:.2f}".replace("-", "−")) for k, s in (("clear", "under 1.1"), ("jam", "over 2.5")) for what in ("log", "normal")}
+NUMBERS |= {f"heavy_{k}_shape": (lambda r, n=n: f"{R(r, 'more_families')['by_state']['over 2.5']['families'][n]['parameters']['shape of the end'][1]:.2f}".replace("-", "−")) for k, n in (("logpareto", "lognormal with a log-Pareto end"), ("fitted", "lognormal with a fitted end"))}
+NUMBERS |= {"heavy_power": (lambda r: f"{R(r, 'more_families')['by_state']['over 2.5']['families']['lognormal with a Pareto end']['parameters']['power'][1]:.0f}"), "heavy_round": (lambda r: f"{R(r, 'more_families')['by_state']['over 2.5']['families']['driving and rounds of a light']['parameters']['round, seconds'][1]:.0f}")}
+NUMBERS |= {f"heavy_sections_{k}": (lambda r, s=s: f"{R(r, 'more_families')['by_state'][s]['cells']}") for k, s in (("jam", "over 2.5"), ("clear", "under 1.1"))}
 
 
 NAMES_AHEAD = ("under 1", "1–1.25", "1.25–1.8", "1.8–2.5", "over 2.5")

@@ -17,4 +17,6 @@ bash analysis/run.sh why_sections_differ
 LIMIT=16G bash analysis/run.sh tails_ahead
 LIMIT=14G bash analysis/run.sh tails_examples
 LIMIT=16G bash analysis/run.sh lead_time
+LIMIT=12G bash analysis/run.sh tail_shape
+LIMIT=16G bash analysis/run.sh more_families
 bash analysis/run.sh journal

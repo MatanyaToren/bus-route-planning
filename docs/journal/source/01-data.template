@@ -116,7 +116,7 @@ Part of the reason is how often buses stand there. The more of a stop's buses ar
 
 We used {{=days_used}} days, Sunday to Thursday, from 6:00 to 23:00. Together they have {{=passages_million}} million cases of a bus driving a section.
 
-We collected {{=days_left_out}} more days and dropped them. One is in Hanukkah, when traffic is different. The others had hours with a lot of data missing, and that would make some hours and days look different when they aren't. We dropped a day if, for any three hours, more than 15% of the usual rides or stop times were missing.
+We collected {{=days_left_out}} more days and dropped them. One is in Hanukkah, when traffic is different. Another, 27 October, was [election day](https://www.i24news.tv/en/news/israel-election-s-2026/artc-israel-s-public-transportation-will-be-free-on-election-day), a day off with fewer rides. The others had hours with a lot of data missing, and that would make some hours and days look different when they aren't. We dropped a day if, for any three hours, more than 15% of the usual rides or stop times were missing.
 
 {{dropped}}
 

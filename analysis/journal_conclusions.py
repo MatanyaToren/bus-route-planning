@@ -309,6 +309,12 @@ CONCLUSIONS = {
     "jams_by_place": ("Over all sections with jams, the typical one has more of its jams at rarely jammed times of day than at usually jammed ones", "on the typical section with at least 20 half hours over 1.8, the share at times over 1.8 on fewer than one other day in five is larger than the share at times over 1.8 on more than half of them",
         lambda r: (w := R(r, "same_hour")["where"]["over 1.8"])["rare"][2] > w["often"][2]),
     "weekday": ("On the typical section, the day of the week tells us almost nothing", "on the typical section, two days of the same weekday differ by at most 5% less than two days of different weekdays", lambda r: (v := R(r, "same_hour")["weekday"])["same"][2] > 0.95 * v["other"][2]),
+    "late_days": ("The late buses of a section come together on a few days only a little more than chance would have it", "on the typical section, the worst tenth of the days hold more of the late buses than when lateness is shuffled among the buses, but by under 6 points, and under a quarter of them in all",
+        lambda r: (v := R(r, "disrupted_days")["together"]) and 0 < v["days"]["buses"][2] - v["buses"]["buses"][2] < 0.06 and v["days"]["buses"][2] < 0.25),
+    "bad_everywhere": ("None of our days was bad on most of the network", "on no day we use did over 15% of the sections have a bad day (at least 15% of the buses late, where 5% is normal)",
+        lambda r: max(d["bad"] for d in R(r, "disrupted_days")["days"] if d["ordinary"]) < 0.15),
+    "bad_days_tails": ("On the typical section, the slow end does not come from the days that stand out", "without the days that stand out, the slowest 1% of the typical section is less than 2 s closer to or further from the median, and on at least three quarters of the sections less than 5 s closer",
+        lambda r: (v := R(r, "disrupted_days")["tails"]["without them"]["d99"]) and abs(v[2]) < 2 and v[1] > -5),
     "lasting": ("A heavy jam is still there more often than the time of day alone says, for an hour or two, on almost every section", "on the same sections, after a congestion over 2.5: half an hour and an hour later, the road is over 1.8 more often than at that later time of day on the other days on over 90% of the sections, by over 5 points on the typical section; four hours later by under 3 points",
         lambda r: (v := R(r, "later")["same"]["over 2.5"])["beyond_positive"][0] > 0.9 and v["beyond_positive"][1] > 0.9 and v["beyond"][1][2] > 0.05 and v["beyond"][3][2] < 0.03),
     "lasting_clock": ("Most of how often a jam is still there an hour later comes from the time of day", "on the typical section, the share of half hours over 1.8 an hour after a congestion over 2.5 is less than twice what the other days show at that later time",
@@ -612,3 +618,24 @@ NUMBERS |= {
     **{f"still_level_{part}": (lambda r, k=k: f"{R(r, 'later')['parts']['60']['afternoon']['over 2.5'][k][2]:.2f}") for part, k in (("morning", "level"), ("afternoon", "level_late"))},
 }
 NUMBERS |= {"worst_section_min": lambda r: f"{R(r, 'same_hour')['example']['most_days'] / 60:.0f}"}
+
+
+def central(s):
+    """The sections (rows of latitude, longitude, share) that start in or next to central Tel Aviv: latitude 32.04 to 32.12, west of 34.86."""
+    return (s[:, 0] >= 32.04) & (s[:, 0] < 32.12) & (s[:, 1] < 34.86)
+
+
+def bad_day(r, day):
+    return next(d for d in R(r, "disrupted_days")["days"] if d["date"] == day)
+
+
+NUMBERS |= {
+    **{f"bad_{name}": percent(lambda r, day=day: bad_day(r, day)["bad"], 1) for name, day in (("eve", "2026-10-26"), ("oct29", "2026-10-29"), ("sep8", "2026-09-08"), ("protest", "2026-10-07"), ("storm", "2026-12-02"), ("storm_after", "2026-12-03"), ("election", "2026-10-27"))},
+    **{f"bad_eve_{name}": percent(lambda r, f=f: f(np.array(R(r, "disrupted_days")["map"]["sections"], float))) for name, f in (
+        ("centre_share", lambda s: central(s)[s[:, 2] >= 0.15].mean()), ("centre_sections", lambda s: central(s).mean()), ("centre", lambda s: (s[central(s), 2] >= 0.15).mean()), ("rest", lambda s: (s[~central(s), 2] >= 0.15).mean()))},
+    "bad_stand_out": lambda r: str(len(R(r, "disrupted_days")["stand_out"])),
+    "bad_hour_most": percent(lambda r: max(h for d in R(r, "disrupted_days")["days"] if d["ordinary"] for h in d["hours"] if h is not None), 1),
+    "bad_less_99": (lambda r: f"{abs(R(r, 'disrupted_days')['tails']['without them']['d99'][2]):.1f}"),
+    "bad_less_99_tenth": (lambda r: f"{-R(r, 'disrupted_days')['tails']['without them']['d99'][0]:.0f}"),
+    "bad_less_99_others": (lambda r: f"{-R(r, 'disrupted_days')['tails']['without others']['d99'][0]:.0f}"),
+}

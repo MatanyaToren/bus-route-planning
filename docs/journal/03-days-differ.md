@@ -87,3 +87,49 @@ The morning and the afternoon look different at first. On the 95 sections that h
 An earlier version of this chapter measured how days differ with pairs of buses: how much slower than usual each of two buses was, multiplied, and averaged over many pairs. You asked whether that's just another kind of mean, and why it would be better than looking at many more buses over many days, at the same level of congestion.
 
 It wasn't better. It did one thing right: the luck of single buses cancels out. But the same can be done by subtracting what that luck adds, as in 3.1. And it compared each day with the usual time at that hour, which mixes days when the road was clear with days when it was jammed. So chapters 3, 4 and 7 now put together all the buses of a section at the same congestion, over all days, and look at the whole distribution.
+
+## 3.6 Do the late buses come on a few bad days?
+
+If 5% of the buses are late over all days, it could be that one bus in twenty is late on every day, or that hardly any is on most days and half of them are on a few terrible ones. For a passenger these are very different risks. We also wanted to know which days were disrupted, because a forecast should be tested on them by themselves.
+
+We called a bus late when it took longer than 95% of the buses of its section take at that time of day. We learned that limit on half of the days and used it on the other half. Here we compare with the time of day on purpose, because the question is which days were worse than the clock promises. Then we took each section's worst tenth of the days, and counted how many of its late buses fell on them.
+
+The worst days always hold more than a tenth, even if days mean nothing, because we pick them after the fact. So we counted the same after two shufflings. In one, we shuffled which buses are late among all buses of that section and time of day. In the other, we moved whole half hours from day to day, so that the late buses of one jam stay together but a day has no meaning.
+
+![Figure 3.4. How much of a section's lateness falls on its worst tenth of the days](figures/bad-days-together.png)
+
+**Figure 3.4.** *How much of a section's lateness falls on its worst tenth of the days. (a) The share of its late buses. (b) The share of the seconds its buses are over the limit; the worst days are then picked by seconds. Each section by itself: dots show the typical (median) section, thick bars the middle half of the sections and thin bars the middle 80%. The dotted line is a tenth. Late is over the 95% limit of the section at that half hour of the day, learned on the other half of the days, from at least 40 buses. A day counts for a section when it has at least 20 buses, and a section when it has at least 40 such days. There are 5,982 sections.*
+
+<sub>Data: [disrupted_days](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 69d53094780f</sub>
+
+On the typical section, the worst tenth of the days hold 19% of the late buses. Shuffled buses give 16% and shuffled half hours 17%. So late buses do come together, but not by much: some of it is that a jam makes several buses in a row late, and a little more is that some days are worse as a whole. Counted in seconds it is stronger, 32% against 23%, so on the bad days buses are not just late more often but also later. On a tenth of the sections, over 52% of the late seconds fall on the worst tenth of the days (shuffled buses: 37%).
+
+> **The late buses of a section come together on a few days only a little more than chance would have it.** ✓ holds
+
+This is about all late buses. The very slowest buses in a heavy jam are another matter: there are few of them, and on the typical section many come from one day ([2.9](02-one-section.md#how-long-are-the-tails)).
+
+### Were any days bad everywhere?
+
+We said that a section had a bad day when at least 15% of its buses were late, three times the normal share. Then we counted, for each day, on how many of the sections it was a bad day.
+
+![Figure 3.5. How bad each day was](figures/bad-days.png)
+
+**Figure 3.5.** *How bad each day was. (a) The share of the sections that had a bad day: at least 15% of their buses that day over the 95% limit. Open circles: days we left out of all measurements (Hanukkah, election day, and days with missing data), judged by the limits of the other days. Dashed line: the median of the days we use plus 3 robust standard deviations (1.48 times the median distance from the median). Dotted line: the share when lateness is shuffled among the buses. (b) Where the sections with a bad day were on the day that had most of them. Each dot is the first stop of a section.*
+
+<sub>Data: [disrupted_days](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 69d53094780f</sub>
+
+On the median day, 2.0% of the sections had a bad day. By chance it would be 0.8%, so some days really are worse in some places. But no day was bad on much of the network. The worst was Monday 26 October, the day before the election, with 9.8%. Most of them were in and around central Tel Aviv: the part between latitudes 32.04 and 32.12, west of 34.86, has 36% of the sections and 56% of the bad ones. There 15% of the sections had a bad day, and elsewhere 7%. It was worst from 16:00 to 21:00. Two more days are just over our limit, 29 October (5.4%) and 8 September, in the week before the new year holiday (4.8%). They are so close to it that a slightly different limit would drop them. We also looked hour by hour. In the worst hour of all, at least half of the buses were late on 5.2% of the sections.
+
+> **None of our days was bad on most of the network.** ✓ holds
+
+The rule that picks these days uses only travel times. We compared its days with the news, and they match badly. We found no report that explains 26 October. On 7 October a [protest stopped the Ayalon highway](https://hadnews.com/protesters-shut-down-tel-aviv-highway-exactly-three-years-after-october-7-attack/), and that is one of our calmest days (1.1%); the report doesn't say for how long it was closed. In the storm of 2 to 6 December, [Wednesday the 2nd had the most reports of hazards on the intercity roads](https://www.ynetnews.com/environment/article/s1oqhpge7x), and here it is an ordinary day (2.1%; 3.8% on the 3rd). The flooding of the Tel Aviv area on Sunday the 6th fell in Hanukkah, and we don't have that day.
+
+### Do these days make the slow end?
+
+We took the 3 days that stand out away and measured the slow end again. On the typical section, the slowest 1% are 120 seconds above the median, and that changes by 0.2 seconds. On a tenth of the sections it drops by more than 8 seconds; without 3 other days, drawn at random, by more than 2.
+
+> **On the typical section, the slow end does not come from the days that stand out.** ✓ holds
+
+**What this means.** On most sections, being late is a risk of every day and not of a few bad ones. A plan can't avoid it by watching the news, and a forecast can learn the slow end from ordinary days. The exceptions are single places on single days.
+
+**What this does not show.** We have no day of severe disruption, such as a strike or a flooded city, so we can't say what happens then, and we can't yet test a forecast on such days. A day's share also hides short events: a road closed for an hour makes few of a day's buses late. A bus that was cancelled is not late here, it is missing. And that a day had an event doesn't show that the event caused its delays.

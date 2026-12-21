@@ -1,10 +1,11 @@
 """Every figure and illustration of the journal, drawn from saved results only. FIGURES names each, with the results it uses."""
 
-from datetime import date
+from datetime import date, timedelta
 
 import matplotlib
 
 matplotlib.use("Agg")
+import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.collections import LineCollection
@@ -1110,6 +1111,42 @@ def how_long(m):
     panel(a, "a", "Still jammed, and at that time anyway", "hours later", "% of half hours over 1.8")
     panel(b, "b", "After over 2.5, morning and afternoon", "hours later", "% of half hours over 1.8")
     panel(c, "c", "What today's jam adds", "hours later", "today minus other days\n(points of %)")
+    return fig
+
+
+@figure("bad-days-together", "disrupted_days")
+def bad_days_together(m):
+    fig, axes = plt.subplots(1, 2, figsize=(9.5, 3.3), sharey=True)
+    rows = (("days", JAM, "as it was"), ("half hours", MIDDLE, "half hours shuffled\nbetween the days"), ("buses", CLEAR, "late buses shuffled"))
+    for ax, key, letter, title in zip(axes, ("buses", "seconds"), "ab", ("Late buses", "Seconds over the limit")):
+        for y, (name, color, _) in enumerate(rows):
+            q = 100 * np.array(m["together"][name][key])
+            ax.hlines(y, q[1], q[3], color=color, lw=8, alpha=0.35), ax.hlines(y, q[0], q[4], color=color, lw=1.3, alpha=0.7), ax.plot(q[2], y, "o", color=color, mec=PAPER, ms=9)
+        ax.axvline(10, color=INK, lw=1, ls=":"), ax.set_xlim(0, 60), ax.set_ylim(2.5, -0.5), ax.set_yticks(range(3), [r[2] for r in rows]), ax.grid(axis="y", visible=False)
+        panel(ax, letter, title, "% on the section's worst tenth of the days", "the days")
+    axes[1].set_ylabel("the same as in (a)")
+    return fig
+
+
+@figure("bad-days", "disrupted_days")
+def bad_days(m):
+    fig, (a, b) = plt.subplots(1, 2, figsize=(11.5, 4.4), width_ratios=(2.3, 1))
+    when = lambda d: date.fromisoformat(d["date"])
+    used, dropped = [d for d in m["days"] if d["ordinary"]], [d for d in m["days"] if not d["ordinary"]]
+    a.vlines([when(d) for d in used], 0, [100 * d["bad"] for d in used], color=MIDDLE, lw=1.2, alpha=0.5)
+    for some, color, face, label in (([d for d in used if not d["stands_out"]], MIDDLE, MIDDLE, "days we use"), ([d for d in used if d["stands_out"]], JAM, JAM, "stands out"), (dropped, MUTED, PAPER, "days we left out")):
+        a.plot([when(d) for d in some], [100 * d["bad"] for d in some], "o", color=color, mfc=face, ms=6, label=label)
+    a.axhline(100 * m["limit"], color=INK, lw=1, ls="--", label="limit for standing out"), a.axhline(100 * m["chance"][2], color=ORANGE, lw=1.2, ls=":", label="by chance")
+    for day, text, dx in (("2026-10-07", "protest on\nthe Ayalon", 0), ("2026-10-27", "election", 5), ("2026-12-02", "storm", 0)):
+        d = next(d for d in m["days"] if d["date"] == day)
+        a.annotate(text, (when(d), 100 * d["bad"]), (when(d) + timedelta(days=dx), 7.2), ha="center", fontsize=8.5, color=INK, arrowprops={"arrowstyle": "-", "color": MUTED, "lw": 0.8})
+    a.set_ylim(0, 11), a.xaxis.set_major_locator(mdates.DayLocator((1, 15))), a.xaxis.set_major_formatter(mdates.DateFormatter("%-d %b")), a.legend(loc="upper left", fontsize=8, ncols=2)
+    panel(a, "a", "How bad each day was", "day (2026)", "% of the sections with a bad day")
+    s = np.array(m["map"]["sections"], float)
+    bad = s[:, 2] >= 0.15
+    b.plot(s[~bad, 1], s[~bad, 0], "o", ms=1.6, color=MUTED, alpha=0.3, mew=0, label="other sections"), b.plot(s[bad, 1], s[bad, 0], "o", ms=2.8, color=JAM, alpha=0.8, mew=0, label="bad day")
+    b.set_aspect(1 / np.cos(np.radians(32.08))), b.set_ylim(31.92, 32.25), b.legend(loc="upper left", fontsize=8, markerscale=2.5)
+    panel(b, "b", f"{date.fromisoformat(m['map']['date']):%-d %B}", "longitude", "latitude")
     return fig
 
 

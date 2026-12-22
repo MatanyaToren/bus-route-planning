@@ -253,7 +253,7 @@ def main():
                     if info["stretch"] == chosen and c["state"] not in {f["level"] for f in found}:  # with SPLIT=hour, one hour for each level of congestion
                         t = np.concatenate([train, test])
                         least = float(np.quantile(np.clip(train / c["seconds"], 1 / CAP, CAP), 0.005))
-                        found.append({"level": c["state"], "state": STATE_NAMES[c["state"]], "hour": c["hour"], "metres": c["metres"], "seconds": c["seconds"], "least": least, "n": len(t), "times": np.bincount(t.astype(int).clip(max=900), minlength=901), "parameters": {n: c["families"][n]["parameters"] for n in FAMILIES}})
+                        found.append({"stretch": chosen, "level": c["state"], "state": STATE_NAMES[c["state"]], "hour": c["hour"], "metres": c["metres"], "seconds": c["seconds"], "least": least, "n": len(t), "times": np.bincount(t.astype(int).clip(max=900), minlength=901), "parameters": {n: c["families"][n]["parameters"] for n in FAMILIES}})
                 row["examples"][name] = sorted(found, key=lambda f: f["level"])
     save(saved_as, result, __file__, days, LEFT_OUT, split=SPLIT, same_size=SAME, cap=CAP, least_others=LEAST_IN - 1, least_buses_per_half=LEAST, most_stretches=MOST_STRETCHES, background=BACKGROUND, two_groups_from=CLEARLY)
 

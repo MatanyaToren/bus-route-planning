@@ -718,6 +718,27 @@ def example_levels(rows):
     return rows[0], rows[len(rows) // 2], rows[-1]
 
 
+@figure("fine-levels", "fine_levels")
+def fine_levels(m):
+    fig, axes = plt.subplots(1, 3, figsize=(14, 4.2))
+    shown = (("typical", "1.25–1.5", "Typical section"), ("busiest", "1.5–1.8", "Busiest section"))
+    for ax, (kind, level, title), letter in zip(axes, shown, "ab"):
+        for way, color in (("half hour", BLUES[1]), ("within 5 min", RED)):
+            n, width = np.array(m["examples"][kind][way][level]["times"], float), 4
+            h = 100 * n[: 900 // width * width].reshape(-1, width).sum(1) / n.sum() / width
+            ax.step(np.arange(len(h)) * width, h, where="post", color=color, lw=1.5, label=f"level from the {way}" if way == "half hour" else "level from the buses within 5 min")
+        ax.set_xlim(0, np.searchsorted(np.cumsum(n), 0.99 * n.sum()) * 1.15), ax.set_ylim(0, None), ax.legend(loc="upper right", fontsize=8.5)
+        panel(ax, letter, f"{title}, {level}", "travel time (s)", "% of the buses per second")
+    c = axes[2]
+    for way, color in zip(m["ways"], (BLUES[1], GREY, RED)):
+        v = m["by_way"][way]["by_level"]
+        names = [n for n in m["levels"] if n in v]
+        c.plot(range(len(names)), [100 * v[n]["clearly"] for n in names], "o-", color=color, ms=5, mec=PAPER, label=f"level from the {way}" if way == "half hour" else f"level from the buses {way}")
+    c.set_xticks(range(len(names)), names, rotation=30, ha="right"), c.set_ylim(0, 20), c.legend(loc="upper left", fontsize=8.5)
+    panel(c, "c", "All sections", "level of congestion", "cases with two groups plain to see (%)")
+    return fig
+
+
 @figure("two-groups", "two_groups")
 def two_groups(m):
     fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.8))

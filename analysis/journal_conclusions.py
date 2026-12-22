@@ -356,6 +356,8 @@ CONCLUSIONS = {
         lambda r: all(abs(left_at(r, k, 30) - lasting_at(r, k, 30)) < 0.05 for k in RULES)),
     "left_level": ("The heavier the jam is now, the longer it will go on", "section by section, the share with more than 30 minutes left is higher when the congestion now is over 3.5 than when it is 1.8 to 2.5, by more than 15 points on the typical section and on over 85% of the sections, in both counts",
         lambda r: all(length(r, k)["remaining_heavy"]["30"][2] > 0.15 and length(r, k)["remaining_heavy_positive"]["30"] > 0.85 for k in RULES)),
+    "fine_not_mixed": ("The two groups are not half hours that hold a clear road and a jam", "on the same sections and levels, taking the level from the buses within 15 or within 5 minutes instead of the half hour changes the share of cases with two groups plain to see by less than 3 points, and lowers the gain of two lognormals on less than 60% of the cases",
+        lambda r: all(abs(fine(r)["matched"][w]["clearly_now"] - fine(r)["matched"][w]["clearly_then"]) < 0.03 and fine(r)["matched"][w]["lower"] < 0.6 for w in FINE.values())),
     "fresh_ahead": ("From twenty minutes ahead, fresher news about the section adds almost nothing", "after a congestion over 2.5, of 1.8 to 2.5, and over all buses, at leads of 20, 30 and 60 minutes: on the typical section the quantile loss at the 95th percentile is less than 1% lower",
         lambda r: all(fresh(r, g)["against"]["both, nearest / seen, nearest"]["change"][i][3][2] > -0.01 for g in ("jam", "slow", "all") for i in (2, 3, 4))),
     "ahead_window": ("After a jam, the last 30 minutes say more about the slow end than a longer stretch of time", "after a congestion over 2.5, on the typical section, the quantile loss at the 95th and 99th percentile is lower for the last 30 minutes than for the last 60, and for the last 60 than for the last 120",
@@ -898,6 +900,20 @@ NUMBERS |= {f"left_heavy_positive_{k}_{t}": percent(lambda r, k=k, t=t: length(r
 NUMBERS |= {f"left_heavy_sections_{k}": (lambda r, k=k: f"{length(r, k)['remaining_heavy_sections']:,}") for k in RULES}
 NUMBERS |= {f"left_example_{i}_{t}": percent(lambda r, i=i, t=t: length_example(r, i)["remaining"][t // 10]) for i in (1, 2, 3) for t in (30, 60)}
 NUMBERS |= {f"left_example_{i}_{n}_30": percent(lambda r, i=i, name=name: length_example(r, i)["remaining_levels"][name][3]) for i in (2, 3) for n, name in (("light", "1.8–2.5"), ("heavy", "over 3.5"))}
+
+
+def fine(r):
+    return R(r, "fine_levels")
+
+
+FINE = {"15": "within 15 min", "5": "within 5 min"}
+NUMBERS |= {f"fine_change_{w}": (lambda r, way=way: f"{fine(r)['matched'][way]['change'][2]:.3f}".replace("-", "−")) for w, way in FINE.items()}
+NUMBERS |= {f"fine_lower_{w}": percent(lambda r, way=way: fine(r)["matched"][way]["lower"]) for w, way in FINE.items()}
+NUMBERS |= {f"fine_clearly_{w}": percent(lambda r, way=way: fine(r)["matched"][way]["clearly_now"]) for w, way in FINE.items()}
+NUMBERS |= {"fine_clearly_half": percent(lambda r: fine(r)["matched"]["within 5 min"]["clearly_then"]), "fine_cases": lambda r: str(fine(r)["matched_cases"]),
+            "fine_sections": lambda r: str(fine(r)["sections"]), "fine_buses": percent(lambda r: fine(r)["buses"] / fine(r)["buses_all"]),
+            "fine_gain_half": lambda r: f"{fine(r)['by_way']['half hour']['gain'][2]:.3f}"}
+NUMBERS |= {f"fine_example_{k}_{w}": (lambda r, k=k, lv=lv, way=way: f"{fine(r)['examples'][k][way][lv]['gain']:.3f}") for k, lv in (("typical", "1.25–1.5"), ("busiest", "1.5–1.8")) for w, way in (("half", "half hour"), ("5", "within 5 min"))}
 
 
 def heavy_off(r, family, j=4, state="over 2.5"):

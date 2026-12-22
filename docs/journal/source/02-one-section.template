@@ -238,7 +238,7 @@ It gets wider, from {{=spread_clear}} on a clear road to {{=spread_jam}} in a he
 
 But few sections are ever heavily jammed, so the two ends of the figure don't show the same sections. To be sure it's the traffic and not the sections, we compared each section with itself. We have {{=same_sections}} sections that we saw both under 1.1 and over 2.5. On {{=same_wider}} of them the spread is larger in the jam, and it typically goes from {{=same_spread_clear}} to {{=same_spread_jam}}. The skewness is lower on {{=same_more_fast}} of them, and typically goes from {{=same_skew_clear}} to {{=same_skew_jam}}. So it is not that different sections get jammed. Whether it is how buses behave on a jammed road, or jams of different depth put together in one class, this comparison can't say; [2.9](#are-those-the-tails-of-one-jam-or-of-jams-of-many-kinds) splits the class and follows the road around each bus.
 
-Over three sections in a row it's narrower, {{=three_spread}}, and traffic changes it less. We have too few stretches of three sections over 2.5 to show them.
+Over three sections in a row it's narrower, {{=three_spread}}, and traffic changes it less. The top of that range is over 2.5, where we have only {{families:3/by_state/over 2.5/cells|d}} stretches of three sections, so it rests on few.
 
 {{holds:family_changes}}
 
@@ -439,6 +439,16 @@ Here we take together the half hours of a section that have the same level of co
 If that were the reason, two buses shortly after each other would nearly always be both in the quick part or both in the slow part. They aren't. After a slow bus, the next one of the same line within 10 minutes is slow in {{two_groups:same_luck/after_slow|.0%}} of the cases. After a quick one that still happens in {{two_groups:same_luck/after_quick|.0%}}. And on clear roads, where there's nothing to jam, two lognormals are better at least as often as on jammed ones: in {{two_groups:by_state/under 1.1/intervals|.0%}} of the cases under 1.1, and in {{two_groups:by_state/over 2.5/intervals|.0%}} over 2.5.
 
 {{holds:groups_not_jams}}
+
+That test is indirect, so we also tried it directly. Instead of the half hour, we took a bus's level of congestion from the other buses of the same section that started within 15 minutes before or after it, and then within 5 minutes, with at least {{fine_levels:settings/near|d}} such buses. If one half hour held a clear road and a jam, these narrower levels would put the quick and the slow buses apart, and the two groups would go away. We did this on {{=fine_sections}} sections, with the two sections of figure 2.14 among them, and kept only the buses that have all three levels ({{=fine_buses}} of them), so that every way has the same buses.
+
+The groups stay. On the {{=fine_cases}} cases (a section at one level) that all three ways have, two groups are plain to see in a histogram in {{=fine_clearly_half}} of the cases with the half hour, {{=fine_clearly_15}} with 15 minutes and {{=fine_clearly_5}} with 5 minutes. What two lognormals gain over one changes by {{=fine_change_5}} per bus on the typical case with 5 minutes, and it is lower in {{=fine_lower_5}} of the cases, as often as it is higher. On the busiest section at 1.5–1.8, the panel with the clearest two peaks in figure 2.14, the gain is {{=fine_example_busiest_half}} with the half hour and {{=fine_example_busiest_5}} with 5 minutes.
+
+![[fine-levels]] Taking a bus's level of congestion from the buses around it instead of its half hour. (a) The typical section of figure 2.14 at 1.25–1.5 and (b) the busiest section at 1.5–1.8: histograms of the travel times, in 4-second bins, of the buses at that level by the other buses of their half hour, and by the other buses that started within 5 minutes before or after them (at least {{fine_levels:settings/near|d}}). (c) On {{=fine_sections}} sections, the share of the cases (a section at one level, with at least {{fine_levels:settings/least_buses_per_half|d}} buses on each half of the days) in which two lognormals, fitted on every other day, beat one on the days between by more than {{fine_levels:settings/two_groups_from|.2f}} in log score per bus, which is when two groups are plain to see in a histogram; by the level of congestion and the way it is taken. Only buses that have all three levels are used.
+
+{{holds:fine_not_mixed}}
+
+So the second peak isn't a road that changes within the half hour, at least down to ten minutes. It is in the buses themselves, which is why we looked next at the traffic lights. A level taken from two or three buses is noisy, and some buses land at the wrong level, but the window of 15 minutes has more buses and shows the same.
 
 The hour of the day does matter in another way, on at least one line:
 

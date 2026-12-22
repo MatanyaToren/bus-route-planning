@@ -7,6 +7,8 @@ We started from a guess in two parts:
 - **A.** When one piece of road is slow, the roads near it tend to be slow too. How strongly they are tied together depends on how congested they are, not on the time of day.
 - **B.** How congested they are does depend on the time of day.
 
+The data comes from [Open Bus](https://open-bus-stride-api.hasadna.org.il/docs), a volunteer project of [the Public Knowledge Workshop (Hasadna)](https://www.hasadna.org.il), which records and archives the bus positions and timetables that Israel's Ministry of Transport publishes, and makes them free to use. We thank them: without their archive there would be no history of bus positions to study.
+
 ## What we found so far
 
 - Once we know how congested a road was, buses at 8:00 and at noon take about the same time. But in advance, the usual time of the half hour tells more about a bus than the road half an hour before, unless that road was jammed; knowing both is best ([2.2](02-one-section.md#what-tells-us-more-in-advance-the-hour-or-the-half-hour-before)).

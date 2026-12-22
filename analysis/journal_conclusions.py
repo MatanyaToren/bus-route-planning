@@ -350,6 +350,12 @@ CONCLUSIONS = {
         lambda r: all(length_more(r, k, d, "rise") < 0.1 for k in RULES for d in (30, 60)) and length_more(r, "all", 60) - length_more(r, "all", 0) > 2 * length_more(r, "all", 60, "rise")),
     "length_sections": ("Sections differ in how long their jams last far more than a jam's length so far changes it", "the middle half of the sections spans more than 20 points in the share of jams still going after 30 minutes, with both counts, more than twice the typical section's rise after 60 minutes",
         lambda r: all((w := lasting_at(r, k, 30, 3) - lasting_at(r, k, 30, 1)) > 0.2 and w > 2 * length_more(r, k, 60, "rise") for k in ("two", "four"))),
+    "left_exponential": ("If there is a jam now, the time left until it ends is close to exponential on each section", "on the typical section, the measured share with more time left is within 5 points of the section's own exponential at 10, 30, 60 and 120 minutes, in both counts; and on 90% of the sections within 15 points at 30 and 60 minutes, in the first count",
+        lambda r: all(abs(left_at(r, k, t, "exp_off")) < 0.05 for k in RULES for t in (10, 30, 60, 120)) and all(left_at(r, k, t, "exp_off_abs", 4) < 0.15 for k in ("all", "two") for t in (30, 60))),
+    "left_like_length": ("From any moment of a jam, the time left is about as long as a jam lasts from its start", "on the typical section, the share of moments with more than 30 minutes left is within 5 points of the share of jams that last more than 30 minutes, in both counts",
+        lambda r: all(abs(left_at(r, k, 30) - lasting_at(r, k, 30)) < 0.05 for k in RULES)),
+    "left_level": ("The heavier the jam is now, the longer it will go on", "section by section, the share with more than 30 minutes left is higher when the congestion now is over 3.5 than when it is 1.8 to 2.5, by more than 15 points on the typical section and on over 85% of the sections, in both counts",
+        lambda r: all(length(r, k)["remaining_heavy"]["30"][2] > 0.15 and length(r, k)["remaining_heavy_positive"]["30"] > 0.85 for k in RULES)),
     "fresh_ahead": ("From twenty minutes ahead, fresher news about the section adds almost nothing", "after a congestion over 2.5, of 1.8 to 2.5, and over all buses, at leads of 20, 30 and 60 minutes: on the typical section the quantile loss at the 95th percentile is less than 1% lower",
         lambda r: all(fresh(r, g)["against"]["both, nearest / seen, nearest"]["change"][i][3][2] > -0.01 for g in ("jam", "slow", "all") for i in (2, 3, 4))),
     "ahead_window": ("After a jam, the last 30 minutes say more about the slow end than a longer stretch of time", "after a congestion over 2.5, on the typical section, the quantile loss at the 95th and 99th percentile is lower for the last 30 minutes than for the last 60, and for the last 60 than for the last 120",
@@ -872,6 +878,26 @@ NUMBERS |= {f"length_{n}_{k}_{t}": percent(lambda r, k=k, n=n, t=t: np.array(len
 NUMBERS |= {f"length_example_{i}_{t}": percent(lambda r, i=i, t=t: length_example(r, i)["lasting"][t // 10]) for i in (1, 2, 3) for t in (30, 60)}
 NUMBERS |= {f"length_example_{i}_jams": (lambda r, i=i: str(length_example(r, i)["jams"])) for i in (1, 2, 3)}
 NUMBERS |= {f"length_example_{i}_median": (lambda r, i=i: f"{length_example(r, i)['median']:.0f}") for i in (1, 2, 3)}
+
+
+def left_at(r, rule, minutes, key="remaining", j=2):
+    return np.array(length(r, rule)[key])[j, minutes // 10]
+
+
+NUMBERS |= {f"left_{k}_{t}": percent(lambda r, k=k, t=t: left_at(r, k, t)) for k in RULES for t in (10, 30, 60, 120)}
+NUMBERS |= {f"left_{k}_30_q{q}": percent(lambda r, k=k, j=j: left_at(r, k, 30, j=j)) for k in RULES for q, j in ((1, 1), (3, 3))}
+NUMBERS |= {f"left_mean_{k}": (lambda r, k=k: f"{length(r, k)['exp_mean'][2]:.0f}") for k in RULES}
+NUMBERS |= {f"left_mean_{k}_q{q}": (lambda r, k=k, j=j: f"{length(r, k)['exp_mean'][j]:.0f}") for k in RULES for q, j in ((1, 1), (3, 3))}
+NUMBERS |= {f"left_off_{k}_{t}": (lambda r, k=k, t=t: points(left_at(r, k, t, "exp_off"))) for k in RULES for t in (10, 30, 60, 120)}
+NUMBERS |= {f"left_off90_{k}_{t}": (lambda r, k=k, t=t: points(left_at(r, k, t, "exp_off_abs", 4))) for k in RULES for t in (30, 60, 120)}
+NUMBERS |= {f"left_level_{k}_{n}_{t}": percent(lambda r, k=k, name=name, t=t: np.array(length(r, k)["remaining_levels"][name])[2, t // 10]) for k in RULES for n, name in (("light", "1.8–2.5"), ("middle", "2.5–3.5"), ("heavy", "over 3.5")) for t in (30, 60)}
+NUMBERS |= {f"left_level_sections_{k}_{n}": (lambda r, k=k, name=name: f"{length(r, k)['remaining_levels_sections'][name]:,}") for k in RULES for n, name in (("light", "1.8–2.5"), ("middle", "2.5–3.5"), ("heavy", "over 3.5"))}
+NUMBERS |= {f"left_heavy_{k}_{t}": (lambda r, k=k, t=t: points(length(r, k)["remaining_heavy"][str(t)][2])) for k in RULES for t in (30, 60)}
+NUMBERS |= {f"left_heavy_{k}_30_q{q}": (lambda r, k=k, j=j: points(length(r, k)["remaining_heavy"]["30"][j])) for k in RULES for q, j in ((1, 1), (3, 3))}
+NUMBERS |= {f"left_heavy_positive_{k}_{t}": percent(lambda r, k=k, t=t: length(r, k)["remaining_heavy_positive"][str(t)]) for k in RULES for t in (30, 60)}
+NUMBERS |= {f"left_heavy_sections_{k}": (lambda r, k=k: f"{length(r, k)['remaining_heavy_sections']:,}") for k in RULES}
+NUMBERS |= {f"left_example_{i}_{t}": percent(lambda r, i=i, t=t: length_example(r, i)["remaining"][t // 10]) for i in (1, 2, 3) for t in (30, 60)}
+NUMBERS |= {f"left_example_{i}_{n}_30": percent(lambda r, i=i, name=name: length_example(r, i)["remaining_levels"][name][3]) for i in (2, 3) for n, name in (("light", "1.8–2.5"), ("heavy", "over 3.5"))}
 
 
 def heavy_off(r, family, j=4, state="over 2.5"):

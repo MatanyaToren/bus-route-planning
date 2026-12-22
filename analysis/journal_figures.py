@@ -1831,6 +1831,29 @@ def jam_length(m):
     return fig
 
 
+@figure("jam-left", "jam_length")
+def jam_left(m):
+    fig, (a, b, c) = plt.subplots(1, 3, figsize=(14, 4.2))
+    t = np.array(m["times"])
+    shown = t <= 180
+    for o, color, label in ((m["check_same"], JAM, "blocks of 2 buses or more"), (m["check"], RED, "blocks of 4 buses or more")):
+        q = np.array(o["remaining"])
+        a.fill_between(t[shown], q[1, shown], q[3, shown], color=color, alpha=0.15, lw=0), a.plot(t[shown], q[2, shown], "-", color=color, lw=1.8, label=label)
+        e = 100 * np.array(o["exp_off"])
+        b.fill_between(t[shown], e[1, shown], e[3, shown], color=color, alpha=0.15, lw=0), b.plot(t[shown], e[2, shown], "-", color=color, lw=1.8, label=label)
+    a.set_ylim(0, 1), a.set_xlim(0, 180), a.set_xticks(range(0, 181, 30)), a.legend(loc="upper right", fontsize=8.5)
+    panel(a, "a", "Time left in a jam", "minutes from now", "share of moments with more time left")
+    b.axhline(0, color=INK, lw=0.7), b.set_xlim(0, 180), b.set_xticks(range(0, 181, 30)), b.legend(loc="upper right", fontsize=8.5)
+    panel(b, "b", "Against an exponential", "minutes from now", "measured share minus the exponential's\n(points of percent)")
+    o = m["check"]
+    for (name, q), color in zip(o["remaining_levels"].items(), (GREY, MIDDLE, JAM)):
+        q = np.array(q)
+        c.plot(t[shown], q[2, shown], "-", color=color, lw=1.8, label=f"congestion now {name} ({o['remaining_levels_sections'][name]} sections)")
+    c.set_ylim(0, 1), c.set_xlim(0, 180), c.set_xticks(range(0, 181, 30)), c.legend(loc="upper right", fontsize=8.5)
+    panel(c, "c", "By the congestion now", "minutes from now", "share of moments with more time left")
+    return fig
+
+
 @figure("still-on-drawing")
 def still_on_drawing():
     fig, ax = plt.subplots(figsize=(9, 2.3))

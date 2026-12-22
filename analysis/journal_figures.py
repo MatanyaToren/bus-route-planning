@@ -2047,3 +2047,92 @@ def stop_error_stops(m):
         ax_.bar(edges[:-1], 100 * n / n.sum(), width=2.5, align="edge", color=MIDDLE, edgecolor=PAPER)
         panel(ax_, letter, "How early at each stop" if letter == "c" else "Spread at each stop", label, "% of stops")
     return fig
+
+
+EXTREME_WAYS = {"clock": "time of day only", "formula": "last-half-hour formula", "levels to 7, any": "congestion levels"}
+
+
+def extreme_rows(m, rows):
+    """Rows of (case, lead, the row's name): the buses of a day and what each way said for them, one way in each column."""
+    names = list(EXTREME_WAYS)
+    fig, axes = plt.subplots(len(rows), len(names), figsize=(12.5, 2.6 * len(rows) + 0.4), sharey="row", squeeze=False)
+    for row, (case, lead, title) in enumerate(rows):
+        hour, i = np.array(case["hour"]), m["leads"].index(lead)
+        order = np.argsort(hour)
+        hour, seconds = hour[order], np.array(case["seconds"])[order] / 60
+        for col, way in enumerate(names):
+            ax, q = axes[row, col], np.array(case["q"][m["ways"].index(way)][i])[order] / 60
+            color = [GREY, MIDDLE, GREEN][col]
+            ax.fill_between(hour, q[:, 0], q[:, 2], color=color, alpha=0.25, lw=0, step="mid", label="predicted fastest 5% to slowest 5%" if row == 0 else None)
+            ax.step(hour, q[:, 1], where="mid", color=color, lw=1.6, label="predicted median" if row == 0 else None)
+            ax.scatter(hour, seconds, s=9, color=INK, lw=0, zorder=5, label="the buses" if row == 0 else None)
+            ax.set_xlim(6, 24), ax.set_xticks(range(6, 25, 3)), ax.set_ylim(0, 1.08 * max(seconds.max(), 1))
+            panel(ax, chr(97 + row * len(names) + col), f"{title}: {EXTREME_WAYS[way]}", "", "travel time (min)" if col == 0 else " ")
+            ax.title.set_fontsize(9)
+    fig.supxlabel("hour of the day", fontsize=9.5)
+    fig.legend(*axes[0, 1].get_legend_handles_labels(), loc="outside upper center", ncols=3, fontsize=8.5)
+    return fig
+
+
+@figure("extreme-ways", "extreme_jams")
+def extreme_ways(m):
+    fig, axes = plt.subplots(2, 2, figsize=(10.5, 7.6))
+    (a, b), (c, d) = axes
+    colors = {"clock": GREY, "formula": MIDDLE, "levels to 7, any": GREEN}
+    for ax, group, what in ((a, "seen, over 5", "miss"), (b, "seen, over 5", "gain"), (c, "seen, over 5", "beyond"), (d, "ordinary", "gain")):
+        g = m["groups"][group]
+        leads = [int(x) for x in g]
+        for way, color in colors.items():
+            v = [g[str(x)]["ways"][way] for x in leads]
+            if what == "miss":
+                ax.plot(leads, [w["miss"][2] for w in v], "o-", color=color, ms=5, mec=PAPER, label=EXTREME_WAYS[way])
+                continue
+            q = 100 * np.array([w[what][3] for w in v])
+            if what == "gain" and way != "clock":
+                ax.fill_between(leads, q[:, 1], q[:, 3], color=color, alpha=0.13, lw=0)
+            ax.plot(leads, q[:, 2], "o-", color=color, ms=5, mec=PAPER)
+        ax.set_xticks(leads)
+    a.set_ylim(0, None), c.set_ylim(0, None), c.axhline(5, color=INK, lw=0.9, ls="--"), c.text(18, 5.3, "should be 5%", ha="left", fontsize=8.5, color=INK)
+    panel(a, "a", "Heavy jam: predicted median", "minutes ahead", "average miss (s)"), panel(b, "b", "Heavy jam: slowest 5%", "minutes ahead", "error, % less than by\ntime of day only")
+    panel(c, "c", "Heavy jam: later than predicted", "minutes ahead", "% of buses slower than the\npredicted slowest 5%"), panel(d, "d", "Ordinary traffic: slowest 5%", "minutes ahead", "error, % less than by\ntime of day only")
+    fig.legend(*a.get_legend_handles_labels(), loc="outside upper center", ncols=3, fontsize=8.5)
+    return fig
+
+
+def short_day(case):
+    d = date.fromisoformat(case["day"])
+    return f"{d.day} {d:%b}"
+
+
+for number in (2, 3):
+
+    @figure(f"extreme-section-{number}", "extreme_days")
+    def extreme_section(m, number=number):
+        case = [c for c in m["cases"] if c["kind"] == "the day"][number - 2]
+        return extreme_rows(m, [(case, lead, f"{lead} min ahead") for lead in (10, 30, 60)])
+
+
+@figure("extreme-other-days", "extreme_days")
+def extreme_other_days(m):
+    return extreme_rows(m, [(c, 10, short_day(c)) for c in m["cases"] if c["kind"] == "other days"])
+
+
+@figure("extreme-random", "extreme_days")
+def extreme_random(m):
+    return extreme_rows(m, [(c, 10, f"section {n}, {short_day(c)}") for n, c in zip("ABCDE", [c for c in m["cases"] if c["kind"] == "random"])])
+
+
+@figure("jam-signs", "jam_neighbours")
+def jam_signs(m):
+    fig, (a, b) = plt.subplots(1, 2, figsize=(11.5, 4.5))
+    g = m["groups"]["seen, over 5"]
+    leads = [int(x) for x in g]
+    for way, color, mark, label in (("growing", RED, "o-", "is it growing"), ("lasted", ORANGE, "o-", "how long it has lasted"), ("ahead", JAM, "o-", "the next section"), ("behind", MIDDLE, "o-", "the section before"), ("elsewhere", GREY, "o--", "a section drawn at random")):
+        a.plot(leads, [100 * g[str(x)]["ways"][way]["added"][2][2] for x in leads], mark, color=color, ms=5, mec=PAPER, lw=1.6, label=label)
+    a.axhline(0, color=INK, lw=0.7), a.set_xticks(leads), a.legend(fontsize=8.5)
+    panel(a, "a", "What each sign adds", "minutes ahead", "error of the median, % less than\nwithout the sign")
+    for way, color, mark, label in (("clock", GREY, "o-", "time of day only"), ("formula", MIDDLE, "o-", "last-half-hour formula"), ("growing", RED, "o-", "learnt from jams, and is it growing"), ("known", INK, "o:", "if its own half hour were known")):
+        b.plot(leads, [g[str(x)]["ways"][way]["miss"][2] for x in leads], mark, color=color, ms=5, mec=PAPER, lw=1.6, label=label)
+    b.set_ylim(0, None), b.set_xticks(leads), b.legend(fontsize=8.5)
+    panel(b, "b", "What is left to gain", "minutes ahead", "average miss of the median (s)")
+    return fig

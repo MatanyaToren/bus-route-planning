@@ -220,7 +220,7 @@ But the range doesn't become narrower. We moved both ends of each range to where
 
 **What this means.** More than an hour and a half ahead, the buses now on a section add nothing useful to the time of day. For the next hour, live buses matter on the few sections that are jammed or unusually slow. There they warn us that the usual limit is too early. They don't make the ride more certain, because most of what is left is the difference between one bus and the next in the same jam. So a plan that must arrive on time should leave a larger margin there or avoid the section.
 
-**What this does not show.** We used one number for what was seen, the mean of the buses of half an hour, and not whether the jam was growing or shrinking, nor the buses still on the section; [7.6](#76-does-fresher-news-tell-us-how-congested-it-will-be) adds both. The neighbours added almost nothing for the next bus (7.4), but we haven't tried them further ahead. A jam seen a while ago is judged on other buses than one seen just now, so the lines compare similar moments and not the same ones. And all of this is about one section.
+**What this does not show.** We used one number for what was seen, the mean of the buses of half an hour, and not whether the jam was growing or shrinking, nor the buses still on the section; [7.6](#76-does-fresher-news-tell-us-how-congested-it-will-be) adds both. The neighbours added almost nothing for the next bus (7.4), and further ahead they don't help either, not even in a jam ([7.8](#78-can-we-tell-a-jam-that-lasts-from-one-that-clears)). A jam seen a while ago is judged on other buses than one seen just now, so the lines compare similar moments and not the same ones. And all of this is about one section.
 
 ## 7.6 Does fresher news tell us how congested it will be?
 
@@ -260,7 +260,7 @@ Ten minutes ahead little of it is left: 16% instead of 15%. At twenty minutes it
 
 > **From twenty minutes ahead, fresher news about the section adds almost nothing.** ✓ holds
 
-**What this means.** Fresher news tells us better how the road is now, not how it will be. It is worth using for a passenger at the stop, or on a bus about to enter the section. For a plan made twenty minutes ahead or more, looking harder at the section itself doesn't help. If the congestion at that time can be known better at all, it must come from somewhere else: from how such jams went on past days at the same time of day, or from the sections further along the road.
+**What this means.** Fresher news tells us better how the road is now, not how it will be. It is worth using for a passenger at the stop, or on a bus about to enter the section. For a plan made twenty minutes ahead or more, looking harder at the section itself doesn't help. If the congestion at that time can be known better at all, it must come from somewhere else: from how such jams went on past days at the same time of day, or from the sections further along the road. ([7.8](#78-can-we-tell-a-jam-that-lasts-from-one-that-clears) has since tried those: they don't help.)
 
 **What this does not show.** We took the buses' places as known at once. In a live system the reports come late, and that would hurt the freshest news most. A bus can stay on a section because it broke down, or because our stop time is wrong, and we don't tell these from a jam. The two kinds of news enter as straight lines, one number each. And the 32% is not a promise: part of what a jam will do may not be knowable at all.
 
@@ -322,6 +322,125 @@ An hour ahead there was nothing to see. For the buses that started section 2 bet
 
 Ten minutes ahead the jam was plain to see, and the formula used little of it. For the buses that started between 16:30 and 17:00, which took 13.9 minutes, the last half hour had taken 10.0 minutes, against a usual of 3.3, and the formula said 5.0. On section 2 its weight on today is 0.42 ten minutes ahead, and that is right on average there: when the last half hour was 3.6 times its usual, the buses ten minutes later were 1.7 times theirs. Most jams on this section ease within minutes. This one did not, and the formula has no way of telling the two kinds apart.
 
-**What this means.** Better weights would not fix this. Close in time we need to tell a jam that lasts from one that eases, for example by how long it has lasted and whether it is still growing, and a weight that grows with the size of the deviation (panel b) is a first step. Far ahead the knowledge is not on the section at all: it would have to come from the roads that feed it, or from past days whose afternoon began like this one. And where it can't be known, the distribution for that hour has to be wide enough to include days like this one: on section 2, one afternoon in about ten.
+**What this means.** Better weights would not fix this. Close in time we need to tell a jam that lasts from one that eases, for example by how long it has lasted and whether it is still growing, and a weight that grows with the size of the deviation (panel b) is a first step ([7.8](#78-can-we-tell-a-jam-that-lasts-from-one-that-clears) tries both, and only the growing helps, for minutes). Far ahead the knowledge is not on the section at all: it would have to come from the roads that feed it, or from past days whose afternoon began like this one. And where it can't be known, the distribution for that hour has to be wide enough to include days like this one: on section 2, one afternoon in about ten.
 
 **What this does not show.** It is one day on one stretch, chosen because figure 2.11 had shown it, not at random; the rank of the day and the failure of the limit are measured, but how often such afternoons fail on other sections is not. The classes of panel (b) are formed by the last 30 minutes, which are noisy themselves, so part of the bending may come from that noise. The local times of the day are taken as Israel winter time.
+
+## 7.7 Once a jam is there, how well do we predict?
+
+You said what a prediction has to do. In ordinary traffic it only must not be worse than the base level, which we take to be the time of day alone. In an extreme jam, like the one of [figure 2.11](02-one-section.md#does-a-road-stay-the-same-for-a-while), it has to be much better, once the jam is there. So here we judge the two apart, and never as one average.
+
+**A model made of congestion levels.** You also proposed how to do it. Split the congestion of a section into levels, give each level its own lognormal travel time, and let the road stay at a level for an exponential time before it moves to another. How a bus will do later is then a mixture of the lognormals, weighted by the chance that the road is at each level by then. After a long enough time the road can be several levels away, and the levels below normal count too.
+
+We built that for each section by itself. The level can't be seen, only the buses can, so the model works out the chance of each level from every bus that comes out. How fast a level clears is learnt from the section's own days. How often the road goes up a level depends on the time of day, so that an average day comes out right. Our first version had nine levels, and its highest was everything over 3.5 times the free road. In the jam of figure 2.11 the last half hour reached 10 times the free road, so one lognormal had to cover everything from 3.5 up to there. The version shown here has eleven, with borders at 5 and 7 as well.
+
+**How it was measured.** We took the 519 sections where buses met a congestion over 3.5 at least 60 times, on at least 10 days. A jam is *seen* when the buses that came out in the 30 minutes before the prediction took over 5 times the free road; that is known at that moment, so no model gains by always saying "slow". Every section is learnt on one half of the days and judged on the other. The ways are the time of day only, the formula of [7.6](#what-the-formula-has-learnt), and the levels.
+
+### The days themselves
+
+![Figure 7.16. The buses of section 2 of the stretch of figure 2.11 on 15 December 2026 (dots), and what was predicted for each of them, by the time it started the section](figures/extreme-section-2.png)
+
+**Figure 7.16.** *The buses of section 2 of the stretch of figure 2.11 on 15 December 2026 (dots), and what was predicted for each of them, by the time it started the section. Rows: what was known 10, 30 and 60 minutes before. Columns: the time of day only, the formula of the last half hour, and the congestion levels. Line: the predicted median. Band: from the predicted fastest 5% to the slowest 5%. The day is predicted from the half of the days that it is not in.*
+
+<sub>Data: [extreme_days](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code dfad12ad2579</sub>
+
+![Figure 7.17. The same for section 3 of that stretch, on the same day.](figures/extreme-section-3.png)
+
+**Figure 7.17.** *The same for section 3 of that stretch, on the same day.*
+
+<sub>Data: [extreme_days](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code dfad12ad2579</sub>
+
+![Figure 7.18. The same for section 2, ten minutes ahead, on the four other days with the most buses at over 5 times the free road.](figures/extreme-other-days.png)
+
+**Figure 7.18.** *The same for section 2, ten minutes ahead, on the four other days with the most buses at over 5 times the free road.*
+
+<sub>Data: [extreme_days](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code dfad12ad2579</sub>
+
+On these days the levels follow the jam best. Ten minutes ahead, for the buses before which a jam of over 3.5 times was already seen, the median bus and what was said for it were:
+
+| Section, day | The buses took (min) | Time of day only | Formula | Levels, first version | Levels |
+|---|---|---|---|---|---|
+| 2, 15 December | 8.1 | 2.6 | 5.8 | 5.3 | 8.1 |
+| 3, 15 December | 7.0 | 4.4 | 6.5 | 6.8 | 6.9 |
+| 2, 8 November | 8.0 | 3.0 | 5.1 | 5.0 | 7.8 |
+| 2, 26 October | 4.9 | 2.8 | 3.5 | 4.1 | 4.5 |
+| 2, 12 October | 5.8 | 3.1 | 4.2 | 5.4 | 5.9 |
+| 2, 29 October | 7.6 | 3.3 | 5.8 | 5.2 | 7.1 |
+
+But these are the worst days, picked because they were the worst. On such a day a jam that is seen goes on, so whoever says "slow" is right. To see whether it holds elsewhere, we drew five more sections at random, out of the 181 that had at least 60 buses at over 5 times the free road on at least 10 days.
+
+![Figure 7.19. The same, ten minutes ahead, for five sections drawn at random, each on its day with the most buses at over 5 times the free road](figures/extreme-random.png)
+
+**Figure 7.19.** *The same, ten minutes ahead, for five sections drawn at random, each on its day with the most buses at over 5 times the free road. A: דרך ז'בוטינסקי/סוקולוב to דרך ז'בוטינסקי/הרב שך. B: ת.מרכזית תל אביב/דרך שלמה to ת. רכבת ההגנה/החרש. C: שדרות הרצל /אהרון בן יוסף to הרצל/מבצע קדש. D: הרי יהודה/עין שמש to יהודה הלוי/ישעיהו. E: גן הקופים/ארלוזורוב to ארלוזורוב/החשמונאים.*
+
+<sub>Data: [extreme_days](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code dfad12ad2579</sub>
+
+Here it is mixed. On section A nobody was close: the buses took 6.7 minutes, against 37 seconds on a free road, and the predicted medians were 0.8, 1.7 and 1.4 minutes. The buses were that slow nearly all day, which looks like a road closed or a detour. We haven't checked.
+
+### All the days
+
+![Figure 7.20. The three ways over all days, by how long before the bus the prediction was made, on the typical (median) section](figures/extreme-ways.png)
+
+**Figure 7.20.** *The three ways over all days, by how long before the bus the prediction was made, on the typical (median) section. (a)–(c) A heavy jam was seen: 162 sections for a bus that starts now, 138 at two hours. (a) How far, on average, the predicted median was from the bus. (b) How much lower the error on the slowest 5% (the quantile loss) is than with the time of day only; band: the middle half of the sections. (c) How many buses were slower than the predicted slowest 5%, which should be 5%. (d) As (b), in ordinary traffic: the last 30 minutes under 1.8 times the free road, on 518 of the same sections.*
+
+<sub>Data: [extreme_jams](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code 9fe501e6601e</sub>
+
+Over all days, the picture of the worst days doesn't hold. Once a heavy jam is seen, both the formula and the levels are much better than the time of day, and about as good as each other. For a bus that starts now, the error on the slowest 5% is 42% lower with the formula and 45% with the levels. Ten minutes ahead it is 29% and 30%, at 30 minutes 17% and 17%, and at an hour 9% and 3%.
+
+> **Once a heavy jam is seen, the formula is much better than the time of day for about half an hour.** ✓ holds
+
+In seconds it is still far off. Ten minutes ahead, the predicted median misses the bus by 161 seconds with the time of day, 122 with the formula and 126 with the levels. Section 2 itself, over all its jams and not only the five days above, says the same: 209, 186 and 194 seconds. The levels are right when the jam goes on, and too slow when it clears.
+
+> **Congestion levels do no better in a heavy jam than the formula, except for a bus that starts now.** ✓ holds
+
+The limits differ more. With the formula, 9.4% of the buses are slower than its slowest 5% ten minutes ahead. With the levels it is 3.8%, a little too careful. With the time of day it is 21.0%.
+
+Where the levels do help is the bus that starts now on a section with many buses. With over 300 buses a day, their median is closer than the formula's on 73% of the sections, and with under 200 on 42%. Ten minutes ahead that is down to 54% and 27%. The levels use every bus as it comes out, so they need buses.
+
+**In ordinary traffic**, the formula is no worse than the time of day on the typical section: 6% better on the slowest 5% now, 2% at half an hour and 1% at two hours. On the worst tenth of the sections the change at half an hour is −2% or worse, so it doesn't pass everywhere. The levels don't pass: −2% at half an hour and −2% at an hour, where minus means worse than the time of day, and −15% or worse on the worst tenth.
+
+> **In ordinary traffic the formula is no worse than the time of day on the typical section, and the congestion levels are.** ✓ holds
+
+### Can the start of a jam be known?
+
+You said that we can't hope to predict the start of a jam, unless it is the same every day. Both parts hold. When the last half hour showed no jam (under 1.8) and the bus met one of over 3.5 an hour later, the formula missed by 148 seconds and the time of day by 148. And the same every day is rare. On 80% of the 491 sections, no half hour of the day has an extreme jam on half of the days or more. Of all the half hours in an extreme jam, 26% are at such a regular time.
+
+> **On most sections, extreme jams don't come at the same time every day.** ✓ holds
+
+**What this means.** The formula stays the way to beat. It passes on ordinary traffic on the typical section, and in a jam it is much better than the time of day for about half an hour. The levels are kept for one thing only, the bus that starts now where buses are frequent.
+
+**What this does not show.** The 519 sections are those that have extreme jams, so (d) says nothing about roads that never do. A jam is counted by the buses' own times, so a detour or a wrong stop time counts as one. The buses of one jam are alike, so what counts is the number of sections (152 at ten minutes) and of days, not of buses. Other ways to build the levels could do better; we tried two sets of borders and two rules for clearing (one level at a time, or several at once), and they came out alike.
+
+## 7.8 Can we tell a jam that lasts from one that clears?
+
+In 7.7 we see the jam and still miss by two minutes, because some jams go on and others clear. So we looked for a sign that tells them apart.
+
+**How it was measured.** We took only the moments when a jam was seen, and fitted the formula again on those moments alone, on each section by itself. To have enough of them, it learns from every jam of over 2.5 times the free road, and is judged on those of over 5. Then we added one sign at a time:
+
+- whether the jam is **growing**: the last 15 minutes against the 15 before,
+- how long it has **lasted**: the time since the section was last under 1.8 times its free road,
+- the **sections beside it**: the next one, the one before and the one two ahead, each as the last 30 minutes there against what is usual at that hour.
+
+On a bad day all roads are slower, so a neighbour could seem to help only because the day is bad. As a check we added a section drawn at random in the same way.
+
+![Figure 7.21. What tells a jam that lasts from one that clears, when a jam of over 5 times the free road was seen, by how long before the bus the prediction was made, on the typical (median) section of 161 (now) to 149 (an hour ahead)](figures/jam-signs.png)
+
+**Figure 7.21.** *What tells a jam that lasts from one that clears, when a jam of over 5 times the free road was seen, by how long before the bus the prediction was made, on the typical (median) section of 161 (now) to 149 (an hour ahead). (a) How much lower the error of the predicted median is when one sign is added to the formula learnt from jams only. (b) How far, on average, the predicted median was from the bus. *If its own half hour were known*: with the congestion that the other buses of the bus's own half hour showed, which nobody can know before.*
+
+<sub>Data: [jam_neighbours](README.md#where-the-numbers-come-from): 54 days, 2 September to 17 December 2026, code b8da82cb9937</sub>
+
+The sections beside the jam tell nothing. Ten minutes ahead the next section changes the error by 0.0%, the one before by 0.1%, and the random one by 0.0%. How long the jam has lasted adds 0.0%, as [3.7](03-days-differ.md#37-how-long-does-one-jam-last) led us to expect.
+
+> **In a visible jam, the sections beside it tell no more about what comes next than a section drawn at random.** ✓ holds
+
+Whether it is growing does help, but not for long: 3.1% for the bus that starts now, 0.8% ten minutes ahead and 0.1% at twenty.
+
+> **Whether the jam is growing helps for the bus that starts now, and hardly from 20 minutes ahead.** ✓ holds
+
+Learning from jams only, together with the growing, is a small step past the formula. It misses by 114 seconds instead of 132 for a bus that starts now, and by 115 instead of 121 ten minutes ahead, with a closer median on 74% of the sections. Its limit is also nearer the truth: 6.3% of the buses are slower than the predicted slowest 5%, instead of 9.5%. From twenty minutes on there is little between them.
+
+There is much more to gain in principle. If we knew the congestion of the bus's own half hour, the miss ten minutes ahead would be 87 seconds, and an hour ahead 58 instead of 82.
+
+**What this means.** In a jam, use the formula learnt from jams, with whether it is growing. Nothing else we have on the road and its neighbours tells how long the jam will last. Since that can't be known, the honest answer in a jam is a wide range, and a plan has to use its slow end.
+
+**What this does not show.** We added each sign as a straight line with one weight. A neighbour could matter only at a few places, such as those where a queue backs up ([5.1](05-queues.md#51-are-there-places-where-a-jam-backs-up)), and the typical section would hide it. We looked at three sections along the bus's own road, and not at the roads that feed it. And we haven't tried days of the past that began alike.

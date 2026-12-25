@@ -17,13 +17,18 @@ uv run python analysis/traffic_signals.py  # the positions of the traffic lights
 bash analysis/run.sh why_sections_differ
 LIMIT=16G bash analysis/run.sh tails_ahead
 LIMIT=14G bash analysis/run.sh tails_examples
+bash analysis/run.sh light_groups
 LIMIT=16G bash analysis/run.sh lead_time
 LIMIT=16G bash analysis/run.sh jam_ahead
 LIMIT=16G bash analysis/run.sh formula_day
 LIMIT=16G bash analysis/run.sh jam_length
 LIMIT=20G bash analysis/run.sh extreme_jams
 LIMIT=8G bash analysis/run.sh extreme_days
+LIMIT=20G bash analysis/run.sh same_buses
+LIMIT=12G bash analysis/run.sh level_times
+LIMIT=20G bash analysis/run.sh worst_jams
 LIMIT=16G bash analysis/run.sh jam_neighbours
+LIMIT=18G bash analysis/run.sh level_moves
 LIMIT=12G bash analysis/run.sh tail_shape
 LIMIT=16G bash analysis/run.sh more_families
 bash analysis/run.sh journal

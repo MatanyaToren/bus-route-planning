@@ -29,6 +29,7 @@ import polars as pl
 import road_levels as L
 import stretches
 import tails_ahead as T
+import whole as W
 from departures import LEFT_OUT, ordinary_days
 from provenance import save
 from scipy.special import ndtr
@@ -89,7 +90,7 @@ def of_chains(r, key_of, n_keys, free_of, need):
     steps = int((end.max() - first) // STEP) + 2
     step_end, step_start = ((end - first) // STEP).astype(int), ((start - first) // STEP).astype(int)
     lx, now, others = (r[c].to_numpy().astype(float) for c in ("lx", "now", "others"))
-    q, over, info = np.full((len(CHAINS), len(LEADS), len(lx), len(T.P)), np.nan), np.full((len(CHAINS), len(LEADS), len(lx)), np.nan), {}
+    q, over, info = np.full((len(CHAINS), len(LEADS), len(lx), len(T.P)), np.nan, np.float32), np.full((len(CHAINS), len(LEADS), len(lx)), np.nan), {}
     for c, (name, (edges, spread, kind)) in enumerate(CHAINS.items()):
         L.use(edges, spread)
         for h in (0, 1):
@@ -141,10 +142,10 @@ def piece(args):
                 s = here[i]
                 if s.sum() < LEAST_JUDGED or len(np.unique(day[rows][s])) < T.LEAST_DAYS:
                     continue
-                j = T.judged(g["x"][s], q[:, i, s])
+                j = W.judged(g["x"][s], q[:, i, s])
                 event = g["x"][s] > EXTREME * free_of[w]
-                out.append({"key": int(key), "group": name, "lead": m, "buses": int(s.sum()), "days": len(np.unique(day[rows][s])), "free": free_of[w], "per_day": len(rows) / len(np.unique(day[rows])), "loss": j["loss"], "beyond": j["beyond"],
-                            "off": (q[:, i, s, 2] - g["x"][s]).mean(1), "actual": np.quantile(g["x"][s], T.P), "over": np.maximum(g["x"][s] - q[:, i, s, 3], 0).mean(1),
+                out.append({"key": int(key), "group": name, "lead": m, "buses": int(s.sum()), "days": len(np.unique(day[rows][s])), "free": free_of[w], "per_day": len(rows) / len(np.unique(day[rows])), "loss": j["loss"], "beyond": j["beyond"], "whole": j["whole"], "under": j["under"], "range": j["range"],
+                            "off": (q[:, i, s, 2] - g["x"][s]).mean(1), "actual": np.quantile(g["x"][s], W.ENDS), "over": np.maximum(g["x"][s] - q[:, i, s, 3], 0).mean(1),
                             "brier": ((over[:, i, s] - event) ** 2).mean(1), "said": over[:, i, s].mean(1), "event": event.mean()})  # fmt: skip
         if key in shown:
             on = today[rows]
@@ -157,7 +158,7 @@ def piece(args):
 
 def summary(rows):
     """Over the sections of one group and lead: how the ways compare with the time of day only and with the formula."""
-    loss, beyond = (np.array([r[k] for r in rows]) for k in ("loss", "beyond"))  # sections, ways, percentiles
+    loss, beyond, whole, under, wide = (np.array([r[k] for r in rows]) for k in ("loss", "beyond", "whole", "under", "range"))  # sections, ways, (percentiles)
     over = lambda v: np.quantile(v, Q, axis=0)
     out = {"sections": len(rows), "buses": sum(r["buses"] for r in rows), "actual": over([r["actual"] for r in rows]).T, "ways": {}}
     clock, formula = loss[:, :1], loss[:, WAYS.index("formula")][:, None]
@@ -165,9 +166,11 @@ def summary(rows):
         out["ways"][way] = {
             "miss": over(2 * loss[:, i, 2]), "gain": over(1 - loss[:, i] / clock[:, 0]).T, "beyond": over(beyond[:, i]).T, "beats_clock": (loss[:, i] < clock[:, 0]).mean(0),
             "beats_formula": (loss[:, i] < formula[:, 0]).mean(0), "of_formula": over(loss[:, i] / formula[:, 0] - 1).T,
+            "whole": over(whole[:, i]), "whole_gain": over(1 - whole[:, i] / whole[:, 0]), "whole_beats_clock": (whole[:, i] < whole[:, 0]).mean(), "whole_beats_formula": (whole[:, i] < whole[:, 1]).mean(),
+            "under": over(under[:, i]).T, "range": over(wide[:, i]),
         }  # fmt: skip
     per_day = np.array([r["per_day"] for r in rows])
-    out["by_buses"] = {n: {"sections": int(k.sum()), "beats_formula": {way: (loss[k, i] < formula[k, 0]).mean(0) for i, way in enumerate(WAYS)}} for n, (a, b) in OFTEN.items() if (k := (per_day >= a) & (per_day < b)).sum() >= 10}
+    out["by_buses"] = {n: {"sections": int(k.sum()), "beats_formula": {way: (loss[k, i] < formula[k, 0]).mean(0) for i, way in enumerate(WAYS)}, "whole_beats_formula": {way: (whole[k, i] < whole[k, 1]).mean() for i, way in enumerate(WAYS)}} for n, (a, b) in OFTEN.items() if (k := (per_day >= a) & (per_day < b)).sum() >= 10}
     return out
 
 
@@ -179,7 +182,7 @@ def main():
         parts = list(pool.map(piece, [(days, b, shown) for b in stretches.pieces(16)], chunksize=1))
     rows = [r for p in parts for r in p[0]]
     regular = pl.concat([p[2][1] for p in parts if p[2]])
-    out = {"ways": WAYS, "leads": LEADS, "percentiles": T.P, "sections": sum(p[2][0] for p in parts if p[2]), "groups": {}, "shown": [int(k) for k in shown],
+    out = {"ways": WAYS, "leads": LEADS, "percentiles": W.ENDS, "fine": W.FINE, "sections": sum(p[2][0] for p in parts if p[2]), "groups": {}, "shown": [int(k) for k in shown],
            "examples": [r for r in rows if r["key"] in shown[1:]], "regular": {"sections": len(regular), "half": np.quantile(regular["half"].to_numpy(), Q), "none": float((regular["half"] == 0).mean()),
            "most": np.quantile(regular["most"].to_numpy(), Q), "mostly": float((regular["half"] >= 0.5).mean()), "all": float((regular["half"] * regular["jams"]).sum() / regular["jams"].sum())}}  # fmt: skip
     print("regular", out["regular"])
@@ -192,7 +195,7 @@ def main():
             s = out["groups"][g][str(m)] = summary(some)
             print(f"\n{g}, {m} min ahead: {s['sections']} sections, {s['buses']:,} buses")
             for w, v in s["ways"].items():
-                print(f"  {w:24s} miss {v['miss'][2]:4.0f} s; gain at 5, 50, 95% {np.round(100 * v['gain'][[1, 2, 3], 2], 1)}, at 95% worst tenth {100 * v['gain'][3, 0]:.1f}; over 95% {100 * v['beyond'][3, 2]:.1f}; beats clock {np.round(100 * v['beats_clock'][[2, 3]])} formula {np.round(100 * v['beats_formula'][[2, 3]])}")
+                print(f"  {w:24s} whole {v['whole'][2]:4.0f} s, less than clock {100 * v['whole_gain'][2]:.1f}% (worst tenth {100 * v['whole_gain'][0]:.1f}), beats clock {v['whole_beats_clock']:.0%} formula {v['whole_beats_formula']:.0%}, range {v['range'][2]:.0f}; gain at 5, 50, 95% {np.round(100 * v['gain'][[1, 2, 3], 2], 1)}, at 95% worst tenth {100 * v['gain'][3, 0]:.1f}; over 95% {100 * v['beyond'][3, 2]:.1f}; beats clock {np.round(100 * v['beats_clock'][[2, 3]])} formula {np.round(100 * v['beats_formula'][[2, 3]])}")
     save("extreme_jams", out, __file__, days, LEFT_OUT, extreme=EXTREME, least_extreme=LEAST_EXTREME, jam_hour=JAM_HOUR, least_judged=LEAST_JUDGED, least_days=T.LEAST_DAYS, k=T.K, levels=MORE, first_levels=FEW, ordinary=ORDINARY)
 
 

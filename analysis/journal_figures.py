@@ -1642,6 +1642,32 @@ def fits_ahead_ends(m):
     return _example_panels(m, draw, True, "travel time ÷ free-road time (above each panel: seconds)", "% of the buses still faster (left of the peak) or still slower (right of it)")
 
 
+@figure("light-groups", "light_groups")
+def light_groups(m):
+    fig, (a, b, c) = plt.subplots(1, 3, figsize=(14, 4.3))
+    x = np.array(m["groups"]["slow"]["times"])
+    n, edges, _ = a.hist(x, np.arange(0, np.quantile(x, 0.995) + 10, 10), color=BLUES[0], edgecolor=PAPER, lw=0.3)
+    apart = m["groups"]["slow"]["seconds"]
+    middle = (edges[1:] + edges[:-1]) / 2
+    first = max(np.arange(0, apart, 5), key=lambda f: sum(np.interp(np.arange(f, middle[-1], apart), middle, n)))  # where lines this far apart meet the most buses
+    for i, at in enumerate(np.arange(first, edges[-1], apart)):
+        a.axvline(at, color=RED, lw=1, ls="--", label=f"every {apart} s" if i == 0 else None)
+    a.set_xlim(0, edges[-1]), a.legend(fontsize=8.5)
+    panel(a, "a", "Travel times in slow traffic", "travel time (s)", "buses per 10 s")
+    for k, color, name in (("start", MIDDLE, "at the first stop"), ("end", RED, "at the last stop")):
+        b.plot(m["cycles"], m["clock"]["slow"][k], color=color, lw=1.6, label=name)
+    b.axhline(0, color=INK, lw=0.7), b.set_xticks(range(60, 181, 20)), b.legend(fontsize=8.5)
+    panel(b, "b", "Do buses follow a clock?", "length of the clock (s)", "how alike the buses of a day\nare on it (0: not, 1: exactly)")
+    place = np.array(m["standing"]["slow"])
+    at = 20 * np.arange(len(place))
+    c.bar(at, place, width=20, align="edge", color=JAM, edgecolor=PAPER, lw=0.4, label="slow traffic")
+    c.step(np.r_[at, at[-1] + 20], np.r_[m["standing"]["clear"], m["standing"]["clear"][-1]], where="post", color=INK, lw=1.4, label="clear road")
+    c.plot(m["lights"], np.full(len(m["lights"]), -0.03 * place.max()), "^", color=GREEN, ms=6, label="traffic light", clip_on=False)
+    c.set_xlim(0, m["length"]), c.legend(fontsize=8.5)
+    panel(c, "c", "Where the buses stand", "metres from the first stop", "seconds of standing per bus")
+    return fig
+
+
 @figure("fits-ahead-all", "tails_examples")
 def fits_ahead_all(m):
     fig, axes = plt.subplots(1, 4, figsize=(12.5, 3.9), sharex=True, sharey=True)
@@ -2079,13 +2105,13 @@ def extreme_ways(m):
     fig, axes = plt.subplots(2, 2, figsize=(10.5, 7.6))
     (a, b), (c, d) = axes
     colors = {"clock": GREY, "formula": MIDDLE, "levels to 7, any": GREEN}
-    for ax, group, what in ((a, "seen, over 5", "miss"), (b, "seen, over 5", "gain"), (c, "seen, over 5", "beyond"), (d, "ordinary", "gain")):
+    for ax, group, what in ((a, "seen, over 5", "whole"), (b, "seen, over 5", "gain"), (c, "seen, over 5", "beyond"), (d, "ordinary", "gain")):
         g = m["groups"][group]
         leads = [int(x) for x in g]
         for way, color in colors.items():
             v = [g[str(x)]["ways"][way] for x in leads]
-            if what == "miss":
-                ax.plot(leads, [w["miss"][2] for w in v], "o-", color=color, ms=5, mec=PAPER, label=EXTREME_WAYS[way])
+            if what == "whole":
+                ax.plot(leads, [w["whole"][2] for w in v], "o-", color=color, ms=5, mec=PAPER, label=EXTREME_WAYS[way])
                 continue
             q = 100 * np.array([w[what][3] for w in v])
             if what == "gain" and way != "clock":
@@ -2093,7 +2119,7 @@ def extreme_ways(m):
             ax.plot(leads, q[:, 2], "o-", color=color, ms=5, mec=PAPER)
         ax.set_xticks(leads)
     a.set_ylim(0, None), c.set_ylim(0, None), c.axhline(5, color=INK, lw=0.9, ls="--"), c.text(18, 5.3, "should be 5%", ha="left", fontsize=8.5, color=INK)
-    panel(a, "a", "Heavy jam: predicted median", "minutes ahead", "average miss (s)"), panel(b, "b", "Heavy jam: slowest 5%", "minutes ahead", "error, % less than by\ntime of day only")
+    panel(a, "a", "Heavy jam: whole distribution", "minutes ahead", "error over all percentiles (s)"), panel(b, "b", "Heavy jam: slowest 5%", "minutes ahead", "error, % less than by\ntime of day only")
     panel(c, "c", "Heavy jam: later than predicted", "minutes ahead", "% of buses slower than the\npredicted slowest 5%"), panel(d, "d", "Ordinary traffic: slowest 5%", "minutes ahead", "error, % less than by\ntime of day only")
     fig.legend(*a.get_legend_handles_labels(), loc="outside upper center", ncols=3, fontsize=8.5)
     return fig
@@ -2128,11 +2154,159 @@ def jam_signs(m):
     g = m["groups"]["seen, over 5"]
     leads = [int(x) for x in g]
     for way, color, mark, label in (("growing", RED, "o-", "is it growing"), ("lasted", ORANGE, "o-", "how long it has lasted"), ("ahead", JAM, "o-", "the next section"), ("behind", MIDDLE, "o-", "the section before"), ("elsewhere", GREY, "o--", "a section drawn at random")):
-        a.plot(leads, [100 * g[str(x)]["ways"][way]["added"][2][2] for x in leads], mark, color=color, ms=5, mec=PAPER, lw=1.6, label=label)
+        a.plot(leads, [100 * g[str(x)]["ways"][way]["whole_added"][2] for x in leads], mark, color=color, ms=5, mec=PAPER, lw=1.6, label=label)
     a.axhline(0, color=INK, lw=0.7), a.set_xticks(leads), a.legend(fontsize=8.5)
-    panel(a, "a", "What each sign adds", "minutes ahead", "error of the median, % less than\nwithout the sign")
+    panel(a, "a", "What each sign adds", "minutes ahead", "error over all percentiles,\n% less than without the sign")
     for way, color, mark, label in (("clock", GREY, "o-", "time of day only"), ("formula", MIDDLE, "o-", "last-half-hour formula"), ("growing", RED, "o-", "learnt from jams, and is it growing"), ("known", INK, "o:", "if its own half hour were known")):
-        b.plot(leads, [g[str(x)]["ways"][way]["miss"][2] for x in leads], mark, color=color, ms=5, mec=PAPER, lw=1.6, label=label)
+        b.plot(leads, [g[str(x)]["ways"][way]["whole"][2] for x in leads], mark, color=color, ms=5, mec=PAPER, lw=1.6, label=label)
     b.set_ylim(0, None), b.set_xticks(leads), b.legend(fontsize=8.5)
-    panel(b, "b", "What is left to gain", "minutes ahead", "average miss of the median (s)")
+    panel(b, "b", "What is left to gain", "minutes ahead", "error over all percentiles (s)")
+    return fig
+
+
+@figure("same-buses", "same_buses")
+def same_buses(m):
+    fig, (a, b, c) = plt.subplots(1, 3, figsize=(13.5, 4.5))
+    ways = (("clock", GREY, "o-", "time of day only"), ("formula", MIDDLE, "o-", "last-half-hour formula"), ("levels", GREEN, "o-", "congestion levels"), ("level known", INK, "o:", "if the level were known"))
+    for ax, letter, name, title in ((a, "a", "jam seen 60 before", "Jam seen 60 min before"), (b, "b", "jam seen 30 before", "Jam seen 30 min before")):
+        v = m["sets"][name]["leads"]
+        leads = sorted((int(x) for x in v), reverse=True)
+        for way, color, mark, label in ways:
+            ax.plot(leads, [v[str(x)][way]["whole"][2] for x in leads], mark, color=color, ms=5, mec=PAPER, label=label)
+        ax.set_xlim(63, -3), ax.set_xticks([60, 30, 10, 0]), ax.set_ylim(0, None)
+        panel(ax, letter, title, "minutes before the bus starts", "error over all percentiles (s)" if letter == "a" else " ")
+    fine = 100 * np.array(m["fine"])
+    c.plot([0, 100], [0, 100], color=INK, lw=0.9, ls="--", label="should be")
+    for way, color, _, _ in ways[:3]:
+        c.plot(fine, [100 * u[2] for u in m["sets"]["jam seen 30 before"]["leads"]["10"][way]["under"]], color=color, lw=1.8)
+    c.set_xlim(0, 100), c.set_ylim(0, 100), c.legend(fontsize=8.5, loc="upper left")
+    panel(c, "c", "Do the percentiles hold?", "predicted percentile, 10 min before (%)", "% of buses quicker than it")
+    fig.legend(*a.get_legend_handles_labels(), loc="outside upper center", ncols=4, fontsize=8.5)
+    return fig
+
+
+PREDICTED = {"clock": (GREY, "time of day only"), "formula": (MIDDLE, "last-half-hour formula"), "jam formula": (ORANGE, "formula learnt from jams"), "levels": (GREEN, "congestion levels")}
+
+
+def _worst_sections(m, draw, y_label, lead=10):
+    """The worst sections of worst_jams.py, a panel each, `lead` minutes before the bus starts."""
+    fig, axes = plt.subplots(2, 3, figsize=(13, 7.4))
+    for i, (e, ax) in enumerate(zip(m["examples"], axes.flat)):
+        draw(ax, np.array(e["seconds"]), np.array(e["grid"]), e["under"][m["leads"].index(lead)])
+        ax.set_xlim(0, e["grid"][-1])
+        panel(ax, chr(97 + i), f"Worst section {i + 1}, free road {e['free']:.0f} s", "", " ")
+    fig.supxlabel("travel time (s)", fontsize=9.5), fig.supylabel(y_label, fontsize=9.5)
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside upper center", ncols=5, fontsize=8.5)
+    return fig
+
+
+@figure("worst-distributions", "worst_jams")
+def worst_distributions(m):
+    def draw(ax, x, grid, under):
+        ax.bar(grid[:-1], 100 * np.histogram(x, grid)[0] / len(x), width=np.diff(grid), align="edge", color=BLUES[0], edgecolor=PAPER, lw=0.3, label="actual travel times")
+        for (color, name), u in zip(PREDICTED.values(), under):
+            ax.plot((grid[1:] + grid[:-1]) / 2, 100 * np.diff(u), color=color, lw=1.7, label=name)
+        ax.set_ylim(0, None), ax.grid(axis="y", visible=False)
+
+    return _worst_sections(m, draw, "% of the buses in each bar")
+
+
+@figure("worst-slow-end", "worst_jams")
+def worst_slow_end(m):
+    def draw(ax, x, grid, under):
+        ax.plot(x, 100 * (1 - np.arange(1, len(x) + 1) / (len(x) + 1)), color=INK, lw=2.4, label="actual travel times")
+        for (color, name), u in zip(PREDICTED.values(), under):
+            ax.plot(grid, 100 * (1 - np.array(u)), color=color, lw=1.6, label=name)
+        ax.axhline(5, color=INK, lw=0.7, ls=":")
+        ax.set_yscale("log"), ax.set_ylim(1.5, 100), ax.set_yticks([2, 5, 20, 50, 100], ["2", "5", "20", "50", "100"]), ax.minorticks_off()
+
+    return _worst_sections(m, draw, "% of the buses that take longer")
+
+
+@figure("worst-within", "worst_jams")
+def worst_within(m):
+    leads = (30, 10, 0)
+    fig, axes = plt.subplots(4, 3, figsize=(12, 10), sharex=True, sharey=True)
+    v = m["groups"]["worst, over 5"]["leads"]
+    for row, (way, (color, name)) in enumerate(PREDICTED.items()):
+        for col, lead in enumerate(leads):
+            ax, u = axes[row, col], 100 * np.array(v[str(lead)][way]["within"])
+            at = 5 * np.arange(20) + 2.5
+            ax.bar(at, u[:, 2], width=4.5, color=color, alpha=0.8, lw=0)
+            ax.vlines(at, u[:, 1], u[:, 3], color=INK, lw=0.9, label="middle half of the sections")
+            ax.axhline(5, color=INK, lw=0.9, ls="--", label="should be 5%")
+            ax.set_xlim(0, 100)
+            panel(ax, chr(97 + 3 * row + col), f"{name[0].upper() + name[1:]}, {f'{lead} min before' if lead else 'at the start'}", "", " ")
+            ax.title.set_fontsize(9.5)
+    fig.supxlabel("place in the predicted distribution, from its fastest to its slowest (%)", fontsize=9.5), fig.supylabel("% of the buses in each 5% of it", fontsize=9.5)
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside upper center", ncols=2, fontsize=8.5)
+    return fig
+
+
+@figure("worst-limits", "worst_jams")
+def worst_limits(m):
+    names = [(n, t) for n, t in (("all, 5–7", "Jam of 5–7 times"), ("all, over 7", "Jam of over 7 times"), ("worst, over 5", "The worst sections")) if n in m["groups"]]
+    fig, axes = plt.subplots(2, len(names), figsize=(4.4 * len(names), 7.2), sharex=True, sharey="row", squeeze=False)
+    for col, (name, title) in enumerate(names):
+        v = m["groups"][name]["leads"]
+        for way, (color, label) in PREDICTED.items():
+            for ax, what, by in ((axes[0, col], "beyond", 100), (axes[1, col], "shift", 1)):
+                q = by * np.array([v[str(x)][way][what][3] for x in (30, 10, 0)])
+                ax.plot((30, 10, 0), q[:, 2], "o-", color=color, ms=5, mec=PAPER, label=label)
+        axes[0, col].axhline(5, color=INK, lw=0.9, ls="--"), axes[1, col].axhline(0, color=INK, lw=0.9, ls="--")
+        axes[1, col].set_xticks((30, 10, 0)), axes[1, col].set_xlim(32, -2)
+        panel(axes[0, col], "abc"[col], title, " ", "% of buses slower than the\npredicted slowest 5%" if col == 0 else " ")
+        panel(axes[1, col], "def"[col], title, "minutes before the bus starts", "seconds that limit is too early" if col == 0 else " ")
+    axes[0, 0].set_ylim(0, 1.08 * 100 * max(v["leads"]["10"]["clock"]["beyond"][3][2] for v in (m["groups"][n] for n, _ in names)))
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside upper center", ncols=4, fontsize=8.5)
+    return fig
+
+
+MOVES = {"over 3.5: still over 3.5?": "over 3.5:\nstill over 3.5", "over 3.5: still over 1.8?": "over 3.5:\nstill over 1.8", "1.8 to 3.5: up to over 3.5?": "1.8 to 3.5:\nup to over 3.5",
+         "1.8 to 3.5: down to under 1.8?": "1.8 to 3.5:\ndown to under 1.8", "under 1.8: up to over 2.5?": "under 1.8:\nup to over 2.5"}  # fmt: skip
+
+
+@figure("level-moves", "level_moves")
+def level_moves(m):
+    fig, (a, b) = plt.subplots(1, 2, figsize=(14, 4.9))
+    at = np.arange(len(MOVES))
+    v = lambda q, lead, way, what: 100 * np.array(m["questions"][q][str(lead)]["ways"][way][what])
+    for i, (lead, color) in enumerate(((10, BLUES[1]), (30, MIDDLE), (60, JAM))):
+        x = at + 0.25 * (i - 1)
+        a.bar(x, [v(q, lead, "level", "gain")[2] for q in MOVES], width=0.22, color=color, label=f"{lead} min later")
+        a.plot(x, [v(q, lead, "all", "gain")[2] for q in MOVES], "D", ms=5, color=RED, mec=PAPER, label="with all the signs added" if i == 2 else None)
+    a.set_ylim(0, None), a.set_xticks(at, MOVES.values(), fontsize=8.5), a.legend(fontsize=8.5, loc="upper left")
+    panel(a, "a", "What the level and the hour tell", "congestion now, and what is asked", "error of the chance, % less than\nknowing only how often it happens")
+    ways = (("trend", ORANGE, "trend of the last buses"), ("waiting", JAM, "longest-waiting bus"), ("beside", GREEN, "next and previous section"), ("nearby", MIDDLE, "sections within 1 km"), ("nearby far", GREY, "check: as many far away"))
+    for i, (way, color, name) in enumerate(ways):
+        q = np.array([v(q, 10, way, "added") for q in MOVES])
+        x = at + 0.15 * (i - 2)
+        b.vlines(x, q[:, 1], q[:, 3], color=color, lw=2), b.plot(x, q[:, 2], "o", color=color, ms=6, mec=PAPER, label=name)
+    b.axhline(0, color=INK, lw=0.8), b.set_xticks(at, MOVES.values(), fontsize=8.5), b.legend(fontsize=8.5, ncols=2)
+    panel(b, "b", "What each sign adds, 10 minutes later", "congestion now, and what is asked", "error of the chance, % less than\nwith the level and the hour")
+    return fig
+
+
+@figure("level-parts", "same_buses", "level_times")
+def level_parts(m, t):
+    fig, (a, b, c) = plt.subplots(1, 3, figsize=(14, 4.5))
+    v = m["lognormals"]
+    x = np.arange(len(v))
+    a.plot(x, [100 * o["beyond"][3][2] for o in v.values()], "o-", color=RED, ms=5, mec=PAPER, label="slower than its slowest 5%")
+    a.plot(x, [100 * o["beyond"][1][2] for o in v.values()], "o-", color=MIDDLE, ms=5, mec=PAPER, label="faster than its fastest 5%")
+    a.axhline(5, color=INK, lw=0.9, ls="--", label="should be 5%"), a.set_ylim(0, 12), a.set_xticks(x, list(v), rotation=45, ha="right", fontsize=8), a.legend(fontsize=8.5)
+    panel(a, "a", "The lognormal of each level", "congestion level", "% of buses")
+    colors = {"1.25–1.5": GREY, "1.8–2.5": MIDDLE, "2.5–3.5": JAM, "3.5–5": RED}
+    for n, color in colors.items():
+        o = t["leaving"][n]
+        k = [i for i, q in enumerate(o["change"]) if q is not None]
+        b.plot([t["stayed"][i] for i in k], [100 * (o["first"][2] + o["change"][i][2]) for i in k], "o-", color=color, ms=5, mec=PAPER, label=n)
+    b.set_ylim(0, 100), b.set_xticks(t["stayed"], ["10", "20", "30", "40+"]), b.legend(fontsize=8.5, title="level", title_fontsize=8.5, loc="lower left")
+    panel(b, "b", "Leaving a level", "minutes already at the level", "chance to leave it in the\nnext 10 minutes (%)")
+    o = t["ahead"]["over 3.5"]
+    for i, (what, color) in enumerate(zip(t["what"], (RED, MIDDLE))):
+        c.plot(t["minutes"], [100 * o[str(n)]["seen"][i][2] for n in t["minutes"]], "o-", color=color, ms=5, mec=PAPER, label=f"{what}: seen")
+        c.plot(t["minutes"], [100 * o[str(n)]["steps"][i][2] for n in t["minutes"]], "o:", color=color, ms=5, mec=PAPER, label=f"{what}: by exponential steps")
+    c.set_ylim(0, 100), c.set_xticks(t["minutes"]), c.legend(fontsize=8, loc="lower left")
+    panel(c, "c", "After a jam of over 3.5", "minutes later", "share of cases (%)")
     return fig

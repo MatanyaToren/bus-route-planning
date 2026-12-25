@@ -322,6 +322,8 @@ CONCLUSIONS = {
         lambda r: all(abs(v["narrower_part"][i][2]) < 0.05 and v["beyond"][i][0][3][2] > 0.08 and v["beyond"][i][2][3][2] < 0.075 for v in [lead(r, "jam")] for i in range(6))),
     "heavy_jam": ("In a heavy jam, the slow end is no heavier than that of a lognormal", "over 2.5, on the typical section, the shape of the excesses of the slowest 5% and of the slowest 10% in the log is under -0.08 (0 is a power law) and within 0.05 of that of as many buses from a lognormal",
         lambda r: all(v["log"][2] < -0.08 and abs(v["log"][2] - v["normal"][2]) < 0.05 for t in ("0.05", "0.1") for v in [R(r, "tail_shape")[t]["over 2.5"]])),
+    "light_two_minutes": ("On section C, the groups two minutes apart come from a traffic light with a round of 120 seconds", "light_groups.py, in slow traffic: of all clocks of 50 to 180 seconds the one of 120 fits the moments at both stops best, over twice as well as that of 60, and over 5 times as well as those of 118 and 122; and over 80% of the standing is in the 200 metres before the last junction with a light",
+        lambda r: (v := R(r, "light_groups")) and all((c := dict(zip(v["cycles"], v["clock"]["slow"][k]))) and max(c, key=c.get) == 120 and c[120] > 2 * c[60] and c[120] > 5 * max(c[118], c[122]) for k in ("start", "end")) and light_before(v) > 0.8),
     "heavy_clear": ("On a clear road, the slowest buses are spread about as a power law, heavier than a lognormal", "under 1.1, on the typical section, the shape of the excesses of the slowest 5% in the log is within 0.05 of 0, and at least 0.08 above that of as many buses from a lognormal",
         lambda r: (v := R(r, "tail_shape")["0.05"]["under 1.1"]) and abs(v["log"][2]) < 0.05 and v["log"][2] - v["normal"][2] > 0.08),
     "heavy_families": ("Heavy-tailed distributions put the slowest 1% in a heavy jam further off than one lognormal does, and more than twice as far as two", "over 2.5, on the typical section, on days they were not fitted to: the start of the slowest 1% by the log Student, the log-logistic and the log-Laplace",
@@ -332,14 +334,30 @@ CONCLUSIONS = {
         lambda r: (v := fresh(r, "jam")["against"]["both, nearest / seen, nearest"]) and v["better"][0][3] > 0.8 and v["change"][0][3][2] < -0.04),
     "jam_seen_gain": ("Once a heavy jam is seen, the formula is much better than the time of day for about half an hour", "seen over 5 times the free road: at 0, 10 and 30 minutes ahead, the formula's error on the slowest 5% is at least 40%, 25% and 10% lower than the clock's on the typical section, and lower on over 80% of the sections",
         lambda r: all(jam_way(r, "over", m, "formula", "gain") > least and extreme(r, "over", m)["ways"]["formula"]["beats_clock"][3] > 0.8 for m, least in ((0, 0.4), (10, 0.25), (30, 0.1)))),
-    "levels_no_better": ("Congestion levels do no better in a heavy jam than the formula, except for a bus that starts now", "seen over 5 times: from 10 minutes ahead, the levels' median is closer than the formula's on under half of the sections; at 0 minutes on over half",
-        lambda r: all(extreme(r, "over", m)["ways"][LEVELS]["beats_formula"][2] < 0.5 for m in (10, 30, 60, 120)) and extreme(r, "over", 0)["ways"][LEVELS]["beats_formula"][2] > 0.5),
+    "whole_same_buses": ("Followed on the same buses, the formula's distribution gets better as the bus comes nearer, and that of the time of day doesn't", "same_buses.py, buses before which a jam of over 5 times was seen 60, or 30, minutes before they started: the formula's error over the whole distribution, on the typical section, is smaller at every lead than at the one before it, and at 0 minutes over 14% below that of the time of day",
+        lambda r: all((v := [same(r, k, m, "formula") for m in leads]) and all(x < y for x, y in zip(v, v[1:])) and same(r, k, 0, "formula", "whole_gain") > 0.14 and len({same(r, k, m, "clock") for m in leads}) == 1 for k, leads in (("60", (0, 10, 30, 60)), ("30", (0, 10, 30))))),
+    "levels_same_buses": ("On the same buses after a jam, the congestion levels give a better distribution than the formula when the bus starts, and a worse one from half an hour before", "same_buses.py, both sets of buses picked by the jam seen before: the levels' error over the whole distribution is lower than the formula's on over 60% of the sections at 0 minutes, on 40 to 60% at 10, and on under 40% at 30 and 60",
+        lambda r: all((v := {m: R(r, "same_buses")["sets"][SAME[k]]["leads"][str(m)]["levels"]["beats_formula"] for m in leads}) and v[0] > 0.6 and 0.4 <= v[10] <= 0.6 and all(v[m] < 0.4 for m in leads if m >= 30) for k, leads in (("60", (0, 10, 30, 60)), ("30", (0, 10, 30))))),
+    "level_lognormal": ("If the level is known, its lognormal has the right slow end up to a congestion of 2.5, and one that is too slow above it", "on the typical section, 4% to 6% of the buses are slower than the lognormal's slowest 5% at every level under 2.5, and under 4% at every level above",
+        lambda r: all((0.04 <= v["beyond"][3][2] <= 0.06) if n in ("under 0.9", "0.9–1", "1–1.1", "1.1–1.25", "1.25–1.5", "1.5–1.8", "1.8–2.5") else v["beyond"][3][2] < 0.04 for n, v in R(r, "same_buses")["lognormals"].items())),
+    "level_steps": ("Exponential steps between levels say rightly how long a jam stays over 3.5, and clear the road under 1.8 too soon", "after a block over 3.5, on the typical section: the steps are within 3 points of what was seen for over 3.5, at 10 to 60 minutes; for over 1.8 at 60 minutes they are over 5 points too low, and too low on over 70% of the sections",
+        lambda r: (o := R(r, "level_times")["ahead"]["over 3.5"]) and all(abs(o[str(m)]["steps_off"][0][2]) < 0.03 for m in (10, 20, 30, 60)) and o["60"]["steps_off"][1][2] < -0.05 and o["60"]["steps_low"][1] > 0.7),
+    "worst_levels": ("On the worst sections, once the jam is seen, only the congestion levels put the slow limit about right; the other ways put it too early", "worst_jams.py, the quarter of the sections that lose most in jams of over 5 times, at 0, 10 and 30 minutes: on the typical one, 3.5 to 5.5% of the buses are slower than the levels' slowest 5%, over 6.5% than that of the formula learnt from jams, over 7.5% than the formula's and over 15% than the clock's",
+        lambda r: all(0.035 <= worst(r, "levels", m) <= 0.055 and worst(r, "jam formula", m) > 0.065 and worst(r, "formula", m) > 0.075 and worst(r, "clock", m) > 0.15 for m in (0, 10, 30))),
+    "worst_whole": ("Over the whole distribution, the levels and the formula learnt from jams are about equal on the worst sections", "the same sections: their errors over the whole distribution are within 6% of each other on the typical one, at 0, 10 and 30 minutes, and both at least 10% under that of the clock",
+        lambda r: all(abs(worst(r, "levels", m, "whole", None) / worst(r, "jam formula", m, "whole", None) - 1) < 0.06 and min(worst(r, w, m, "whole_gain", None) for w in ("levels", "jam formula")) > 0.1 for m in (0, 10, 30))),
+    "moves_nothing": ("Where the congestion goes next is told by its level and the hour; the last buses' trend and the sections around add almost nothing", "level_moves.py: for all five questions, 10 to 60 minutes later, on the typical section the log score is under 0.5% lower with any one sign, or with all of them",
+        lambda r: all(abs(v["ways"][w]["added"][2]) < 0.005 for q in R(r, "level_moves")["questions"].values() for v in q.values() for w in ("trend", "waiting", "beside", "nearby", "all"))),
+    "moves_nearby": ("The sections within 1 km do know a little that far roads don't, ten minutes ahead", "for all five questions, 10 minutes later: with the sections nearby the log score is lower than with as many far ones on over 55% of the sections",
+        lambda r: all(q["10"]["ways"]["nearby"]["better_than_check"] > 0.55 for q in R(r, "level_moves")["questions"].values())),
+    "levels_no_better": ("Congestion levels do no better in a heavy jam than the formula, except for a bus that starts now", "seen over 5 times: from 10 minutes ahead, the levels' error over the whole distribution is lower than the formula's on under half of the sections; at 0 minutes on over half",
+        lambda r: all(extreme(r, "over", m)["ways"][LEVELS]["whole_beats_formula"] < 0.5 for m in (10, 30, 60, 120)) and extreme(r, "over", 0)["ways"][LEVELS]["whole_beats_formula"] > 0.5),
     "ordinary_mark": ("In ordinary traffic the formula is no worse than the time of day on the typical section, and the congestion levels are", "last 30 minutes under 1.8 times the free road: the formula's error on the slowest 5% is no higher than the clock's at every lead on the typical section; that of the levels is higher from 30 minutes ahead",
         lambda r: all(jam_way(r, "ordinary", m, "formula", "gain") >= 0 for m in (0, 10, 30, 60, 120)) and all(jam_way(r, "ordinary", m, LEVELS, "gain") < 0 for m in (30, 60, 120))),
     "jam_not_daily": ("On most sections, extreme jams don't come at the same time every day", "on over two thirds of the sections with extreme jams, no half hour of the day has one on half of the days or more", lambda r: R(r, "extreme_jams")["regular"]["none"] > 2 / 3),
-    "signs_beside": ("In a visible jam, the sections beside it tell no more about what comes next than a section drawn at random", "seen over 3.5 and over 5 times, at 0 to 60 minutes ahead: adding the next section, the one before or the one two ahead changes the median's error by less than 1% on the typical section, and never lowers it by over 0.3% more than the random one",
+    "signs_beside": ("In a visible jam, the sections beside it tell no more about what comes next than a section drawn at random", "seen over 3.5 and over 5 times, at 0 to 60 minutes ahead: adding the next section, the one before or the one two ahead changes the error over the whole distribution by less than 1% on the typical section, and never lowers it by over 0.3% more than the random one",
         lambda r: all(abs(sign(r, g, m, w)) < 0.01 and sign(r, g, m, w) - sign(r, g, m, "elsewhere") < 0.003 for g in ("low", "over") for m in (0, 10, 20, 30, 60) for w in ("ahead", "behind", "two ahead"))),
-    "signs_growing": ("Whether the jam is growing helps for the bus that starts now, and hardly from 20 minutes ahead", "seen over 5 times: it lowers the median's error by over 2% at 0 minutes, and by under 0.5% from 20 minutes ahead, on the typical section",
+    "signs_growing": ("Whether the jam is growing helps for the bus that starts now, and hardly from 20 minutes ahead", "seen over 5 times: it lowers the error over the whole distribution by over 2% at 0 minutes, and by under 0.5% from 20 minutes ahead, on the typical section",
         lambda r: sign(r, "over", 0, "growing") > 0.02 and all(sign(r, "over", m, "growing") < 0.005 for m in (20, 30, 60))),
     "formula_mean": ("From half an hour ahead, the formula is a weighted mean, in logs, of the usual and of the last half hour moved to the bus's hour", "at leads of 30 to 180 minutes, on the typical section, all sections and those that jam: b + c is within 0.03 of 0 and d within 0.02 of 1",
         lambda r: all(abs(formula(r)["weights"][g][str(m)][k][2] - t) < tol for g in ("all", "jams") for m in (30, 60, 90, 120, 180) for k, t, tol in (("bc", 0, 0.03), ("d", 1, 0.02)))),
@@ -966,6 +984,26 @@ NUMBERS |= {f"ahead_{a}_two_part_q99": percent(lambda r, n=n: part_of_limit(r, n
 NUMBERS |= {"ahead_share": percent(lambda r: R(r, "tails_ahead")["share_of_buses"])}
 
 
+def light_last(v):
+    """light_groups.py: where the last junction with a light begins: the first of the lights less than 60 metres apart from the next, up to the last one."""
+    at = v["lights"]
+    i = len(at) - 1
+    while i and at[i] - at[i - 1] < 60:
+        i -= 1
+    return at[i]
+
+
+def light_before(v):
+    stood, place = np.array(v["standing"]["slow"]), 20 * np.arange(len(v["standing"]["slow"])) + 10
+    return stood[(place < light_last(v)) & (place > light_last(v) - 200)].sum() / stood.sum()
+
+
+NUMBERS |= {"light_slow_n": lambda r: f"{R(r, 'light_groups')['groups']['slow']['buses']:,}", "light_last": lambda r: f"{light_last(R(r, 'light_groups')):.0f}"}
+NUMBERS |= {f"light_fit_{k}_actual": (lambda r, n=n: f"{np.quantile(R(r, 'tails_examples')['examples']['bad']['levels'][n]['times'], 0.95, method='weibull'):.0f}") for k, n in (("slow", "1.8–2.2"), ("jam", "2.7–3.3"))}
+NUMBERS |= {f"light_fit_{k}_{w}": (lambda r, n=n, how=how: f"{np.interp(0.95, (v := R(r, 'tails_examples')['examples']['bad']['levels'][n])[how], v['grid']):.0f}") for k, n in (("slow", "1.8–2.2"), ("jam", "2.7–3.3")) for w, how in (("one", "lognormal"), ("two", "two lognormals"))}
+NUMBERS |= {f"light_stand_{k}": (lambda r, k=k: f"{sum(R(r, 'light_groups')['standing'][k]):.0f}") for k in ("slow", "clear")}
+
+
 LEVELS = "levels to 7, any"
 JAM_GROUPS = {"over": "seen, over 5", "low": "seen, 3.5–5", "hours": "jam hours", "ordinary": "ordinary", "unseen": "met, not seen"}
 SIGN_GROUPS = {"over": "seen, over 5", "low": "seen, over 3.5"}
@@ -978,15 +1016,16 @@ def extreme(r, group, lead):
 def jam_way(r, group, lead, way, what, j=3, q=2):
     """extreme_jams.py: a number of one way in one group, on the typical section (q = 2) or another; j: the percentile (3: the slowest 5%)."""
     v = extreme(r, group, lead)["ways"][way][what]
-    return v[q] if what == "miss" else v[j][q]
+    return v[q] if what in ("whole", "whole_gain", "range") else v[j][q]
 
 
 def signs(r, group, lead):
     return R(r, "jam_neighbours")["groups"][SIGN_GROUPS[group]][str(lead)]
 
 
-def sign(r, group, lead, way, j=2):
-    return signs(r, group, lead)["ways"][way]["added"][j][2]
+def sign(r, group, lead, way):
+    """jam_neighbours.py: how much lower the error over the whole distribution is with this sign, on the typical section."""
+    return signs(r, group, lead)["ways"][way]["whole_added"][2]
 
 
 def jam_case(r, i):
@@ -999,12 +1038,14 @@ def jam_case(r, i):
 
 JAM_WAYS = {"clock": "clock", "formula": "formula", "levels": LEVELS, "first": "levels to 3.5, any"}
 signed = lambda v, d=0: f"{100 * (round(v, d + 2) + 0.0):.{d}f}%".replace("-", "−")
-NUMBERS |= {f"xjam_{g}_{w}_miss_{m}": (lambda r, g=g, way=way, m=m: f"{jam_way(r, g, m, way, 'miss'):.0f}") for g in JAM_GROUPS for w, way in JAM_WAYS.items() for m in (0, 10, 30, 60, 120)}
+NUMBERS |= {f"xjam_{g}_{w}_whole_{m}": (lambda r, g=g, way=way, m=m: f"{jam_way(r, g, m, way, 'whole'):.0f}") for g in JAM_GROUPS for w, way in JAM_WAYS.items() for m in (0, 10, 30, 60, 120)}
 NUMBERS |= {f"xjam_{g}_{w}_gain_{m}": (lambda r, g=g, way=way, m=m: signed(jam_way(r, g, m, way, "gain"))) for g in JAM_GROUPS for w, way in JAM_WAYS.items() for m in (0, 10, 30, 60, 120)}
+NUMBERS |= {f"xjam_{g}_{w}_wgain_{m}": (lambda r, g=g, way=way, m=m: signed(jam_way(r, g, m, way, "whole_gain"))) for g in JAM_GROUPS for w, way in JAM_WAYS.items() for m in (0, 10, 30, 60, 120)}
+NUMBERS |= {f"xjam_{g}_{w}_wworst_{m}": (lambda r, g=g, way=way, m=m: signed(jam_way(r, g, m, way, "whole_gain", q=0))) for g in ("ordinary",) for w, way in JAM_WAYS.items() for m in (0, 10, 30, 60, 120)}
 NUMBERS |= {f"xjam_{g}_{w}_worst_{m}": (lambda r, g=g, way=way, m=m: signed(jam_way(r, g, m, way, "gain", q=0))) for g in ("ordinary",) for w, way in JAM_WAYS.items() for m in (0, 10, 30, 60, 120)}
 NUMBERS |= {f"xjam_{g}_{w}_late_{m}": (lambda r, g=g, way=way, m=m: f"{100 * jam_way(r, g, m, way, 'beyond'):.1f}%") for g in JAM_GROUPS for w, way in JAM_WAYS.items() for m in (0, 10, 30, 60, 120)}
 NUMBERS |= {f"xjam_{g}_sections_{m}": (lambda r, g=g, m=m: f"{extreme(r, g, m)['sections']:,}") for g in JAM_GROUPS for m in (0, 10, 30, 60, 120)}
-NUMBERS |= {f"xjam_often_{k}_{m}": (lambda r, n=n, m=m: f"{extreme(r, 'over', m)['by_buses'][n]['beats_formula'][LEVELS][2]:.0%}") for k, n in (("few", "under 200"), ("many", "over 300")) for m in (0, 10)}
+NUMBERS |= {f"xjam_often_{k}_{m}": (lambda r, n=n, m=m: f"{extreme(r, 'over', m)['by_buses'][n]['whole_beats_formula'][LEVELS]:.0%}") for k, n in (("few", "under 200"), ("many", "over 300")) for m in (0, 10)}
 NUMBERS |= {"xjam_sections": lambda r: f"{R(r, 'extreme_jams')['sections']:,}", "xjam_regular_none": percent(lambda r: R(r, "extreme_jams")["regular"]["none"]), "xjam_regular_all": percent(lambda r: R(r, "extreme_jams")["regular"]["all"]), "xjam_regular_sections": lambda r: str(R(r, "extreme_jams")["regular"]["sections"])}
 
 
@@ -1012,8 +1053,11 @@ def jam_example(r, lead):
     return next(e for e in R(r, "extreme_jams")["examples"] if e["key"] == R(r, "extreme_jams")["shown"][1] and e["group"] == JAM_GROUPS["over"] and e["lead"] == lead)
 
 
-NUMBERS |= {f"xjam_example_{w}_{m}": (lambda r, way=way, m=m: f"{2 * jam_example(r, m)['loss'][R(r, 'extreme_jams')['ways'].index(way)][2]:.0f}") for w, way in JAM_WAYS.items() for m in (0, 10, 30)}
+NUMBERS |= {f"xjam_example_{w}_{m}": (lambda r, way=way, m=m: f"{jam_example(r, m)['whole'][R(r, 'extreme_jams')['ways'].index(way)]:.0f}") for w, way in JAM_WAYS.items() for m in (0, 10, 30)}
+_minutes = lambda low, middle, high: f"{middle / 60:.1f} ({low / 60:.1f}–{high / 60:.1f})"  # of 5, 50 and 95%
 NUMBERS |= {f"xday_{i}_took": (lambda r, i=i: f"{np.median(jam_case(r, i)[1]) / 60:.1f}") for i in range(11)}
+NUMBERS |= {f"xday_{i}_took_range": (lambda r, i=i: _minutes(*np.quantile(jam_case(r, i)[1], (0.05, 0.5, 0.95)))) for i in range(11)}
+NUMBERS |= {f"xday_{i}_{w}_range": (lambda r, i=i, way=way: _minutes(*np.median(jam_case(r, i)[2][way], 0))) for i in range(11) for w, way in JAM_WAYS.items()}
 NUMBERS |= {f"xday_{i}_{w}": (lambda r, i=i, way=way: f"{np.median(jam_case(r, i)[2][way][:, 1]) / 60:.1f}") for i in range(11) for w, way in JAM_WAYS.items()}
 NUMBERS |= {f"xday_{i}_late_{w}": (lambda r, i=i, way=way: f"{np.mean(jam_case(r, i)[1] > jam_case(r, i)[2][way][:, 2]):.0%}") for i in range(11) for w, way in JAM_WAYS.items()}
 NUMBERS |= {f"xday_{i}_from_to": (lambda r, i=i: " to ".join(R(r, "extreme_days")["cases"][i]["stops"])) for i in range(11)}
@@ -1021,7 +1065,57 @@ NUMBERS |= {f"xday_{i}_free": (lambda r, i=i: f"{R(r, 'extreme_days')['cases'][i
 NUMBERS |= {"xday_0_top": lambda r: f"{np.nanmax(np.array(R(r, 'extreme_days')['cases'][0]['seen'][0], float)):.0f}"}
 NUMBERS |= {"xday_candidates": lambda r: str(R(r, "extreme_days")["candidates"])}
 NUMBERS |= {f"sign_{g}_{w}_{m}": (lambda r, g=g, way=way, m=m: signed(sign(r, g, m, way), 1)) for g in SIGN_GROUPS for w, way in (("growing", "growing"), ("lasted", "lasted"), ("ahead", "ahead"), ("behind", "behind"), ("two", "two ahead"), ("else", "elsewhere")) for m in (0, 10, 20, 30, 60)}
-NUMBERS |= {f"sign_{g}_{w}_miss_{m}": (lambda r, g=g, way=way, m=m: f"{signs(r, g, m)['ways'][way]['miss'][2]:.0f}") for g in SIGN_GROUPS for w, way in (("own", "own"), ("growing", "growing"), ("known", "known"), ("formula", "formula"), ("clock", "clock")) for m in (0, 10, 20, 30, 60)}
+NUMBERS |= {f"sign_{g}_{w}_whole_{m}": (lambda r, g=g, way=way, m=m: f"{signs(r, g, m)['ways'][way]['whole'][2]:.0f}") for g in SIGN_GROUPS for w, way in (("own", "own"), ("growing", "growing"), ("known", "known"), ("formula", "formula"), ("clock", "clock")) for m in (0, 10, 20, 30, 60)}
 NUMBERS |= {f"sign_{g}_{w}_late_{m}": (lambda r, g=g, way=way, m=m: f"{100 * signs(r, g, m)['ways'][way]['beyond'][3][2]:.1f}%") for g in SIGN_GROUPS for w, way in (("own", "own"), ("growing", "growing"), ("formula", "formula")) for m in (0, 10, 20, 30, 60)}
-NUMBERS |= {f"sign_{g}_beats_{m}": (lambda r, g=g, m=m: f"{signs(r, g, m)['ways']['growing']['beats_formula'][2]:.0%}") for g in SIGN_GROUPS for m in (0, 10, 20, 30, 60)}
+NUMBERS |= {f"sign_{g}_beats_{m}": (lambda r, g=g, m=m: f"{signs(r, g, m)['ways']['growing']['whole_beats_formula']:.0%}") for g in SIGN_GROUPS for m in (0, 10, 20, 30, 60)}
 NUMBERS |= {f"sign_{g}_sections_{m}": (lambda r, g=g, m=m: str(signs(r, g, m)["sections"])) for g in SIGN_GROUPS for m in (0, 60)}
+NUMBERS |= {f"xjam_{g}_took_{m}": (lambda r, g=g, m=m: f"{extreme(r, g, m)['actual'][2][2]:.0f}") for g in JAM_GROUPS for m in (0, 10, 30, 60, 120)}
+
+
+def worst(r, way, lead, what="beyond", j=3, group="worst, over 5"):
+    """worst_jams.py: a number of one way on the typical section of a group; j: the limit (3: the slowest 5%, 4: 1%), None for a measure of the whole distribution."""
+    v = R(r, "worst_jams")["groups"][group]["leads"][str(lead)][way][what]
+    return v[2] if j is None else v[j][2]
+
+
+WORST_WAYS, WORST_GROUPS = {"clock": "clock", "formula": "formula", "jams": "jam formula", "levels": "levels"}, {"": "worst, over 5", "mid_": "all, 5–7", "top_": "all, over 7"}
+NUMBERS |= {f"worst_{k}{w}_late_{m}": percent(lambda r, g=g, way=way, m=m: worst(r, way, m, group=g), 1) for k, g in WORST_GROUPS.items() for w, way in WORST_WAYS.items() for m in (0, 10, 30)}
+NUMBERS |= {f"worst_{k}{w}_early_{m}": (lambda r, g=g, way=way, m=m: f"{worst(r, way, m, 'shift', group=g):+.0f}".replace("-", "−")) for k, g in WORST_GROUPS.items() for w, way in WORST_WAYS.items() for m in (0, 10, 30)}
+NUMBERS |= {f"worst_{w}_{what}_{m}": (lambda r, way=way, what=what, m=m: f"{worst(r, way, m, what, None):.0f}") for w, way in WORST_WAYS.items() for what in ("whole", "range") for m in (0, 10, 30)}
+NUMBERS |= {f"worst_{w}_opt_{m}": percent(lambda r, way=way, m=m: R(r, "worst_jams")["groups"]["worst, over 5"]["leads"][str(m)][way]["optimistic"]) for w, way in WORST_WAYS.items() for m in (0, 10, 30)}
+NUMBERS |= {f"worst_{k}sections": (lambda r, g=g: str(R(r, "worst_jams")["groups"][g]["sections"])) for k, g in {**WORST_GROUPS, "all_": "all, over 5"}.items()}
+NUMBERS |= {f"worst_{n}": (lambda r, i=i: f"{R(r, 'worst_jams')['groups']['worst, over 5']['took'][i][2]:.0f}") for n, i in (("took", 2), ("slow", 3))} | {"worst_free": lambda r: f"{R(r, 'worst_jams')['groups']['worst, over 5']['free'][2]:.0f}", "worst_lost": lambda r: f"{R(r, 'worst_jams')['groups']['worst, over 5']['lost'][2]:.0f}"}
+NUMBERS |= {f"worst_{i + 1}_from_to": (lambda r, i=i: " to ".join(R(r, "worst_jams")["examples"][i]["stops"])) for i in range(6)}
+NUMBERS |= {"worst_1_days": lambda r: str(R(r, "worst_jams")["examples"][0]["days"]), "worst_1_buses": lambda r: f"{len(R(r, 'worst_jams')['examples'][0]['seconds']):,}"}
+
+
+def moved(r, question, lead, way, what, q=2):
+    return R(r, "level_moves")["questions"][question][str(lead)]["ways"][way][what][q]
+
+
+MOVED = {"stay": "over 3.5: still over 3.5?", "up": "1.8 to 3.5: up to over 3.5?", "start": "under 1.8: up to over 2.5?"}
+NUMBERS |= {f"moves_{k}_{w}_{m}": percent(lambda r, q=q, w=w, m=m: moved(r, q, m, w, "gain"), 1) for k, q in MOVED.items() for w in ("level", "all") for m in (10, 30, 60)}
+NUMBERS |= {f"moves_{k}_n_{m}": (lambda r, q=q, m=m: str(R(r, "level_moves")["questions"][q][str(m)]["sections"])) for k, q in MOVED.items() for m in (10, 30, 60)}
+NUMBERS |= {f"moves_{k}_happened_{m}": percent(lambda r, q=q, m=m: R(r, "level_moves")["questions"][q][str(m)]["share"][2]) for k, q in MOVED.items() for m in (10, 30, 60)}
+NUMBERS |= {"moves_near": lambda r: f"{R(r, 'level_moves')['nearby']:.0f}", "moves_sections": lambda r: f"{R(r, 'level_moves')['sections']:,}", "moves_most": percent(lambda r: max(abs(v["ways"][w]["added"][2]) for q in R(r, "level_moves")["questions"].values() for v in q.values() for w in ("trend", "waiting", "beside", "nearby", "all")), 1)}
+
+
+SAME = {"60": "jam seen 60 before", "30": "jam seen 30 before", "in": "drove in a jam"}
+
+
+def same(r, k, lead, way, what="whole"):
+    """same_buses.py: a number of one way on the typical section, in one of the sets of buses."""
+    return R(r, "same_buses")["sets"][SAME[k]]["leads"][str(lead)][way][what][2]
+
+
+_leads = lambda k: (0, 10, 30) if k == "30" else (0, 10, 30, 60)
+NUMBERS |= {f"same_{k}_{w}_{what}_{m}": (lambda r, k=k, w=w, what=what, m=m: f"{same(r, k, m, w, what):.0f}") for k in SAME for w in ("clock", "formula", "levels", "level known") for what in ("whole", "said", "range") for m in _leads(k)}
+NUMBERS |= {f"same_{k}_{w}_{what}_{m}": percent(lambda r, k=k, w=w, what=what, m=m: same(r, k, m, w, what)) for k in SAME for w in ("clock", "formula", "levels", "level known") for what in ("late", "early", "whole_gain") for m in _leads(k)}
+NUMBERS |= {f"same_{k}_took": (lambda r, k=k: f"{R(r, 'same_buses')['sets'][SAME[k]]['took'][2]:.0f}") for k in SAME}
+NUMBERS |= {f"same_{k}_sections": (lambda r, k=k: str(R(r, "same_buses")["sets"][SAME[k]]["sections"])) for k in SAME}
+NUMBERS |= {f"same_{k}_levels_beat_{m}": percent(lambda r, k=k, m=m: R(r, "same_buses")["sets"][SAME[k]]["leads"][str(m)]["levels"]["beats_formula"]) for k in SAME for m in _leads(k)}
+NUMBERS |= {f"lognormal_{k}": (lambda r, n=n: f"{100 * R(r, 'same_buses')['lognormals'][n]['beyond'][3][2]:.0f}%") for k, n in (("light", "1.8–2.5"), ("mid", "2.5–3.5"), ("heavy", "3.5–5"), ("top", "over 7"))}
+NUMBERS |= {f"times_{g}_{k}_{i}_{m}": percent(lambda r, n=n, k=k, i=i, m=m: R(r, "level_times")["ahead"][n][str(m)][k][i][2]) for g, n in (("low", "over 3.5"), ("over", "over 5")) for k in ("seen", "steps", "direct") for i in (0, 1) for m in (10, 20, 30, 60)}
+NUMBERS |= {f"times_{g}_sections": (lambda r, n=n: str(R(r, "level_times")["ahead"][n]["sections"])) for g, n in (("low", "over 3.5"), ("over", "over 5"))}
+NUMBERS |= {f"times_leave_{k}": percent(lambda r, n=n: R(r, "level_times")["leaving"][n]["first"][2]) for k, n in (("light", "1.8–2.5"), ("heavy", "3.5–5"))}
+NUMBERS |= {f"times_move_{i}": percent(lambda r, i=i: R(r, "level_times")["moves"]["over 3.5"]["share"][i][2]) for i in range(5)}

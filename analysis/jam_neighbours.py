@@ -28,6 +28,7 @@ import numpy as np
 import polars as pl
 import stretches
 import tails_ahead as T
+import whole as W
 from departures import CAP, LEFT_OUT, ordinary_days
 from provenance import save
 
@@ -125,8 +126,8 @@ def piece(args):
                 some = level >= low
                 if some.sum() < LEAST_JUDGED or len(np.unique(g["day"][some])) < T.LEAST_DAYS:
                     continue
-                j = T.judged(g["x"][some], q[:, some])
-                out.append({"key": int(key), "group": name, "lead": m, "buses": int(some.sum()), "loss": j["loss"], "beyond": j["beyond"]})
+                j = W.judged(g["x"][some], q[:, some])
+                out.append({"key": int(key), "group": name, "lead": m, "buses": int(some.sum()), "loss": j["loss"], "beyond": j["beyond"], "whole": j["whole"], "range": j["range"]})
     return out
 
 
@@ -137,7 +138,7 @@ def main():
     with ProcessPoolExecutor(WORKERS, mp_context=get_context("spawn")) as pool:
         rows = [r for part in pool.map(piece, [(days, b, beside) for b in stretches.pieces(16)], chunksize=1) for r in part]
     names = [*WAYS, *REFERENCE]
-    out = {"ways": names, "leads": LEADS, "percentiles": T.P, "groups": {}}
+    out = {"ways": names, "leads": LEADS, "percentiles": W.ENDS, "groups": {}}
     over = lambda v: np.quantile(v, Q, axis=0).T
     for g in GROUPS:
         out["groups"][g] = {}
@@ -145,12 +146,13 @@ def main():
             some = [r for r in rows if r["group"] == g and r["lead"] == m]
             if len(some) < 10:
                 continue
-            loss, beyond = (np.array([r[k] for r in some]) for k in ("loss", "beyond"))
+            loss, beyond, whole, wide = (np.array([r[k] for r in some]) for k in ("loss", "beyond", "whole", "range"))
             s = out["groups"][g][str(m)] = {"sections": len(some), "buses": sum(r["buses"] for r in some), "ways": {}}
             print(f"\n{g}, {m} min ahead: {len(some)} sections, {s['buses']:,} buses")
             for i, way in enumerate(names):
-                v = s["ways"][way] = {"miss": over(2 * loss[:, i, 2]), "gain": over(1 - loss[:, i] / loss[:, -1]), "added": over(1 - loss[:, i] / loss[:, 0]), "better": (loss[:, i] < loss[:, 0]).mean(0), "beats_formula": (loss[:, i] < loss[:, -2]).mean(0), "of_formula": over(1 - loss[:, i] / loss[:, -2]), "beyond": over(beyond[:, i])}
-                print(f"  {way:20s} miss {v['miss'][2]:4.0f} s; less than the clock at 50, 95%: {np.round(100 * v['gain'][[2, 3], 2], 1)}; less than own: {np.round(100 * v['added'][[2, 3], 2], 1)}, better than own on {np.round(100 * v['better'][[2, 3]])}; over the 95% {100 * v['beyond'][3, 2]:.1f}; less than the formula {np.round(100 * v['of_formula'][[2, 3], 2], 1)}, better on {np.round(100 * v['beats_formula'][[2, 3]])}")
+                v = s["ways"][way] = {"miss": over(2 * loss[:, i, 2]), "gain": over(1 - loss[:, i] / loss[:, -1]), "added": over(1 - loss[:, i] / loss[:, 0]), "better": (loss[:, i] < loss[:, 0]).mean(0), "beats_formula": (loss[:, i] < loss[:, -2]).mean(0), "of_formula": over(1 - loss[:, i] / loss[:, -2]), "beyond": over(beyond[:, i]),
+                                      "whole": over(whole[:, i]), "whole_added": over(1 - whole[:, i] / whole[:, 0]), "whole_better": (whole[:, i] < whole[:, 0]).mean(), "whole_gain": over(1 - whole[:, i] / whole[:, -1]), "whole_beats_formula": (whole[:, i] < whole[:, -2]).mean(), "range": over(wide[:, i])}  # fmt: skip
+                print(f"  {way:20s} whole {v['whole'][2]:4.0f} s, less than own {100 * v['whole_added'][2]:.1f}% (better on {v['whole_better']:.0%}), than the clock {100 * v['whole_gain'][2]:.1f}%, beats formula {v['whole_beats_formula']:.0%}, range {v['range'][2]:.0f}; less than the clock at 50, 95%: {np.round(100 * v['gain'][[2, 3], 2], 1)}; less than own: {np.round(100 * v['added'][[2, 3], 2], 1)}, better than own on {np.round(100 * v['better'][[2, 3]])}; over the 95% {100 * v['beyond'][3, 2]:.1f}; less than the formula {np.round(100 * v['of_formula'][[2, 3], 2], 1)}, better on {np.round(100 * v['beats_formula'][[2, 3]])}")
     save("jam_neighbours", out, __file__, days, LEFT_OUT, jam=JAM, stay=STAY, block=BLOCK, back=BACK, least_judged=LEAST_JUDGED, least_learn=LEAST_LEARN, least_days=T.LEAST_DAYS, ways=list(WAYS))
 
 
